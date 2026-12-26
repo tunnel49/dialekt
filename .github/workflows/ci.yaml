@@ -1,0 +1,35 @@
+# ci: dialekt's own check on every pull request. It reads the pull request's own files only: no secrets,
+# and no token beyond reading the contents. The ruleset requires the job by its name, ci.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # YAML files end in .yaml (tunnel49/loom docs/conventions.md).
+      - uses: tunnel49/loom/.github/actions/yaml-ext@main
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Go files are formatted
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Go tests
+        run: |
+          go vet ./...
+          go test ./...
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: OpenSpec specs and changes are valid
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: npx -y @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
