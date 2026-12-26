@@ -97,6 +97,7 @@ Ordinary tests, not written in dialekt: a dialekt that ignores a failing check w
 - [ ] 16.6 A check that gives an error does the same, in both wordings, and so do finding and reading a property
 - [ ] 16.7 Every pair of patterns up to two words long is refused exactly when a sentence fits both
 - [ ] 16.8 Two different ints above 2^53 aren't equal
+- [ ] 16.9 Running a specification gives a result for every scenario in it, so one that gives none is noticed
 
 ## 17. Documentation
 
