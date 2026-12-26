@@ -93,7 +93,7 @@ Ordinary tests, not written in dialekt: a dialekt that ignores a failing check w
 - [ ] 16.2 A check in its opposite wording that is so does the same
 - [ ] 16.3 No step runs after the first failure
 - [ ] 16.4 Vocabularies that clash and ones that don't, a case for each way in which two clauses can meet: a longer pattern, a number, a property, a check and an action, two kinds or two types in the same words. Also refused: a kind or a property that is there twice, a kind that nobody brings, a pattern that begins like `on stage:`, a clash inside a vocabulary that is listed under a name, and a colon anywhere but before a last `<type>`
-- [ ] 16.5 A function gets the type that its pattern names: one type for `<number>`, also when an int is written, and the written type for `<value>`
+- [ ] 16.5 A function gets the type that its pattern names: one type for `<number>`, also when an int is written, and the written type for `<value>`. A function that gives a value of another type than its pattern promises stops the scenario
 - [ ] 16.6 A check that gives an error does the same, in both wordings, and so do finding and reading a property
 - [ ] 16.7 Every pair of patterns up to two words long is refused exactly when a sentence fits both
 - [ ] 16.8 Two different ints above 2^53 aren't equal
