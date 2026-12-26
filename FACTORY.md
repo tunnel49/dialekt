@@ -4,8 +4,8 @@ dialekt is a language for executable specifications: a specification is written 
 as the test. It knows no domain: the words of a domain come from vocabularies. Its first goal is to run its own
 specification.
 
-- `crates/dialekt` is the language. `crates/gherkin` reads Gherkin, and knows nothing about dialekt. `openspec/specs/`
-  says what they do.
+- `crates/dialekt` is the language, and `crates/dialekt-http` asks modules in other languages for it.
+  `crates/gherkin` reads Gherkin, and knows nothing about dialekt. `openspec/specs/` says what they do.
 - Rust. Run the tests with `cargo test --workspace`, and check with
   `cargo clippy --workspace --all-targets -- --deny warnings` and `cargo fmt --all --check`.
 - Keep the Rust plain and small, and add no package: the code is to be written again in another language one day. What
