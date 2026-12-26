@@ -4,8 +4,12 @@ dialekt is a language for executable specifications: a specification is written 
 as the test. It knows no domain: the words of a domain come from vocabularies. Its first goal is to run its own
 specification.
 
-- `internal/dialekt` is the language. `openspec/specs/` says what it does.
-- Go. Run the tests with `go test ./...`, and check with `go vet ./...` and `gofmt -l .`.
+- `crates/dialekt` is the language. `crates/gherkin` reads Gherkin, and knows nothing about dialekt. `openspec/specs/`
+  says what they do.
+- Rust. Run the tests with `cargo test --workspace`, and check with
+  `cargo clippy --workspace --all-targets -- --deny warnings` and `cargo fmt --all --check`.
+- Keep the Rust plain and small, and add no package: the code is to be written again in another language one day. What
+  a specification or a module sees never depends on Rust.
 - Nothing here depends on the repositories that use dialekt, or names what they are about.
 - Tests call the code in-process, never a built binary. A test of a scenario names it in the comment above:
   `// Scenario: <name>`.

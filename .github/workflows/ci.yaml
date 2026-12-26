@@ -17,15 +17,15 @@ jobs:
           persist-credentials: false
       # YAML files end in .yaml (tunnel49/loom docs/conventions.md).
       - uses: tunnel49/loom/.github/actions/yaml-ext@main
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Go files are formatted
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
-      - name: Go tests
-        run: |
-          go vet ./...
-          go test ./...
+      # The version is in rust-toolchain.toml.
+      - name: Rust
+        run: rustup toolchain install
+      - name: Rust files are formatted
+        run: cargo fmt --all --check
+      - name: Rust lints
+        run: cargo clippy --locked --workspace --all-targets -- --deny warnings
+      - name: Rust tests
+        run: cargo test --locked --workspace
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
