@@ -163,5 +163,5 @@ The principles behind the language are on [a page of their own](https://claude.a
 11. **A module answers five questions, and nothing more is known about it.** So the same specification can run against
    code in the same program, or a program in another language. The questions hold only what JSON can hold, since loom's
    and Tackler's modules will be asked over HTTP. That way is a change of its own, right after this one.
-    A module is also told when a scenario ends. Without that, one that starts programs or writes files could only guess
-    when to tidy up, and a scenario could pass while it left something behind for the next.
+   A module is also told when a scenario ends. Without that, one that starts programs or writes files could only guess
+   when to tidy up, and a scenario could pass while it left something behind for the next.
