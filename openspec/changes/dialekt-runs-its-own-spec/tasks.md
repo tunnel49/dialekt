@@ -93,11 +93,12 @@ Ordinary tests, not written in dialekt: a dialekt that ignores a failing check w
 - [ ] 16.2 A check in its opposite wording that is so does the same
 - [ ] 16.3 No step runs after the first failure
 - [ ] 16.4 Vocabularies that clash and ones that don't, a case for each way in which two clauses can meet: a longer pattern, a number, a property, a check and an action, two kinds or two types in the same words. Also refused: a kind or a property that is there twice, a kind that nobody brings, a pattern that begins like `on stage:`, a clash inside a vocabulary that is listed under a name, and a colon anywhere but before a last `<type>`
-- [ ] 16.5 A function gets the type that its pattern names: one type for `<number>`, also when an int is written, and the written type for `<value>`. A function that gives a value of another type than its pattern promises stops the scenario
+- [ ] 16.5 A function gets the type that its pattern names: one type for `<number>`, also when an int is written, and the written type for `<value>`. A function or a property that gives a value of another type than the vocabulary promises stops the scenario, and so does an action that gives something no `<new …>` asked for. An int where `<float>` is promised is taken as that float
 - [ ] 16.6 A check that gives an error does the same, in both wordings, and so do finding and reading a property
 - [ ] 16.7 Every pair of patterns up to two words long is refused exactly when a sentence fits both
 - [ ] 16.8 Two different ints above 2^53 aren't equal
 - [ ] 16.9 Running a specification gives a result for every scenario in it, so one that gives none is noticed
+- [ ] 16.10 A module is told when each scenario ends, also after a step that stopped it. An error there fails a scenario that otherwise passes, and never replaces the reason why a step stopped one. A module that the specification doesn't list isn't told that a scenario begins
 
 ## 17. Documentation
 

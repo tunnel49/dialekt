@@ -68,10 +68,15 @@ directly, and a third can ask a program in another language over HTTP.
 | read a property of a thing | a value or a thing |
 
 - Each of the five can end in an error instead, which is a text.
+- What comes back is what the vocabulary promises, or the step stops: a value of the type of that pattern or property, a
+  thing where it names a kind, and nothing where it promises nothing. One case is let through. Where `<float>` is
+  promised, an int is taken as that float, since most languages write 40.0 as 40 in JSON.
+- dialekt tells the module when a scenario begins and when it has ended, also when a step stopped it. A module that a
+  specification doesn't list isn't told. An error at the end fails the scenario, unless a step had failed it already.
 - With each comes the vocabulary, with its version, and the pattern or the kind and property, as the vocabulary has it.
 - What goes in either direction is a value of YAML's types, a thing, or a new thing with its properties. A thing is a
   text that the module chose itself. So nothing in it belongs to one programming language, and all of it fits in JSON.
-- Each scenario begins with a module that holds nothing from the last one.
+- When a scenario begins, the module holds nothing from the last one.
 - The vocabularies of one module know each other's things: a room of `rooms v0` gets a lamp of `lamps v0`.
 
 HTTP is a ready-made way to do this, with a specification of its own. It is the next change after this one.
