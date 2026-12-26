@@ -1,0 +1,27 @@
+schema: spec-driven
+
+# Constraints an agent can't infer from the code. Behaviour itself belongs in openspec/specs/.
+context: |
+  dialekt is a language for executable specifications. It knows no domain, so nothing here names what the
+  repositories that use it are about. Its first goal is to run its own specification.
+  Every behaviour test names the spec scenario it covers and calls the code in-process, never a built binary.
+  Everything here is public, Actions logs included: no secrets or private data.
+
+rules:
+  proposal:
+    - Keep the change small - one intent, said in a sentence. One Task, one change, built and archived by one PR
+    - Give the whole reason in the Why, since the Task can change after the approval
+    - The factory's agent gets the proposal, the specs and the tasks, and neither the design nor the Task.
+      Write every limit it must hold to into one of them
+  specs:
+    - Every requirement has at least one scenario that a test can check
+    - A requirement's own text, without its scenarios, has at most 500 characters
+    - A new spec's delta begins with "## Purpose" and a sentence of at least 50 characters on what the spec is about
+    - Describe what someone who writes or runs a specification sees, not code structure
+  design:
+    - Start with "## Summary", under a minute when read aloud, then "## Script", a few short scenes of which at
+      least one goes wrong. Write more only for a real choice that the specs leave open
+  tasks:
+    - The factory's agent does the whole list in one run, so every item is something it can do in its sandbox,
+      under the paths its step can change (config/sandbox/implement.yaml in tunnel49/loom)
+    - One line per behaviour to show, taken from the spec scenarios
