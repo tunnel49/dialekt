@@ -56,7 +56,7 @@ struct Thing {
 
 /// Each is known by its number.
 #[derive(Default)]
-struct Things(Vec<Thing>);
+pub struct Things(Vec<Thing>);
 
 impl Things {
     fn add(&mut self, with: &With) -> String {

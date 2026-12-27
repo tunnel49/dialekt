@@ -31,12 +31,25 @@ Checks
   <lamp> [is | isn't] lit
 ```
 
-A module brings vocabularies and answers for them, in Rust so far. `dialekt::run` takes the modules and the text of a
+A module brings vocabularies and answers for them. `dialekt::run` takes the modules and the text of a
 specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
 dialekt runs [its own specification](openspec/specs/dialekt/spec.md), which says all that the language can do. The test
 that does it is `crates/dialekt/tests/itself.rs`.
+
+A module can be written in any language. `dialekt_http::Testbed` asks a program on the same machine over HTTP, and that
+program stands beside the code that the specification is about. It gets one question for each step:
+
+```
+POST /scenario/1
+{"vocabulary": "lamps v0", "check": "<lamp> [is | isn't] lit", "args": [{"thing": "0"}]}
+
+{"so": true}
+```
+
+[The specification of `dialekt-http`](openspec/specs/dialekt-http/spec.md) has all the questions, and what counts as an
+answer.
 
 `crates/gherkin` reads Gherkin files, and knows nothing about dialekt. [Its
 specification](openspec/specs/gherkin/spec.md) says which part of Gherkin.
