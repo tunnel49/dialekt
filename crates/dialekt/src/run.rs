@@ -369,6 +369,9 @@ fn as_place_wants(kind: &str, value: Value) -> Value {
 
 /// What a module gave, if it is of the type or the kind that its vocabulary promises.
 fn promised(wanted: &str, given: Part) -> Result<Held, String> {
+    if let Part::Value(value) = &given {
+        value::fits_json(value).map_err(|why| format!("the module gave {why}"))?;
+    }
     match given {
         Part::Thing(thing) if !value::is_type(wanted) => Ok(Held::Thing {
             kind: wanted.to_string(),

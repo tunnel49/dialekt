@@ -300,6 +300,8 @@ fn a_module_gives_what_its_vocabulary_promises() {
         (reads(thing()), watts, false),
         (reads(value(40.into())), height, true),
         (reads(value(true.into())), "Then the height of $A fits $A", false),
+        (reads(value(f64::NAN.into())), height, false),
+        (done(value(f64::INFINITY.into())), measured, false),
         (reads(value(1.into())), "Then the label of $A fits $A", false),
     ] {
         let stopped = stops(&module, steps);

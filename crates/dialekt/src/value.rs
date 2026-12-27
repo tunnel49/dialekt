@@ -32,8 +32,8 @@ pub fn parse(text: &str) -> Result<Value, String> {
     Ok(value)
 }
 
-/// A module can be written in any language, so it only gets what every language can be given.
-fn fits_json(value: &Value) -> Result<(), String> {
+/// A module can be written in any language, so it only gets and gives what every language can hold.
+pub fn fits_json(value: &Value) -> Result<(), String> {
     match value {
         Value::Number(n) if n.as_f64().is_some_and(|n| !n.is_finite()) => Err(format!("{n} isn't a number")),
         Value::Tagged(_) => Err("a value with a tag".to_string()),
