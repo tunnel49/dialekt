@@ -37,6 +37,26 @@ impl Vocabulary {
         .map(|_| ())
         .map_err(|r| r.to_string())
     }
+
+    /// Its words: each kind, each property after its kind, and each pattern as it is written. A module that answers from
+    /// somewhere else can compare them with what is there.
+    pub fn words(&self) -> Vec<String> {
+        let (mut all, mut section) = (Vec::new(), "");
+        for line in self.text.lines().filter(|l| !l.trim().is_empty()) {
+            let entry = line.trim();
+            if !line.starts_with(char::is_whitespace) {
+                section = entry;
+            } else if section == "Kinds" {
+                let (kind, properties) = entry.split_once(':').unwrap_or((entry, ""));
+                all.push(kind.to_string());
+                let names = properties.split(',').filter_map(|p| p.trim().split_once(" <"));
+                all.extend(names.map(|(name, _)| format!("{kind} {name}")));
+            } else {
+                all.push(entry.to_string());
+            }
+        }
+        all
+    }
 }
 
 /// Why the vocabularies on a list can't be used together.
