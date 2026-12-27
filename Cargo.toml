@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 dialekt = { path = "crates/dialekt" }
+dialekt-http = { path = "crates/dialekt-http" }
 gherkin = { path = "crates/gherkin" }
 # Without this feature, a float can come out of JSON as the one next to it.
 serde_json = { version = "1", features = ["float_roundtrip"] }

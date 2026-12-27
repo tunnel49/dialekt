@@ -5,7 +5,8 @@ as the test. It knows no domain: the words of a domain come from vocabularies. I
 specification.
 
 - `crates/dialekt` is the language, and `crates/dialekt-http` asks modules in other languages for it.
-  `crates/gherkin` reads Gherkin, and knows nothing about dialekt. `openspec/specs/` says what they do.
+  `crates/dialekt-command` is the command `dialekt`. `crates/gherkin` reads Gherkin, and knows nothing about dialekt.
+  `openspec/specs/` says what they do.
 - Rust. Run the tests with `cargo test --workspace`, and check with
   `cargo clippy --workspace --all-targets -- --deny warnings` and `cargo fmt --all --check`.
 - Keep the Rust plain and small, and add no package: the code is to be written again in another language one day. What
