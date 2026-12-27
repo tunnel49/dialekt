@@ -4,12 +4,12 @@ schema: spec-driven
 context: |
   dialekt is a language for executable specifications. It knows no domain, so nothing here names what the
   repositories that use it are about. Its first goal is to run its own specification.
-  Every behaviour test names the spec scenario it covers and calls the code in-process, never a built binary.
+  Every Behaviour test names the spec scenario it covers and calls the code in-process, never a built binary.
   Everything here is public, Actions logs included: no secrets or private data.
 
 rules:
   proposal:
-    - Keep the change small - one intent, said in a sentence. One Task, one change, built and archived by one PR
+    - Keep the Change small - one intent, said in a sentence. One Task, one Change, built and archived by one PR
     - Give the whole reason in the Why, since the Task can change after the approval
     - The factory's agent gets the proposal, the specs and the tasks, and neither the design nor the Task.
       Write every limit it must hold to into one of them
@@ -23,5 +23,5 @@ rules:
       least one goes wrong. Write more only for a real choice that the specs leave open
   tasks:
     - The factory's agent does the whole list in one run, so every item is something it can do in its sandbox,
-      under the paths its step can change (config/sandbox/implement.yaml in tunnel49/loom)
-    - One line per behaviour to show, taken from the spec scenarios
+      under the paths its Step can change (config/sandbox/implement.yaml in tunnel49/loom)
+    - One line per Behaviour to show, taken from the spec scenarios
