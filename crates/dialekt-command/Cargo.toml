@@ -1,0 +1,12 @@
+[package]
+name = "dialekt-command"
+description = "Runs specifications from the command line."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dialekt.workspace = true
+dialekt-http.workspace = true
+

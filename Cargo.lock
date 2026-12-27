@@ -11,6 +11,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dialekt-command"
+version = "0.0.0"
+dependencies = [
+ "dialekt",
+ "dialekt-http",
+]
+
+[[package]]
 name = "dialekt-http"
 version = "0.0.0"
 dependencies = [

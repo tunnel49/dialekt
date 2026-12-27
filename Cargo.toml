@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 dialekt = { path = "crates/dialekt" }
+dialekt-http = { path = "crates/dialekt-http" }
 gherkin = { path = "crates/gherkin" }
 serde_json = "1"
 yaml_serde = "0.10.7"
