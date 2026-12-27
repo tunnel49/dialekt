@@ -9,7 +9,7 @@ context: |
 
 rules:
   proposal:
-    - Keep the change small - one intent, said in a sentence. One Task, one change, built and archived by one PR
+    - Keep the Change small - one intent, said in a sentence. One Task, one Change, built and archived by one PR
     - Give the whole reason in the Why, since the Task can change after the approval
     - The factory's agent gets the proposal, the specs and the tasks, and neither the design nor the Task.
       Write every limit it must hold to into one of them
@@ -23,5 +23,5 @@ rules:
       least one goes wrong. Write more only for a real choice that the specs leave open
   tasks:
     - The factory's agent does the whole list in one run, so every item is something it can do in its sandbox,
-      under the paths its step can change (config/sandbox/implement.yaml in tunnel49/loom)
+      under the paths its Step can change (config/sandbox/implement.yaml in tunnel49/loom)
     - One line per behaviour to show, taken from the spec scenarios
