@@ -4,7 +4,7 @@ schema: spec-driven
 context: |
   dialekt is a language for executable specifications. It knows no domain, so nothing here names what the
   repositories that use it are about. Its first goal is to run its own specification.
-  Every behaviour test names the spec scenario it covers and calls the code in-process, never a built binary.
+  Every Behaviour test names the spec scenario it covers and calls the code in-process, never a built binary.
   Everything here is public, Actions logs included: no secrets or private data.
 
 rules:
@@ -24,4 +24,4 @@ rules:
   tasks:
     - The factory's agent does the whole list in one run, so every item is something it can do in its sandbox,
       under the paths its Step can change (config/sandbox/implement.yaml in tunnel49/loom)
-    - One line per behaviour to show, taken from the spec scenarios
+    - One line per Behaviour to show, taken from the spec scenarios
