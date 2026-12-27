@@ -1,5 +1,86 @@
-//! Runs specifications.
+//! Runs specifications. It knows no domain: modules bring the words of theirs and answer for them.
+//!
+//! A specification is a feature in Gherkin or an OpenSpec `spec.md`. [`run`] reads all of it first and runs nothing if
+//! there is a mistake in it. What the sentences mean is written in `openspec/specs/dialekt/spec.md`, in dialekt.
 
-// Both are here before the code that uses them: the factory's agent can't fetch a package.
-use gherkin as _;
-use yaml_serde as _;
+mod clash;
+mod data;
+mod openspec;
+mod run;
+mod specification;
+mod step;
+mod value;
+mod vocabulary;
+
+pub use data::Data;
+pub use run::{Module, Outcome, Part, Scene, Stop, Stopped, With, run};
+pub use specification::check;
+pub use vocabulary::Vocabulary;
+
+/// What kind of mistake a specification has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    UnknownWord,
+    UnknownName,
+    WrongKind,
+    TakenName,
+    MissingCheck,
+    StrayLine,
+    UnreadableBlock,
+    UnknownVocabulary,
+    UnknownKind,
+    Clash,
+}
+
+impl std::fmt::Display for Cause {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Cause::UnknownWord => "unknown word",
+            Cause::UnknownName => "unknown name",
+            Cause::WrongKind => "wrong kind",
+            Cause::TakenName => "taken name",
+            Cause::MissingCheck => "missing check",
+            Cause::StrayLine => "stray line",
+            Cause::UnreadableBlock => "unreadable block",
+            Cause::UnknownVocabulary => "unknown vocabulary",
+            Cause::UnknownKind => "unknown kind",
+            Cause::Clash => "clash",
+        })
+    }
+}
+
+/// Why a specification is refused. All its mistakes are told at once.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mistake {
+    /// Counted from 1.
+    pub line: usize,
+    /// The text of the step without its keyword, or of the whole line if it isn't a step.
+    pub at: String,
+    /// The word where it went wrong, or an empty text.
+    pub word: String,
+    pub cause: Cause,
+    /// The same in a sentence, for a person.
+    pub why: String,
+}
+
+impl Mistake {
+    fn new(cause: Cause, word: &str, why: impl Into<String>) -> Mistake {
+        Mistake {
+            line: 0,
+            at: String::new(),
+            word: word.to_string(),
+            cause,
+            why: why.into(),
+        }
+    }
+
+    fn on(self, line: usize) -> Mistake {
+        Mistake { line, ..self }
+    }
+}
+
+impl std::fmt::Display for Mistake {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "line {}: {}: {}: {}", self.line, self.at, self.cause, self.why)
+    }
+}
