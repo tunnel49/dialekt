@@ -28,8 +28,8 @@ these arguments, as a shell would divide them.
       folder: files <map>
       run: status <int>, output <str>, errors <str>
     Actions
-      the vocabulary <str> is read as <new str>
-      in <folder> dialekt is run with <str> as <new run>
+      the vocabulary <str> is read -> <str>
+      in <folder> dialekt is run with <str> -> <run>
   ````
 
 ### Requirement: Specifications are run with a testbed
@@ -64,7 +64,7 @@ line of the output says how many do.
         Given a room $R
         Then $R doesn't have a lamp
   ````
-- **WHEN** in $F dialekt is run with "lamps.feature specs/rooms.feature --vocabularies words -- sh testbed" as a run $r
+- **WHEN** in $F dialekt is run with "lamps.feature specs/rooms.feature --vocabularies words -- sh testbed" as $r
 - **THEN** the status of $r equals 0
 - **AND** the output of $r equals "3 of 3 scenarios pass"
 - **AND** the errors of $r equals ""
@@ -80,7 +80,7 @@ line of the output says how many do.
       Scenario: one
         Then 1 equals 1.0
   ````
-- **WHEN** in $F dialekt is run with "sums.feature" as a run $r
+- **WHEN** in $F dialekt is run with "sums.feature" as $r
 - **THEN** the status of $r equals 0
 - **AND** the output of $r equals "1 of 1 scenarios pass"
 
@@ -111,7 +111,7 @@ status is 1.
         Given a lamp $A
         Then $A isn't lit
   ````
-- **WHEN** in $F dialekt is run with "lamps.feature --vocabularies words -- sh testbed" as a run $r
+- **WHEN** in $F dialekt is run with "lamps.feature --vocabularies words -- sh testbed" as $r
 - **THEN** the status of $r equals 1
 - **AND** the output of $r equals:
   ````
@@ -156,7 +156,7 @@ the errors have every reason, and there is no output.
       Scenario: old
         Then 1 equals 1
   ````
-- **WHEN** in $F dialekt is run with "dark.feature lit.feature old.feature --vocabularies words -- sh testbed" as a run $r
+- **WHEN** in $F dialekt is run with "dark.feature lit.feature old.feature --vocabularies words -- sh testbed" as $r
 - **THEN** the status of $r equals 2
 - **AND** the output of $r equals ""
 - **AND** the errors of $r equals:
@@ -181,7 +181,7 @@ the errors have every reason, and there is no output.
       Scenario: one
         Then 1 equals 1
   ````
-- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh testbed" as a run $r
+- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh testbed" as $r
 - **THEN** the status of $r equals 2
 - **AND** the output of $r equals ""
 - **AND** the errors of $r equals:
@@ -210,8 +210,8 @@ scenario passes.
   broken: |
     exit 3
   ````
-- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh broken" as a run $broken
-- **AND** in $F dialekt is run with "sums.feature --vocabularies words -- ./nothing" as a run $nothing
+- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh broken" as $broken
+- **AND** in $F dialekt is run with "sums.feature --vocabularies words -- ./nothing" as $nothing
 - **THEN** the status of $broken equals 2
 - **AND** the output of $broken equals ""
 - **AND** the errors of $broken equals "the testbed ended before it gave its address: exit status: 3"
@@ -233,7 +233,7 @@ scenario passes.
     sh testbed
     exit 3
   ````
-- **WHEN** in $F dialekt is run with "dark.feature --vocabularies words -- sh leaky" as a run $r
+- **WHEN** in $F dialekt is run with "dark.feature --vocabularies words -- sh leaky" as $r
 - **THEN** the status of $r equals 1
 - **AND** the output of $r equals "1 of 1 scenarios pass"
 - **AND** the errors of $r equals "the testbed didn't end well: exit status: 3"
@@ -244,9 +244,9 @@ the testbed, nothing SHALL run. The status is 2 and the errors show how the comm
 
 #### Scenario: Commands that aren't
 - **GIVEN** a folder $F
-- **WHEN** in $F dialekt is run with "" as a run $empty
-- **AND** in $F dialekt is run with "a.feature --fast" as a run $unknown
-- **AND** in $F dialekt is run with "a.feature --vocabularies words" as a run $half
+- **WHEN** in $F dialekt is run with "" as $empty
+- **AND** in $F dialekt is run with "a.feature --fast" as $unknown
+- **AND** in $F dialekt is run with "a.feature --vocabularies words" as $half
 - **THEN** the status of $empty equals 2
 - **AND** the status of $unknown equals 2
 - **AND** the status of $half equals 2

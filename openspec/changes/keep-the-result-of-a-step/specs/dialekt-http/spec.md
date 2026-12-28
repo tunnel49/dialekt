@@ -1,0 +1,267 @@
+## MODIFIED Requirements
+
+### Requirement: The vocabulary of testbeds
+The scenarios of this specification SHALL use one vocabulary beside the one for data. "Answers for" runs a specification
+with the testbed. "Is tried" runs a small one for each reply in a list, in which the testbed gives that reply to one
+step, or to the end of the scenario, and answers everything else as it should. After an action comes a check that its lamp is lit. A reply has a status and a text, and
+without them the testbed closes the connection and says nothing.
+
+#### Scenario: The vocabulary that these scenarios are written in
+- **WHEN** the vocabulary "testbeds v0" is read as $v
+- **THEN** $v equals:
+  ````
+  |
+    Kinds
+      testbed: words <map>, calls <seq>, results <seq>, differences <seq>
+    Actions
+      the vocabulary <str> is read -> <str>
+      <testbed> answers for: <str>
+      each reply is tried: <seq> -> <seq>
+  ````
+
+### Requirement: A step is one question
+dialekt SHALL ask the testbed once for each step that needs an answer, with the vocabulary and with the pattern as the
+vocabulary writes it. What stands in the pattern's places comes in their order: a value, a thing that the testbed has
+given, or a new thing with its properties. A word of another module, such as `equals`, is never asked for
+there.
+
+#### Scenario: The five questions
+- **GIVEN** a testbed $T
+- **WHEN** $T answers for:
+  ````
+  |
+    Feature: lamps
+      Uses:
+        data v0
+        lamps v0
+        rooms v0
+
+      Scenario: two lamps
+        Given a room $R
+        And a lamp $A with watts 40 and label "Desk"
+        When $A is switched on
+        And $R gets a lamp $B with watts 60
+        And the label of $A is read as $label
+        Then $A is lit
+        And $R has a lamp with watts 60
+        And the watts of $B equals 60
+        And $label equals "Desk"
+  ````
+- **THEN** the calls of $T equals:
+  ````
+  - asked: GET /
+    answer:
+      lamps v0:
+        - lamp
+        - lamp watts
+        - lamp label
+        - lamp timer
+        - <lamp> is switched on
+        - <lamp> gets lost
+        - the label of <lamp> is read -> <str>
+        - "<lamp> [is | isn't] lit"
+      rooms v0:
+        - room
+        - room label
+        - <room> gets <new lamp>
+        - "<room> [has | doesn't have] <new lamp>"
+  - asked: POST /scenario
+    answer: {scenario: "1"}
+  - asked: POST /scenario/1
+    body: {vocabulary: rooms v0, new: room, with: {}}
+    answer: {thing: "0"}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, new: lamp, with: {watts: {value: 40}, label: {value: Desk}}}
+    answer: {thing: "1"}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, do: <lamp> is switched on, args: [{thing: "1"}]}
+    answer: {done: true}
+  - asked: POST /scenario/1
+    body: {vocabulary: rooms v0, do: <room> gets <new lamp>, args: [{thing: "0"}, {new: {watts: {value: 60}}}]}
+    answer: {thing: "2"}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, do: the label of <lamp> is read -> <str>, args: [{thing: "1"}]}
+    answer: {value: Desk}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, check: "<lamp> [is | isn't] lit", args: [{thing: "1"}]}
+    answer: {so: true}
+  - asked: POST /scenario/1
+    body:
+      vocabulary: rooms v0
+      find: "<room> [has | doesn't have] <new lamp>"
+      args: [{thing: "0"}]
+      with: {watts: {value: 60}}
+    answer: {things: ["2"]}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, read: lamp watts, of: "2"}
+    answer: {value: 60}
+  - asked: DELETE /scenario/1
+    answer: {done: true}
+  ````
+- **AND** the results of $T equals:
+  | scenario  | result | at   |
+  |-----------|--------|------|
+  | two lamps | passes | null |
+
+#### Scenario: A value arrives as the specification has it
+- **GIVEN** a testbed $T
+- **WHEN** $T answers for:
+  ````
+  |
+    Feature: lamps
+      Uses:
+        data v0
+        lamps v0
+
+      Scenario: a timer
+        Given a lamp $A with label "40" and timer:
+          ```
+          - 09:30
+          - 2026-12-26
+          - [40, 40.5, true, null]
+          - {on: "yes", off: 9007199254740993}
+          ```
+        Then the timer of $A equals:
+          ```
+          - 09:30
+          - 2026-12-26
+          - [40, 40.5, true, null]
+          - {on: "yes", off: 9007199254740993}
+          ```
+  ````
+- **THEN** the results of $T equals:
+  | scenario | result | at   |
+  |----------|--------|------|
+  | a timer  | passes | null |
+
+### Requirement: Every scenario begins and ends
+dialekt SHALL begin each scenario at the testbed, which then holds nothing from another one, and tell it when the
+scenario has ended, also when a step stopped it. An end that the testbed can't manage fails the scenario, unless a step
+had failed it already: what it left behind could change the next one.
+
+#### Scenario: One scenario stops, and the next one begins
+- **GIVEN** a testbed $T
+- **WHEN** $T answers for:
+  ````
+  |
+    Feature: lamps
+      Uses:
+        lamps v0
+
+      Scenario: dark
+        Given a lamp $A
+        Then $A is lit
+        And $A isn't lit
+
+      Scenario: lost
+        Given a lamp $B
+        When $B gets lost
+        Then $B isn't lit
+  ````
+- **THEN** the calls of $T equals:
+  ````
+  - asked: GET /
+    answer:
+      lamps v0:
+        - lamp
+        - lamp watts
+        - lamp label
+        - lamp timer
+        - <lamp> is switched on
+        - <lamp> gets lost
+        - the label of <lamp> is read -> <str>
+        - "<lamp> [is | isn't] lit"
+      rooms v0:
+        - room
+        - room label
+        - <room> gets <new lamp>
+        - "<room> [has | doesn't have] <new lamp>"
+  - asked: POST /scenario
+    answer: {scenario: "1"}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, new: lamp, with: {}}
+    answer: {thing: "0"}
+  - asked: POST /scenario/1
+    body: {vocabulary: lamps v0, check: "<lamp> [is | isn't] lit", args: [{thing: "0"}]}
+    answer: {so: false}
+  - asked: DELETE /scenario/1
+    answer: {done: true}
+  - asked: POST /scenario
+    answer: {scenario: "2"}
+  - asked: POST /scenario/2
+    body: {vocabulary: lamps v0, new: lamp, with: {}}
+    answer: {thing: "0"}
+  - asked: POST /scenario/2
+    body: {vocabulary: lamps v0, do: <lamp> gets lost, args: [{thing: "0"}]}
+    answer: {done: true}
+  - asked: POST /scenario/2
+    body: {vocabulary: lamps v0, check: "<lamp> [is | isn't] lit", args: [{thing: "0"}]}
+    answer: {error: the lamp is lost}
+  - asked: DELETE /scenario/2
+    answer: {done: true}
+  ````
+- **AND** the results of $T equals:
+  | scenario | result                                   | at           |
+  |----------|------------------------------------------|--------------|
+  | dark     | "isn't so"                               | $A is lit    |
+  | lost     | "couldn't be answered: the lamp is lost" | $B isn't lit |
+
+### Requirement: The testbed has the words that were approved
+A vocabulary SHALL come from a text that dialekt is given, never from the testbed, so that a person can approve it.
+Before anything runs, dialekt asks the testbed which words it has: each kind, each property after its kind, and each
+pattern. If a vocabulary that was given has other words there, nothing runs and every difference is told. A vocabulary
+that only the testbed has is left alone.
+
+#### Scenario: A testbed with other words
+- **GIVEN** a testbed $T with words:
+  ````
+  lamps v0:
+    - lamp
+    - lamp watts
+    - lamp colour
+    - lamp timer
+    - <lamp> is switched on
+    - <lamp> gets lost
+    - the label of <lamp> is read -> <str>
+    - <lamp> is lit
+  stage v0:
+    - lamp
+  ````
+- **WHEN** $T answers for:
+  ````
+  |
+    Feature: lamps
+      Uses:
+        lamps v0
+
+      Scenario: dark
+        Given a lamp $A
+        Then $A isn't lit
+  ````
+- **THEN** the differences of $T equals:
+  | vocabulary | word                                     | only in        |
+  |------------|------------------------------------------|----------------|
+  | lamps v0   | lamp label                               | the vocabulary |
+  | lamps v0   | "<lamp> [is \| isn't] lit"               | the vocabulary |
+  | lamps v0   | lamp colour                              | the testbed    |
+  | lamps v0   | <lamp> is lit                            | the testbed    |
+  | rooms v0   | room                                     | the vocabulary |
+  | rooms v0   | room label                               | the vocabulary |
+  | rooms v0   | <room> gets <new lamp>                   | the vocabulary |
+  | rooms v0   | "<room> [has \| doesn't have] <new lamp>" | the vocabulary |
+- **AND** the calls of $T equals:
+  ````
+  - asked: GET /
+    answer:
+      lamps v0:
+        - lamp
+        - lamp watts
+        - lamp colour
+        - lamp timer
+        - <lamp> is switched on
+        - <lamp> gets lost
+        - the label of <lamp> is read -> <str>
+        - <lamp> is lit
+      stage v0:
+        - lamp
+  ````
