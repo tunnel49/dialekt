@@ -7,6 +7,7 @@ Kinds
   lamp: label <str>, texts <seq>, twin <lamp>
 Actions
   <lamp> gets <value>
+  <lamp> gets: <value>
   <lamp> gets <int> sides
 Checks
   <lamp> [is | isn't] lit
@@ -34,11 +35,11 @@ fn steps(steps: &str) -> Vec<(usize, Cause)> {
 #[test]
 fn words_that_yaml_would_read_as_nothing() {
     for word in ["#", "#5", "---", "-", "~", "!x", "&a", "[1]", "{a}"] {
-        let told = steps(&format!("Given a lamp $A\nWhen $A gets {word}\nThen $A is lit"));
+        let told = steps(&format!("Given a lamp -> $A\nWhen $A gets {word}\nThen $A is lit"));
         assert_eq!(told, [(2, Cause::UnknownWord)], "{word}");
     }
     for value in ["null", "true", "-4", "4.5", "\"#\"", "\"a \\\" b, c: d\"", "$A"] {
-        let told = steps(&format!("Given a lamp $A\nWhen $A gets {value}\nThen $A is lit"));
+        let told = steps(&format!("Given a lamp -> $A\nWhen $A gets {value}\nThen $A is lit"));
         let expected: &[_] = if value == "$A" { &[(2, Cause::WrongKind)] } else { &[] };
         assert_eq!(told, expected, "{value}");
     }
@@ -48,19 +49,19 @@ fn words_that_yaml_would_read_as_nothing() {
 fn what_json_cant_hold() {
     let block = |yaml: &str| {
         steps(&format!(
-            "Given a lamp $A with texts:\n```\n{yaml}\n```\nThen $A is lit"
+            "Given a lamp with {{texts: []}} -> $A\nWhen $A gets:\n```\n{yaml}\n```\nThen $A is lit"
         ))
     };
     assert_eq!(block("- {a: [1, null]}"), []);
     for yaml in ["- !x 1", "- .nan", "- {a: .inf}", "- {1: a}", "- {a: {b: !x c}}"] {
-        assert_eq!(block(yaml), [(1, Cause::UnreadableBlock)], "{yaml}");
+        assert_eq!(block(yaml), [(2, Cause::UnreadableBlock)], "{yaml}");
     }
 }
 
 /// The word and the reason of the only mistake in this step.
 fn why(step: &str) -> (String, String) {
     let text = format!(
-        "Feature: x\nUses:\n  data v0\n  lamps v0\n\nScenario: y\nGiven a lamp $A\nWhen {step}\nThen $A is lit"
+        "Feature: x\nUses:\n  data v0\n  lamps v0\n\nScenario: y\nGiven a lamp -> $A\nWhen {step}\nThen $A is lit"
     );
     let mut mistakes = mistakes(&text);
     assert_eq!(mistakes.len(), 1, "{step}: {mistakes:?}");
@@ -75,9 +76,11 @@ fn a_mistake_names_its_word_and_says_what_could_stand_there() {
     assert_eq!(why("$A isn't"), told("the end", "after \"$A isn't\" expected lit"));
     let anything = "after \"$A\" expected doesn't or equal or equals or gets or is or isn't";
     assert_eq!(why("$A was lit"), told("was", &anything.replace(" or equal or", " or")));
-    assert_eq!(why("a lamp with label 40").0, "40");
-    assert_eq!(why("a lamp with label null").0, "null");
-    assert_eq!(why("a lamp with label true").0, "true");
+    assert_eq!(why("a lamp with {label: 40}").0, "40");
+    assert_eq!(why("a lamp with {label: null}").0, "null");
+    assert_eq!(why("a lamp with {label: true}").0, "true");
+    assert_eq!(why("a lamp with {colour: red}"), told("colour", "a lamp has no colour"));
+    assert_eq!(why("a lamp with label \"a\"").0, "label");
     assert_eq!(
         why("$A gets 4.5 sides"),
         told("4.5", "this is a float, and a int belongs here")
@@ -93,26 +96,31 @@ fn a_mistake_is_shown_on_one_line() {
 
 #[test]
 fn a_block_belongs_to_the_end_of_its_step() {
-    let block = "\n```\n- 1\n```\nThen 1 equals 1";
-    assert_eq!(steps(&format!("Given a lamp with label \"a\",texts:{block}")), []);
+    let block = "\n```\ntexts: [1]\n```\nThen 1 equals 1";
+    for step in ["Given a lamp:", "Given a lamp -> $A:"] {
+        assert_eq!(steps(&format!("{step}{block}")), [], "{step}");
+    }
     for step in [
-        "Given a lamp with texts: and label:",
-        "Given a lamp:",
-        "Given a lamp with label \"a\":",
+        "Given a lamp with texts:",
+        "Given a lamp with {label: a}:",
+        "Given a lamp with {label: a} -> $A:",
     ] {
         assert_eq!(steps(&format!("{step}{block}")), [(1, Cause::UnknownWord)], "{step}");
     }
+    // Without a colon at its end, a step has no block.
+    let told = steps(&format!("Given a lamp: -> $A{block}"));
+    assert_eq!(told, [(1, Cause::UnreadableBlock)]);
 }
 
 #[test]
 fn a_rule_has_the_background_of_its_feature_too() {
     let lit = "Scenario: y\nThen $A is lit";
-    let text = |lit: &str| format!("Feature: x\nUses:\n  lamps v0\nBackground:\nGiven a lamp $A\n{lit}");
+    let text = |lit: &str| format!("Feature: x\nUses:\n  lamps v0\nBackground:\nGiven a lamp -> $A\n{lit}");
     assert_eq!(told(&text(lit)), []);
     assert_eq!(told(&text(&format!("Rule: r\n{lit}"))), []);
     assert_eq!(
         told(&text(&format!(
-            "Rule: r\nBackground:\nGiven a lamp $B with twin $A\n{lit}"
+            "Rule: r\nBackground:\nGiven a lamp with {{twin: $A}} -> $B\n{lit}"
         ))),
         []
     );
@@ -120,8 +128,8 @@ fn a_rule_has_the_background_of_its_feature_too() {
 
 #[test]
 fn a_name_is_letters_and_digits() {
-    assert_eq!(steps("Given a lamp $A1\nThen $A1 is lit"), []);
-    assert_eq!(steps("Given a lamp $Ö\nThen $Ö is lit"), []);
+    assert_eq!(steps("Given a lamp -> $A1\nThen $A1 is lit"), []);
+    assert_eq!(steps("Given a lamp -> $Ö\nThen $Ö is lit"), []);
     for name in ["$", "$a-b", "$a_b", "$$a"] {
         assert_eq!(
             steps(&format!("Given a lamp {name}\nThen 1 equals 1")),
@@ -134,15 +142,15 @@ fn a_name_is_letters_and_digits() {
 #[test]
 fn a_property_that_is_a_thing() {
     assert_eq!(
-        steps("Given a lamp $A\nAnd a lamp $B with twin $A\nThen the twin of $B is lit"),
+        steps("Given a lamp -> $A\nAnd a lamp with {twin: $A} -> $B\nThen the twin of $B is lit"),
         []
     );
     assert_eq!(
-        steps("Given a lamp $A\nThen the label of $A is lit"),
+        steps("Given a lamp -> $A\nThen the label of $A is lit"),
         [(2, Cause::WrongKind)]
     );
     assert_eq!(
-        steps("Given a lamp $A\nThen the twin of $A equals 1"),
+        steps("Given a lamp -> $A\nThen the twin of $A equals 1"),
         [(2, Cause::WrongKind)]
     );
 }
@@ -151,13 +159,13 @@ fn a_property_that_is_a_thing() {
 fn a_comment_in_a_cell() {
     let cell = |cell: &str| {
         steps(&format!(
-            "Given a lamp $A with texts:\n| a |\n| {cell} |\nThen $A is lit"
+            "Given a lamp -> $A\nWhen $A gets:\n| a |\n| {cell} |\nThen $A is lit"
         ))
     };
     for comment in ["b # c", "# c", "$A isn't lit # it's off", "\"b\" # c", "[1] # c"] {
-        assert_eq!(cell(comment), [(1, Cause::UnreadableBlock)], "{comment}");
+        assert_eq!(cell(comment), [(2, Cause::UnreadableBlock)], "{comment}");
     }
-    assert_eq!(cell("b\\nc: 1"), [(1, Cause::UnreadableBlock)]);
+    assert_eq!(cell("b\\nc: 1"), [(2, Cause::UnreadableBlock)]);
     for value in ["b#c", "\"b # c\"", "'# c'", "[\"b # c\"]", ""] {
         assert_eq!(cell(value), [], "{value}");
     }
@@ -284,4 +292,28 @@ fn a_comment_above_a_feature_doesnt_make_it_openspec() {
         told("# language: en\n# About x.\nFeature: x\nUses:\n  data v0\n\nScenario: y\nThen 1 equals 1"),
         []
     );
+}
+
+#[test]
+fn quotes_and_brackets_inside_a_map() {
+    let given = |map: &str| steps(&format!("Given a lamp with {map} -> $A\nThen $A is lit"));
+    for map in [
+        "{label: \"a } b\", texts: [{at: 18:00}]}",
+        "{label: the lamp's}",
+        "{label: 'it''s } -> $B'}",
+        "{label: \"$5\"}",
+        "{}",
+    ] {
+        assert_eq!(given(map), [], "{map}");
+    }
+    for map in ["{label: a", "{label: [}", "{texts: [$A]}", "{label: a $A}"] {
+        assert_ne!(given(map), [], "{map}");
+    }
+}
+
+#[test]
+fn a_mistake_doesnt_make_the_result_unknown() {
+    let after = |step: &str| steps(&format!("Given 1 equals 1\n{step}\nThen $result is lit"));
+    assert_eq!(after("And 2 equals 2"), [(3, Cause::UnknownName)]);
+    assert_eq!(after("And a lamp with {colour: red}"), [(2, Cause::UnknownWord)]);
 }

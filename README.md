@@ -11,8 +11,8 @@ Feature: lamps
     lamps v0
 
   Scenario: two lamps
-    Given a lamp $A with watts 40
-    And a lamp $B
+    Given a lamp with {watts: 40} -> $A
+    And a lamp -> $B
     When $A is switched on
     Then $A is lit
     And $B isn't lit
@@ -31,12 +31,15 @@ Checks
   <lamp> [is | isn't] lit
 ```
 
+An arrow gives a name to what a step gives, and `$result` is always the latest result.
+
 A module brings vocabularies and answers for them. `dialekt::run` takes the modules and the text of a
 specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
 dialekt runs [its own specification](openspec/specs/dialekt/spec.md), which says all that the language can do. The test
-that does it is `crates/dialekt/tests/itself.rs`.
+that does it is `crates/dialekt/tests/itself.rs`. The code is a proof of concept, and will be written again from the
+specification.
 
 A module can be written in any language. `dialekt_http::Testbed` asks a program on the same machine over HTTP, and that
 program stands beside the code that the specification is about. It gets one question for each step:

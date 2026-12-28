@@ -18,9 +18,9 @@ const TESTBEDS: &str = "\
 Kinds
   testbed: words <map>, calls <seq>, results <seq>, differences <seq>
 Actions
-  the vocabulary <str> is read as <new str>
+  the vocabulary <str> is read -> <str>
   <testbed> answers for: <str>
-  each reply is tried as <new seq>: <seq>
+  each reply is tried: <seq> -> <seq>
 ";
 
 const USES: &str = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n  Scenario: x\n";
@@ -53,7 +53,7 @@ fn words() -> Json {
     json!({
         "lamps v0": [
             "lamp", "lamp watts", "lamp label", "lamp timer",
-            "<lamp> is switched on", "<lamp> gets lost", "the label of <lamp> is read as <new str>",
+            "<lamp> is switched on", "<lamp> gets lost", "the label of <lamp> is read -> <str>",
             "<lamp> [is | isn't] lit",
         ],
         "rooms v0": ["room", "room label", "<room> gets <new lamp>", "<room> [has | doesn't have] <new lamp>"],
@@ -228,7 +228,7 @@ fn tried(row: &Value) -> Value {
         "$A is switched on" => format!("When {to}\n    Then $A is lit"),
         _ => format!("Then {to}"),
     };
-    let text = format!("{USES}    Given a lamp $A\n    And a room $R\n    {step}\n");
+    let text = format!("{USES}    Given a lamp -> $A\n    And a room -> $R\n    {step}\n");
     let mut server = Server::new(words());
     server.reply = Some(Reply {
         to_the_end: to == "the end",
@@ -264,7 +264,7 @@ impl Scene for Beds {
 
     fn act(&mut self, _: &str, pattern: &str, args: &[Part]) -> Result<Option<Part>, String> {
         match (pattern, args) {
-            ("the vocabulary <str> is read as <new str>", [Part::Value(name)]) if name == "testbeds v0" => {
+            ("the vocabulary <str> is read -> <str>", [Part::Value(name)]) if name == "testbeds v0" => {
                 Ok(Some(Part::Value(TESTBEDS.trim_end().into())))
             }
             ("<testbed> answers for: <str>", [Part::Thing(thing), Part::Value(Value::String(text))]) => {
@@ -272,7 +272,7 @@ impl Scene for Beds {
                 *ran = Some(answers_for(Server::new(words.clone()), text));
                 Ok(None)
             }
-            ("each reply is tried as <new seq>: <seq>", [Part::Value(Value::Sequence(replies))]) => {
+            ("each reply is tried: <seq> -> <seq>", [Part::Value(Value::Sequence(replies))]) => {
                 Ok(Some(Part::Value(replies.iter().map(tried).collect::<Vec<_>>().into())))
             }
             _ => Err(format!("there is no action {pattern:?} with {args:?}")),

@@ -36,13 +36,14 @@ Uses:
 ## Requirements
 
 ### Requirement: A domain brings a vocabulary
-A domain SHALL bring a vocabulary, which has a name, a version and three lists: kinds, actions and checks. A kind has
+A domain SHALL bring a vocabulary with a name, a version and three lists: kinds, actions and checks. A kind has
 properties, each of a type of YAML's or another kind. An action or a check is a pattern with one function behind it. In
 a pattern, `<lamp>` points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its
-opposite. Every kind can be introduced. A kind that is brought twice, or used and not brought, is refused.
+opposite. An action can end in what it gives: `-> <str>`. Every kind can be introduced. A kind that is brought
+twice, or used and not brought, is refused.
 
 #### Scenario: The vocabularies that the examples use
-- **WHEN** the vocabulary "lamps v0" is read as $l
+- **WHEN** the vocabulary "lamps v0" is read -> $l
 - **THEN** $l equals:
   ````
   |
@@ -51,11 +52,11 @@ opposite. Every kind can be introduced. A kind that is brought twice, or used an
     Actions
       <lamp> is switched on
       <lamp> gets lost
-      the label of <lamp> is read as <new str>
+      the label of <lamp> is read -> <str>
     Checks
       <lamp> [is | isn't] lit
   ````
-- **WHEN** the vocabulary "rooms v0" is read as $r
+- **WHEN** the vocabulary "rooms v0" is read -> $r
 - **THEN** $r equals:
   ````
   |
@@ -66,7 +67,7 @@ opposite. Every kind can be introduced. A kind that is brought twice, or used an
     Checks
       <room> [has | doesn't have] <new lamp>
   ````
-- **WHEN** the vocabulary "stage v0" is read as $s
+- **WHEN** the vocabulary "stage v0" is read -> $s
 - **THEN** $s equals:
   ````
   |
@@ -77,7 +78,7 @@ opposite. Every kind can be introduced. A kind that is brought twice, or used an
     Checks
       <lamp> [is | isn't] lit
   ````
-- **WHEN** the vocabulary "data v0" is read as $d
+- **WHEN** the vocabulary "data v0" is read -> $d
 - **THEN** $d equals:
   ````
   |
@@ -87,7 +88,7 @@ opposite. Every kind can be introduced. A kind that is brought twice, or used an
   ````
 
 #### Scenario: The vocabulary that these scenarios are written in
-- **WHEN** the vocabulary "dialekt v0" is read as $v
+- **WHEN** the vocabulary "dialekt v0" is read -> $v
 - **THEN** $v equals:
   ````
   |
@@ -95,7 +96,7 @@ opposite. Every kind can be introduced. A kind that is brought twice, or used an
       vocabulary: name <str>, version <str>, text <str>
       specification: text <str>, scenarios <str>, OpenSpec text <str>, mistakes <seq>, results <seq>, shown values <seq>, lines <seq>
     Actions
-      the vocabulary <str> is read as <new str>
+      the vocabulary <str> is read -> <str>
       <specification> is read
       <specification> is run
     Checks
@@ -112,9 +113,9 @@ list clash when they bring the same kind or could claim the same sentence, wheth
 vocabulary can use a kind that another one on the list brings. A mistake in the list is told before any step is read.
 
 #### Scenario: Two vocabularies in one specification
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         lamps v0
@@ -123,8 +124,8 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
       This line isn't on the list any more.
 
       Scenario: a lamp for a room
-        Given a room $R
-        When $R gets a lamp $A
+        Given a room -> $R
+        When $R gets a lamp -> $A
         And $A is switched on
         Then $A is lit
         And $R has a lamp
@@ -133,28 +134,28 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
 - **THEN** $S passes
 
 #### Scenario: A sentence from a vocabulary that isn't listed
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         lamps v0
 
       Scenario: a room
-        Given a lamp $A
-        And a room $R
+        Given a lamp -> $A
+        And a room -> $R
         Then $A isn't lit
   ````
 - **WHEN** $S is read
 - **THEN** the mistakes of $S equals:
-  | at        | word | cause        |
-  |-----------|------|--------------|
-  | a room $R | room | unknown word |
+  | at           | word | cause        |
+  |--------------|------|--------------|
+  | a room -> $R | room | unknown word |
 
 #### Scenario: Lines that don't belong on the list
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         candles v0
@@ -169,7 +170,7 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
         data v0
 
       Scenario: a lamp
-        Given a lamp $A
+        Given a lamp -> $A
         Then $A isn't lit
   ````
 - **WHEN** $S is read
@@ -189,31 +190,33 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
   ```
 
 #### Scenario: Two vocabularies with the same sentence
-- **GIVEN** a vocabulary $V with name "torches", version "v0" and text:
+- **GIVEN** a vocabulary -> $V:
   ````
-  |
+  name: torches
+  version: v0
+  text: |
     Kinds
       torch:
     Actions
       <torch> is switched on
   ````
-- **AND** a specification $S with text:
+- **AND** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         lamps v0
         torches v0
 
       Scenario: a lamp
-        Given a lamp $A
+        Given a lamp -> $A
         Then $A isn't lit
   ````
-- **AND** a specification $T with scenarios:
+- **AND** a specification -> $T:
   ````
-  |
+  scenarios: |
     Scenario: a lamp
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A isn't lit
   ````
 - **WHEN** $S is read
@@ -225,15 +228,15 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
 - **THEN** $T isn't refused
 
 #### Scenario: A kind from a vocabulary that isn't listed
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         rooms v0
 
       Scenario: an empty room
-        Given a room $R
+        Given a room -> $R
         Then $R doesn't have a lamp
   ````
 - **WHEN** $S is read
@@ -249,9 +252,9 @@ introduced with, and a lamp of the theatre is no other lamp. A vocabulary under 
 without one, but not the other way around. A property can be read in any step. No pattern begins like `on theatre:`.
 
 #### Scenario: Two kinds of lamp in one specification
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         data v0
@@ -260,9 +263,9 @@ without one, but not the other way around. A property can be read in any step. N
         stage v0 as theatre
 
       Scenario: a lamp at home and one in the theatre
-        Given on house: a room $R
-        And on theatre: a lamp $B with colour "red"
-        When on house: $R gets a lamp $A
+        Given on house: a room -> $R
+        And on theatre: a lamp with {colour: red} -> $B
+        When on house: $R gets a lamp -> $A
         And on theatre: $B is switched on
         Then on theatre: $B is lit
         And $A isn't lit
@@ -272,18 +275,18 @@ without one, but not the other way around. A property can be read in any step. N
 - **THEN** $S passes
 
 #### Scenario: Sentences in the wrong vocabulary
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         lamps v0
         stage v0 as theatre
 
       Scenario: a lamp at home and one in the theatre
-        Given a lamp $A
-        And on theatre: a lamp $B
-        And on theatre: a lamp $C with watts 40
+        Given a lamp -> $A
+        And on theatre: a lamp -> $B
+        And on theatre: a lamp with {watts: 40} -> $C
         When $B is switched on
         And on theatre: $A is switched on
         And on theatre: $B gets lost
@@ -292,25 +295,25 @@ without one, but not the other way around. A property can be read in any step. N
   ````
 - **WHEN** $S is read
 - **THEN** the mistakes of $S equals:
-  | at                                   | word  | cause              |
-  |--------------------------------------|-------|--------------------|
-  | "on theatre: a lamp $C with watts 40" | watts | unknown word       |
-  | $B is switched on                    | $B    | wrong kind         |
-  | "on theatre: $A is switched on"      | $A    | wrong kind         |
-  | "on theatre: $B gets lost"           | gets  | unknown word       |
-  | "on stage: $B is switched on"        | stage | unknown vocabulary |
+  | at                                          | word  | cause              |
+  |---------------------------------------------|-------|--------------------|
+  | 'on theatre: a lamp with {watts: 40} -> $C' | watts | unknown word       |
+  | $B is switched on                           | $B    | wrong kind         |
+  | "on theatre: $A is switched on"             | $A    | wrong kind         |
+  | "on theatre: $B gets lost"                  | gets  | unknown word       |
+  | "on stage: $B is switched on"               | stage | unknown vocabulary |
 
 #### Scenario: A kind that only a named vocabulary brings
-- **GIVEN** a specification $S with text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  text: |
     Feature: lamps
       Uses:
         lamps v0 as light
         rooms v0
 
       Scenario: an empty room
-        Given a room $R
+        Given a room -> $R
         Then $R doesn't have a lamp
   ````
 - **WHEN** $S is read
@@ -320,120 +323,122 @@ without one, but not the other way around. A property can be read in any step. N
   | "Uses:" | lamp | unknown kind |
 
 ### Requirement: A step points at a thing by its name
-A step that introduces or finds a thing SHALL be able to give it a name, which is `$` and letters or digits. Properties
-follow it, divided by a comma or "and": `an office $A with floor 3, label "North"`. The article is "an" before a vowel.
-Later steps point at the thing by its name alone, and in no other way. A name is given once in a scenario, whatever the
-kind. A name that nobody gave, or a thing of a kind that doesn't fit there, is refused before anything runs.
+A step that introduces or finds a thing SHALL be able to end in an arrow and a name for it, as in `a lamp -> $A`. A name
+is `$` and letters or digits. The article is "an" before a vowel. Later steps point at the thing by its name alone, and
+in no other way. A name is given once in a scenario, whatever the kind. A name that nobody gave, or a thing of a kind
+that doesn't fit there, is refused before anything runs.
 
 #### Scenario: Two things of one kind
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: two lamps
-      Given a lamp $A
-      And a lamp $B
+      Given a lamp -> $A
+      And a lamp -> $B
       When $A is switched on
       Then $A is lit
       And $B isn't lit
 
     Scenario: a name like a word of the vocabulary
-      Given a lamp $lit
+      Given a lamp -> $lit
       Then $lit isn't lit
   ````
 - **WHEN** $S is run
 - **THEN** $S passes
 
 #### Scenario: Names that are refused
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: nobody gave it
-      Given a lamp $A
+      Given a lamp -> $A
       Then $B isn't lit
 
     Scenario: only another scenario gave it
-      Given a lamp $C
+      Given a lamp -> $C
       Then $A isn't lit
 
     Scenario: a room isn't lit
-      Given a room $R
+      Given a room -> $R
       Then $R isn't lit
 
     Scenario: given twice
-      Given a lamp $A
-      And a room $A
+      Given a lamp -> $A
+      And a room -> $A
       Then $A isn't lit
 
     Scenario: given to what isn't there
-      Given a room $R
-      Then $R doesn't have a lamp $C
+      Given a room -> $R
+      Then $R doesn't have a lamp -> $C
 
     Scenario: no name at all
-      Given a lamp $A
+      Given a lamp -> $A
       Then the lamp isn't lit
       And it isn't lit
       And the lamp $A isn't lit
   ````
 - **WHEN** $S is read
 - **THEN** the mistakes of $S equals:
-  | at                        | word | cause        |
-  |---------------------------|------|--------------|
-  | $B isn't lit              | $B   | unknown name |
-  | $A isn't lit              | $A   | unknown name |
-  | $R isn't lit              | $R   | wrong kind   |
-  | a room $A                 | $A   | taken name   |
-  | $R doesn't have a lamp $C | $C   | unknown name |
-  | the lamp isn't lit        | lamp | unknown word |
-  | it isn't lit              | it   | unknown word |
-  | the lamp $A isn't lit     | lamp | unknown word |
+  | at                           | word | cause        |
+  |------------------------------|------|--------------|
+  | $B isn't lit                 | $B   | unknown name |
+  | $A isn't lit                 | $A   | unknown name |
+  | $R isn't lit                 | $R   | wrong kind   |
+  | a room -> $A                 | $A   | taken name   |
+  | $R doesn't have a lamp -> $C | $C   | unknown name |
+  | the lamp isn't lit           | lamp | unknown word |
+  | it isn't lit                 | it   | unknown word |
+  | the lamp $A isn't lit        | lamp | unknown word |
 
 #### Scenario: The ways to introduce a thing
-- **GIVEN** a vocabulary $V with name "offices", version "v0" and text:
+- **GIVEN** a vocabulary -> $V:
   ````
-  |
+  name: offices
+  version: v0
+  text: |
     Kinds
       office: floor <int>, label <str>
     Checks
       <office> [is | isn't] open
   ````
-- **AND** a specification $S with text:
+- **AND** a specification -> $S:
   ````
-  |
+  text: |
     Feature: offices
       Uses:
         offices v0
 
-      Scenario: properties, divided by a comma or "and"
+      Scenario: with and without a name and properties
         Given an office
-        And an office $A with floor 3
-        And an office $North2 with floor 3, label "North"
-        And an office $B with label "South" and floor 4
+        And an office -> $A
+        And an office with {floor: 3}
+        And an office with {floor: 3, label: North} -> $North2
         Then $North2 is open
 
       Scenario: the wrong article
-        Given a office $C
+        Given a office -> $C
         Then $C is open
   ````
 - **WHEN** $S is read
 - **THEN** the mistakes of $S equals:
-  | at          | word | cause        |
-  |-------------|------|--------------|
-  | a office $C | a    | unknown word |
+  | at             | word | cause        |
+  |----------------|------|--------------|
+  | a office -> $C | a    | unknown word |
 
 ### Requirement: A check that isn't so fails its scenario
 A scenario SHALL fail at the first check that isn't so, and a check in its opposite wording fails when it is so. The
 failure shows the step, and the value of every name and every property in it.
 
 #### Scenario: Both wordings, so and not so
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: dark, and said to be lit
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A is lit
 
     Scenario: lit, and said not to be
-      Given a lamp $A
+      Given a lamp -> $A
       When $A is switched on
       Then $A is lit
       And $A isn't lit
@@ -446,31 +451,28 @@ failure shows the step, and the value of every name and every property in it.
   | lit, and said not to be  | isn't so | $A isn't lit |
 
 #### Scenario: A failure shows the values in its step
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: a number
-      Given a lamp $A with watts 40
+      Given a lamp with {watts: 40} -> $A
       Then the watts of $A equals 60
 
     Scenario: a name and a property
-      Given a lamp $A with watts 40 and label "Desk"
-      And a lamp $B with label "Shelf"
-      When the label of $A is read as $t
+      Given a lamp with {watts: 40, label: Desk} -> $A
+      And a lamp with {label: Shelf} -> $B
+      When the label of $A is read -> $t
       Then the label of $B equals $t
 
     Scenario: a table
-      Given a lamp $A with timer:
-        | from  | watts |
-        |-------|-------|
-        | 18:00 | 40    |
+      Given a lamp with {timer: [{from: 18:00, watts: 40}]} -> $A
       Then the timer of $A equals:
         | from  | watts |
         |-------|-------|
         | 18:00 | 60    |
 
     Scenario: a check without a value
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A is lit
   ````
 - **WHEN** $S is run
@@ -488,15 +490,15 @@ failure shows the step, and the value of every name and every property in it.
 A function that can't answer a check SHALL give an error, and the scenario then stops at that step, whichever wording
 it has. An action that can't be done stops it too. The failure says "couldn't be answered" or "couldn't be done", with
 the error's own text. Where the refusal is what a specification is about, the vocabulary has an action that tries: "we
-try to set $x to -1 and get an answer $answer" is done, and "$answer is refused" checks it.
+try to set $x to -1 -> $answer" is done, and "$answer is refused" checks it.
 
 #### Scenario: What can't be answered or done
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Background:
-      Given a room $R
-      When $R gets a lamp $A with watts 40
+      Given a room -> $R
+      When $R gets a lamp with {watts: 40} -> $A
       And $A gets lost
 
     Scenario: a check
@@ -506,10 +508,10 @@ try to set $x to -1 and get an answer $answer" is done, and "$answer is refused"
       Then $A isn't lit
 
     Scenario: looking for a thing
-      Then $R has a lamp with watts 40
+      Then $R has a lamp with {watts: 40}
 
     Scenario: looking for it in the opposite wording
-      Then $R doesn't have a lamp with watts 40
+      Then $R doesn't have a lamp with {watts: 40}
 
     Scenario: a property
       Then the watts of $A equals 40
@@ -523,42 +525,41 @@ try to set $x to -1 and get an answer $answer" is done, and "$answer is refused"
   ````
 - **WHEN** $S is run
 - **THEN** the results of $S equals:
-  | scenario                               | result                                        | at                                    |
-  |----------------------------------------|-----------------------------------------------|---------------------------------------|
-  | a check                                | "couldn't be answered: the lamp is lost"      | $A is lit                             |
-  | its opposite wording                   | "couldn't be answered: the lamp is lost"      | $A isn't lit                          |
-  | looking for a thing                    | "couldn't be answered: the lamp is lost"      | $R has a lamp with watts 40           |
-  | looking for it in the opposite wording | "couldn't be answered: the lamp is lost"      | $R doesn't have a lamp with watts 40  |
-  | a property                             | "couldn't be answered: the lamp is lost"      | the watts of $A equals 40             |
-  | a property that nobody gave            | "couldn't be answered: the room has no label" | the label of $R doesn't equal "Study" |
-  | an action                              | "couldn't be done: the lamp is lost"          | $A is switched on                     |
+  | scenario                               | result                                        | at                                        |
+  |----------------------------------------|-----------------------------------------------|-------------------------------------------|
+  | a check                                | "couldn't be answered: the lamp is lost"      | $A is lit                                 |
+  | its opposite wording                   | "couldn't be answered: the lamp is lost"      | $A isn't lit                              |
+  | looking for a thing                    | "couldn't be answered: the lamp is lost"      | '$R has a lamp with {watts: 40}'          |
+  | looking for it in the opposite wording | "couldn't be answered: the lamp is lost"      | "$R doesn't have a lamp with {watts: 40}" |
+  | a property                             | "couldn't be answered: the lamp is lost"      | the watts of $A equals 40                 |
+  | a property that nobody gave            | "couldn't be answered: the room has no label" | the label of $R doesn't equal "Study"     |
+  | an action                              | "couldn't be done: the lamp is lost"          | $A is switched on                         |
 
 ### Requirement: A value is written out, or held by a name or a thing
 Where a pattern has a type, such as `<str>`, a step SHALL be able to give a value of it in three ways: written out, as
 a name that holds one, as in "$t", or as a property of a thing, as in "the label of $A". It is the same clause with the
-same function, which gets the value and can't tell which way it was written. An action whose pattern has `<new str>`,
-or another type, gives a value a name.
+same function, which gets the value and can't tell which way it was written.
 
 #### Scenario: The three ways to give a value
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Background:
-      Given a lamp $A with label "Desk: left"
-      And a room $R with label "Study"
-      When the label of $A is read as $t
+      Given a lamp with {label: "Desk: left"} -> $A
+      And a room with {label: Study} -> $R
+      When the label of $A is read -> $t
 
     Scenario: written out
       Then the label of $A equals "Desk: left"
       And the label of $R equals "Study"
 
     Scenario: held by a name
-      Given a lamp $B with label $t
+      Given a lamp with {label: $t} -> $B
       Then the label of $A equals $t
       And the label of $B equals "Desk: left"
 
     Scenario: held by a thing
-      Given a lamp $B with label the label of $R
+      Given a lamp with {label: Study} -> $B
       Then the label of $B equals the label of $R
 
     Scenario: another value
@@ -580,24 +581,25 @@ to `<value>`. A type that doesn't fit is refused before anything runs. dialekt i
 from the data vocabulary, which gives an error when two types meet inside a seq or a map.
 
 #### Scenario: Types that don't fit
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Background:
-      Given a lamp $A with watts 40 and label "40"
-      When the label of $A is read as $t
+      Given a lamp with {watts: 40, label: "40"} -> $A
+      When the label of $A is read -> $t
 
     Scenario: a text for a number
-      Given a lamp $B with watts "40"
-      And a lamp $C with watts $t
+      Given a lamp with {watts: "40"} -> $B
+      And a lamp with {watts: $t} -> $C
       Then $A isn't lit
 
     Scenario: a number, a bool and a list for a text
-      Given a lamp $B with label the watts of $A
-      And a lamp $C with label true
-      And a lamp $D with label:
+      Given a lamp with {label: 40} -> $B
+      And a lamp with {label: true} -> $C
+      And a lamp -> $D:
         ```
-        - Desk
+        label:
+          - Desk
         ```
       Then $A isn't lit
 
@@ -617,11 +619,11 @@ from the data vocabulary, which gives an error when two types meet inside a seq 
 - **THEN** the mistakes of $S equals:
   | at                                     | word   | cause      |
   |----------------------------------------|--------|------------|
-  | a lamp $B with watts "40"              | "40"   | wrong kind |
-  | a lamp $C with watts $t                | $t     | wrong kind |
-  | a lamp $B with label the watts of $A   | $A     | wrong kind |
-  | a lamp $C with label true              | "true" | wrong kind |
-  | "a lamp $D with label:"                |        | wrong kind |
+  | 'a lamp with {watts: "40"} -> $B'      | "40"   | wrong kind |
+  | 'a lamp with {watts: $t} -> $C'        | $t     | wrong kind |
+  | 'a lamp with {label: 40} -> $B'        | "40"   | wrong kind |
+  | 'a lamp with {label: true} -> $C'      | "true" | wrong kind |
+  | "a lamp -> $D:"                        |        | wrong kind |
   | $t isn't lit                           | $t     | wrong kind |
   | the watts of $A equals "40"            | "40"   | wrong kind |
   | the watts of $A doesn't equal "40"     | "40"   | wrong kind |
@@ -629,12 +631,12 @@ from the data vocabulary, which gives an error when two types meet inside a seq 
   | "the label of $A equals:"              |        | wrong kind |
 
 #### Scenario: Whole numbers and decimals
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: two lamps
-      Given a lamp $A with watts 40
-      And a lamp $B with watts 40.5
+      Given a lamp with {watts: 40} -> $A
+      And a lamp with {watts: 40.5} -> $B
       Then the watts of $A equals 40.0
       And the watts of $A doesn't equal the watts of $B
   ````
@@ -643,33 +645,35 @@ from the data vocabulary, which gives an error when two types meet inside a seq 
 
 ### Requirement: A value is YAML, wherever it stands
 A value has one of YAML's types: `<str>`, `<int>`, `<float>`, `<bool>`, `<seq>` or `<map>`. It SHALL mean the same on
-the step's line, in a table cell and in a block. On the line a str stands in quotes, and a seq or a map can't be
-written. A block is one YAML document and the last value of its step. That step ends in `:`, and so does its pattern,
-as in `equals: <map>`. A colon has no other use in a step. What JSON can't hold, such as `.nan`, is refused.
+the step's line, in a table cell and in a block. On the line a str stands in quotes, and a seq or a map stands only in a
+new thing's properties. A block is one YAML document and the last value of its step. That step ends in `:`, and so does
+its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is refused.
 
 #### Scenario: The same value in other forms
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: a number in a block
-      Given a lamp $A with watts:
+      Given a lamp -> $A:
         ```
-        40
+        watts:
+          40
         ```
       Then the watts of $A equals 40
 
     Scenario: a text in a block
-      Given a lamp $A with label "by the window"
+      Given a lamp with {label: by the window} -> $A
       Then the label of $A equals:
         ```
         by the window
         ```
 
     Scenario: a list on one line, with its keys in another order
-      Given a lamp $A with timer:
+      Given a lamp -> $A:
         ```
-        - start: "18:00"
-          end: "23:00"
+        timer:
+          - start: "18:00"
+            end: "23:00"
         ```
       Then the timer of $A equals:
         ```
@@ -680,20 +684,21 @@ as in `equals: <map>`. A colon has no other use in a step. What JSON can't hold,
 - **THEN** $S passes
 
 #### Scenario: Another value
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Background:
-      Given a lamp $A with label:
+      Given a lamp -> $A:
         ```
-        |
+        label: |
           Desk
             "by the window"
         ```
-      And a lamp $B with timer:
+      And a lamp -> $B:
         ```
-        - start: "18:00"
-          watts: 40
+        timer:
+          - start: "18:00"
+            watts: 40
         ```
 
     Scenario: the same text
@@ -749,11 +754,11 @@ as in `equals: <map>`. A colon has no other use in a step. What JSON can't hold,
   | a text where the number was | "couldn't be answered: an int can't be compared with a str" | "the timer of $B equals:" |
 
 #### Scenario: Blocks that can't be read
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: a YAML mistake, and two documents
-      Given a lamp $A
+      Given a lamp -> $A
       Then the label of $A equals:
         ```
         Desk: by: the window
@@ -766,22 +771,24 @@ as in `equals: <map>`. A colon has no other use in a step. What JSON can't hold,
         ```
 
     Scenario: a number that is none, and a key that isn't a text
-      Given a lamp $A with timer:
+      Given a lamp -> $A:
         ```
-        - .nan
+        timer:
+          - .nan
         ```
-      And a lamp $B with timer:
+      And a lamp -> $B:
         ```
-        - 18: 40
+        timer:
+          - 18: 40
         ```
       Then $A isn't lit
 
     Scenario: a block or a table without a colon, and a colon without either
-      Given a lamp $A with label
+      Given a lamp -> $A
         ```
-        Desk
+        label: Desk
         ```
-      And a lamp $B with timer
+      And a lamp -> $B
         | start |
         |-------|
       Then the label of $C equals:
@@ -792,31 +799,33 @@ as in `equals: <map>`. A colon has no other use in a step. What JSON can't hold,
   |---------------------------|------|------------------|
   | "the label of $A equals:" |      | unreadable block |
   | "the timer of $A equals:" |      | unreadable block |
-  | "a lamp $A with timer:"   |      | unreadable block |
-  | "a lamp $B with timer:"   |      | unreadable block |
-  | a lamp $A with label      |      | unreadable block |
-  | a lamp $B with timer      |      | unreadable block |
+  | "a lamp -> $A:"           |      | unreadable block |
+  | "a lamp -> $B:"           |      | unreadable block |
+  | a lamp -> $A              |      | unreadable block |
+  | a lamp -> $B              |      | unreadable block |
   | "the label of $C equals:" |      | unreadable block |
 
 #### Scenario: A sentence with a block is another sentence
-- **GIVEN** a vocabulary $V with name "signs", version "v0" and text:
+- **GIVEN** a vocabulary -> $V:
   ````
-  |
+  name: signs
+  version: v0
+  text: |
     Kinds
       sign:
     Checks
       <sign> says <str>
       <sign> shows: <str>
   ````
-- **AND** a specification $S with text:
+- **AND** a specification -> $S:
   ````
-  |
+  text: |
     Feature: signs
       Uses:
         signs v0
 
       Scenario: as the vocabulary has them
-        Given a sign $A
+        Given a sign -> $A
         Then $A says "Open"
         And $A shows:
           ```
@@ -824,7 +833,7 @@ as in `equals: <map>`. A colon has no other use in a step. What JSON can't hold,
           ```
 
       Scenario: the other way round
-        Given a sign $A
+        Given a sign -> $A
         Then $A shows "Open"
         And $A says:
           ```
@@ -844,112 +853,114 @@ value of the step. The first row has the names, and every other row is a mapping
 comment in a cell is refused, since YAML would drop it. A line of dashes under the names is allowed and adds nothing.
 
 #### Scenario: The list that a table stands for
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: with a line of dashes
-      Given a lamp $A with timer:
+      Given a lamp -> $A:
+        ```
+        timer:
+          - {start: "18:00", end: null, watts: 40}
+          - {start: "23:00", end: "", watts: 0}
+        ```
+      Then the timer of $A equals:
         | start | end | watts |
         |-------|-----|-------|
         | 18:00 |     | 40    |
         | 23:00 | ""  | 0     |
-      Then the timer of $A equals:
-        ```
-        - {start: "18:00", end: null, watts: 40}
-        - {start: "23:00", end: "", watts: 0}
-        ```
 
     Scenario: without it
-      Given a lamp $A with timer:
+      Given a lamp with {timer: [{start: 18:00}]} -> $A
+      Then the timer of $A equals:
         | start |
         | 18:00 |
-      Then the timer of $A equals:
-        ```
-        - start: "18:00"
-        ```
 
     Scenario: names without rows
-      Given a lamp $A with timer:
+      Given a lamp with {timer: []} -> $A
+      Then the timer of $A equals:
         | start |
         |-------|
-      Then the timer of $A equals:
-        ```
-        []
-        ```
   ````
 - **WHEN** $S is run
 - **THEN** $S passes
 
 #### Scenario: Tables that can't be read
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
-    Scenario: a YAML mistake, one name twice, and a comment
-      Given a lamp $A with timer:
+  scenarios: |
+    Background:
+      Given a lamp -> $A
+
+    Scenario: a YAML mistake
+      Then the timer of $A equals:
         | start |
         |-------|
         | a: b  |
-      And a lamp $B with timer:
+
+    Scenario: one name twice
+      Then the timer of $A equals:
         | start | start |
         |-------|-------|
         | 18:00 | 23:00 |
-      And a lamp $C with timer:
+
+    Scenario: a comment
+      Then the timer of $A equals:
         | start      |
         |------------|
         | at dusk #2 |
-      Then $A isn't lit
   ````
 - **WHEN** $S is read
 - **THEN** the mistakes of $S equals:
-  | at                      | word | cause            |
-  |-------------------------|------|------------------|
-  | "a lamp $A with timer:" |      | unreadable block |
-  | "a lamp $B with timer:" |      | unreadable block |
-  | "a lamp $C with timer:" |      | unreadable block |
+  | at                        | word | cause            |
+  |---------------------------|------|------------------|
+  | "the timer of $A equals:" |      | unreadable block |
+  | "the timer of $A equals:" |      | unreadable block |
+  | "the timer of $A equals:" |      | unreadable block |
 
 ### Requirement: A step can find a thing
 A check whose pattern ends in `<new …>` SHALL look for the things that have the properties in the step, and fail when
-there is none. A step can give a name to what it finds. If several things fit the name, the scenario stops, since the
-step doesn't say which one is meant. In the opposite wording the check fails when there is one, and a name is refused.
+there is none. A step can give a name to what it finds, and leaves `$result` as it was. If several things fit the name,
+the scenario stops, since the step doesn't say which one is meant. In the opposite wording the check fails when there is
+one, and a name is refused.
 
 #### Scenario: None, one and several
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Background:
-      Given a room $R
-      And a room $Empty
-      When $R gets a lamp with watts 40 and label "Desk"
-      And $R gets a lamp with watts 40 and label "Shelf"
+      Given a room -> $R
+      And a room -> $Empty
+      When $R gets a lamp with {watts: 40, label: Desk}
+      And $R gets a lamp with {watts: 40, label: Shelf}
 
     Scenario: there is none
       Then $Empty doesn't have a lamp
-      And $R doesn't have a lamp with watts 60
+      And $R doesn't have a lamp with {watts: 60}
       And $Empty has a lamp
 
     Scenario: only another one
-      Then $R has a lamp with watts 60
+      Then $R has a lamp with {watts: 60}
 
     Scenario: there is one
-      Then $R has a lamp $C with label "Shelf"
+      Then $R has a lamp with {label: Shelf} -> $C
       And the watts of $C equals 40
-      And $R doesn't have a lamp with label "Shelf"
+      And $R doesn't have a lamp with {label: Shelf}
 
     Scenario: several, without a name
-      Then $R has a lamp with watts 40
+      Then $R has a lamp with {watts: 40}
 
     Scenario: several, with a name
-      Then $R has a lamp $C with watts 40
+      Then $R has a lamp with {watts: 40} -> $C
   ````
 - **WHEN** $S is run
 - **THEN** the results of $S equals:
-  | scenario                | result                                  | at                                        |
-  |-------------------------|-----------------------------------------|-------------------------------------------|
-  | there is none           | isn't so                                | $Empty has a lamp                         |
-  | only another one        | isn't so                                | $R has a lamp with watts 60               |
-  | there is one            | isn't so                                | $R doesn't have a lamp with label "Shelf" |
-  | several, without a name | passes                                  |                                           |
-  | several, with a name    | "couldn't be answered: 2 things fit $C" | $R has a lamp $C with watts 40            |
+  | scenario                | result                                  | at                                           |
+  |-------------------------|-----------------------------------------|----------------------------------------------|
+  | there is none           | isn't so                                | $Empty has a lamp                            |
+  | only another one        | isn't so                                | '$R has a lamp with {watts: 60}'             |
+  | there is one            | isn't so                                | "$R doesn't have a lamp with {label: Shelf}" |
+  | several, without a name | passes                                  |                                              |
+  | several, with a name    | "couldn't be answered: 2 things fit $C" | '$R has a lamp with {watts: 40} -> $C'       |
 
 ### Requirement: A step has exactly one meaning
 A vocabulary in which one clause can be read in two ways SHALL be refused before anything runs, wherever the two
@@ -958,19 +969,19 @@ kind. A step that fits no pattern is a mistake that names the word where it went
 steps around it change what a step means, but a step under Then that isn't a check is refused.
 
 #### Scenario: One clause, two patterns
-- **GIVEN** a vocabulary $V with text:
+- **GIVEN** a vocabulary -> $V:
   ````
-  |
+  text: |
     Kinds
       lamp: watts <int>
       room:
     Actions
       <room> gets <new lamp>
-      <room> gets a lamp with watts <int>
+      <room> gets a lamp
   ````
-- **AND** a vocabulary $W with text:
+- **AND** a vocabulary -> $W:
   ````
-  |
+  text: |
     Kinds
       lamp:
       room:
@@ -978,16 +989,16 @@ steps around it change what a step means, but a step under Then that isn't a che
       <lamp> is ready
       <room> is ready
   ````
-- **AND** a vocabulary $X with text:
+- **AND** a vocabulary -> $X:
   ````
-  |
+  text: |
     Checks
       <str> equals <str>
       <int> equals <int>
   ````
-- **AND** a vocabulary $Y with text:
+- **AND** a vocabulary -> $Y:
   ````
-  |
+  text: |
     Checks
       <value> equals <value>
   ````
@@ -997,15 +1008,15 @@ steps around it change what a step means, but a step under Then that isn't a che
 - **AND** $Y is sound
 
 #### Scenario: Words that don't fit
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: a misspelled word
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A isn't litt
 
     Scenario: a string or a word for a name, and a name for a string
-      Given a lamp $A with label "A"
+      Given a lamp with {label: A} -> $A
       Then "A" is lit
       And A is lit
       And the label of $A equals $A
@@ -1020,16 +1031,16 @@ steps around it change what a step means, but a step under Then that isn't a che
   | the label of $A equals $A | $A   | wrong kind   |
 
 #### Scenario: The keyword doesn't change what a step does
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: an action after Given
-      Given a lamp $A
+      Given a lamp -> $A
       And $A is switched on
       Then $A is lit
 
     Scenario: a check after Given
-      Given a lamp $A
+      Given a lamp -> $A
       And $A is lit
       Then $A isn't lit
   ````
@@ -1041,21 +1052,21 @@ steps around it change what a step means, but a step under Then that isn't a che
   | a check after Given   | isn't so | $A is lit |
 
 #### Scenario: Something is done under Then
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: an action
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A is switched on
       And $A is lit
 
     Scenario: an introduction after a check
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A isn't lit
-      And a lamp $B
+      And a lamp -> $B
 
     Scenario: an action after the next When
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A isn't lit
       When $A is switched on
       Then $A is lit
@@ -1065,7 +1076,7 @@ steps around it change what a step means, but a step under Then that isn't a che
   | at                | word | cause      |
   |-------------------|------|------------|
   | $A is switched on |      | stray line |
-  | a lamp $B         |      | stray line |
+  | a lamp -> $B      |      | stray line |
 
 ### Requirement: Nothing is passed over
 A specification with a mistake SHALL be refused as a whole, and none of its steps run. A mistake is a step without a
@@ -1073,15 +1084,15 @@ meaning, a line that isn't a step where steps are, a scenario without a check, o
 Every mistake is named with its line, but lines that aren't steps come first: the steps are read once those are right.
 
 #### Scenario: One mistake stops everything
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: right
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A isn't lit
 
     Scenario: wrong
-      Given a lamp $A
+      Given a lamp -> $A
       Then the moon is full
   ````
 - **WHEN** $S is run
@@ -1089,11 +1100,11 @@ Every mistake is named with its line, but lines that aren't steps come first: th
 - **AND** $S runs 0 steps
 
 #### Scenario: A line that isn't a step comes before every other mistake
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: a misspelled keyword
-      Given a lamp $A
+      Given a lamp -> $A
       Adn $A is switched on
       Then the moon is full
   ````
@@ -1104,16 +1115,16 @@ Every mistake is named with its line, but lines that aren't steps come first: th
   | Adn $A is switched on |      | stray line |
 
 #### Scenario: What Gherkin would let pass
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: a misspelled keyword on the first line
-      Givn a lamp $A
-      And a room $R
+      Givn a lamp -> $A
+      And a room -> $R
       Then $R doesn't have a lamp
 
     Scenario Outline: examples, which dialekt doesn't have yet
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A isn't lit
 
       Examples:
@@ -1122,18 +1133,18 @@ Every mistake is named with its line, but lines that aren't steps come first: th
   ````
 - **WHEN** $S is read
 - **THEN** the mistakes of $S equals:
-  | at                   | word | cause         |
-  |----------------------|------|---------------|
-  | Givn a lamp $A       |      | stray line    |
-  | "Scenario Outline: examples, which dialekt doesn't have yet" |      | stray line    |
-  | "Examples:"          |      | stray line    |
+  | at                                                           | word | cause      |
+  |--------------------------------------------------------------|------|------------|
+  | Givn a lamp -> $A                                            |      | stray line |
+  | "Scenario Outline: examples, which dialekt doesn't have yet" |      | stray line |
+  | "Examples:"                                                  |      | stray line |
 
 #### Scenario: A scenario that checks nothing
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: no check
-      Given a lamp $A
+      Given a lamp -> $A
       When $A is switched on
   ````
 - **WHEN** $S is read
@@ -1149,11 +1160,11 @@ can answer by itself, call code or ask another program. dialekt asks every domai
 never shows which it is.
 
 #### Scenario: A scenario begins with the background, and nothing else
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Background:
-      Given a room $R
+      Given a room -> $R
 
     Scenario: a lamp in the room
       When $R gets a lamp
@@ -1167,11 +1178,11 @@ never shows which it is.
 - **AND** $S runs 5 steps
 
 #### Scenario: It stops at the first failure
-- **GIVEN** a specification $S with scenarios:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  scenarios: |
     Scenario: fails early
-      Given a lamp $A
+      Given a lamp -> $A
       Then $A is lit
       And $A isn't lit
   ````
@@ -1186,9 +1197,9 @@ table under it belongs to that step. Below the Purpose, a heading of another for
 refused. A mistake or a failure names its line in the `spec.md`.
 
 #### Scenario: The scenarios of every requirement are run
-- **GIVEN** a specification $S with OpenSpec text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  OpenSpec text: |
     # lamps Specification
 
     ## Purpose
@@ -1204,7 +1215,7 @@ refused. A mistake or a failure names its line in the `spec.md`.
     A lamp SHALL be lit once it is switched on.
 
     #### Scenario: switched on
-    - **GIVEN** a lamp $A
+    - **GIVEN** a lamp -> $A
     - **WHEN** $A is switched on
     - **THEN** $A is lit
 
@@ -1212,9 +1223,10 @@ refused. A mistake or a failure names its line in the `spec.md`.
     A lamp SHALL keep the timer that it was given.
 
     #### Scenario: a block and a table under their bullets
-    - **GIVEN** a lamp $A with timer:
+    - **GIVEN** a lamp -> $A:
       ```
-      - start: "18:00"
+      timer:
+        - start: "18:00"
       ```
     - **THEN** the timer of $A equals:
       | start |
@@ -1230,13 +1242,13 @@ refused. A mistake or a failure names its line in the `spec.md`.
   | a block and a table under their bullets | isn't so | $A is lit |
 - **AND** the lines of $S equals:
   ```
-  [32]
+  [33]
   ```
 
 #### Scenario: A heading or a step in the wrong form
-- **GIVEN** a specification $S with OpenSpec text:
+- **GIVEN** a specification -> $S:
   ````
-  |
+  OpenSpec text: |
     # lamps Specification
 
     Uses:
@@ -1249,15 +1261,15 @@ refused. A mistake or a failure names its line in the `spec.md`.
     - **THEN** a step above the first scenario
 
     #### Scenario: right
-    - **GIVEN** a lamp $A
+    - **GIVEN** a lamp -> $A
     - **THEN** $A isn't lit
 
     ##### Scenario: one mark too many
-    - **GIVEN** a lamp $A
+    - **GIVEN** a lamp -> $A
     - **THEN** $A is lit
 
     #### scenario: a small letter
-    - **GIVEN** a lamp $A
+    - **GIVEN** a lamp -> $A
     - **THEN** $A is lit
 
     ### requirement: a small letter too
@@ -1271,3 +1283,263 @@ refused. A mistake or a failure names its line in the `spec.md`.
   | "##### Scenario: one mark too many"          |      | stray line |
   | "#### scenario: a small letter"              |      | stray line |
   | "### requirement: a small letter too"        |      | stray line |
+
+### Requirement: A new thing's properties are a map
+A step SHALL give the properties of a thing that it introduces or looks for as a YAML map: on its line, as in
+`a lamp with {watts: 40}`, or as a block under it. Inside the braces a text needs no quotes, and a name without quotes
+can stand for a whole value. Any other `$` before a letter or a digit has to be in quotes there. In a block it is always
+text. A map that can't be read is an unreadable block, and a property that the kind doesn't have is an unknown word.
+
+#### Scenario: On the line, in a block and held by a name
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Background:
+      Given a lamp with {watts: 40, label: by the window} -> $A
+
+    Scenario: a block
+      Given a lamp -> $B:
+        ```
+        watts: 40
+        label: by the window
+        ```
+      Then the watts of $B equals the watts of $A
+      And the label of $B equals the label of $A
+
+    Scenario: a name for a value
+      When the label of $A is read -> $t
+      And a lamp with {label: $t} -> $B
+      Then the label of $B equals "by the window"
+
+    Scenario: a text that looks like a name
+      Given a lamp with {label: "$t"} -> $B
+      And a lamp -> $C:
+        ```
+        label: $t
+        ```
+      Then the label of $B equals "$t"
+      And the label of $C equals "$t"
+
+    Scenario: days and times are texts
+      Given a lamp with {label: 2026-11-08, timer: [09:30]} -> $B
+      Then the label of $B equals "2026-11-08"
+      And the timer of $B equals:
+        ```
+        - "09:30"
+        ```
+
+    Scenario: the thing that has them
+      Given a room -> $R
+      When $R gets a lamp with {watts: 60} -> $B
+      Then $R has a lamp with {watts: 60} -> $C
+      And the watts of $C equals the watts of $B
+  ````
+- **WHEN** $S is run
+- **THEN** $S passes
+
+#### Scenario: Maps that don't fit
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: one after the other
+      Given a lamp with {colour: red}
+      And a lamp with {label: Desk, left}
+      And a lamp with {label: 40}
+      And a lamp with {label: a: b}
+      And a lamp with {watts: 40, watts: 60}
+      And a lamp with {label: the label of $A}
+      And a lamp with {timer: [$t]}
+      And a lamp with watts 40
+      And a lamp $A
+      And a lamp with {label: $t}
+      And a lamp:
+        | label |
+        | Desk  |
+      Then 1 equals 1
+  ````
+- **WHEN** $S is read
+- **THEN** the mistakes of $S equals:
+  | at                                     | word   | cause            |
+  |----------------------------------------|--------|------------------|
+  | "a lamp with {colour: red}"            | colour | unknown word     |
+  | "a lamp with {label: Desk, left}"      | left   | unknown word     |
+  | "a lamp with {label: 40}"              | "40"   | wrong kind       |
+  | "a lamp with {label: a: b}"            |        | unreadable block |
+  | "a lamp with {watts: 40, watts: 60}"   |        | unreadable block |
+  | "a lamp with {label: the label of $A}" | $A     | unreadable block |
+  | "a lamp with {timer: [$t]}"            | $t     | unreadable block |
+  | a lamp with watts 40                   | watts  | unknown word     |
+  | a lamp $A                              | $A     | unknown word     |
+  | "a lamp with {label: $t}"              | $t     | unknown name     |
+  | "a lamp:"                              |        | wrong kind       |
+
+### Requirement: The latest result is $result
+An action that gives a result, and a step that introduces a thing, SHALL leave it under the name `$result`, which stands
+wherever a name can. It is always the latest one of the scenario, and a step that gives none leaves it as it was. Before
+the first result, `$result` is an unknown name. A scenario can't give that name itself: there it is a taken name.
+
+#### Scenario: The latest result
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: a result without a name of its own
+      Given a lamp with {label: Desk} -> $A
+      When the label of $A is read
+      Then $result equals "Desk"
+
+    Scenario: another result takes its place
+      Given a lamp with {label: Desk} -> $A
+      And a lamp with {label: Shelf} -> $B
+      When the label of $A is read
+      And the label of $B is read
+      Then $result equals "Shelf"
+
+    Scenario: a step that gives none leaves it as it was
+      Given a lamp with {label: Desk} -> $A
+      When the label of $A is read
+      And $A is switched on
+      Then $result equals "Desk"
+
+    Scenario: a new thing is a result too
+      Given a room
+      When $result gets a lamp with {watts: 60}
+      And $result is switched on
+      Then $result is lit
+      And the watts of $result equals 60
+  ````
+- **WHEN** $S is run
+- **THEN** $S passes
+
+#### Scenario: No result to point at
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: no step has given one yet
+      Then $result equals "Desk"
+
+    Scenario: a lamp isn't a text
+      Given a lamp with {label: Desk}
+      Then $result equals "Desk"
+
+    Scenario: a text isn't lit
+      Given a lamp with {label: Desk} -> $A
+      When the label of $A is read
+      Then $result isn't lit
+  ````
+- **WHEN** $S is read
+- **THEN** the mistakes of $S equals:
+  | at                    | word    | cause        |
+  |-----------------------|---------|--------------|
+  | $result equals "Desk" | $result | unknown name |
+  | $result equals "Desk" | $result | wrong kind   |
+  | $result isn't lit     | $result | wrong kind   |
+
+### Requirement: A step can give its result a name
+A step that gives a result SHALL be able to end in an arrow and a name, before the colon if a block follows. The result
+then has that name too, and keeps it when the next one comes. On a step that gives none, the arrow is an unknown word. In
+a vocabulary the same arrow stands before the type or the kind that an action gives. An action has either such an arrow or
+a `<new …>`, and a value is never new.
+
+#### Scenario: A name that lasts
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: two results in one scenario
+      Given a lamp with {label: Desk} -> $A
+      And a lamp with {label: Shelf} -> $B
+      When the label of $A is read -> $a
+      And the label of $B is read -> $b
+      Then $a equals "Desk"
+      And $b equals "Shelf"
+      And $result equals "Shelf"
+  ````
+- **WHEN** $S is run
+- **THEN** $S passes
+
+#### Scenario: The name stands before the colon
+- **GIVEN** a vocabulary -> $V:
+  ````
+  name: lists
+  version: v0
+  text: |
+    Actions
+      the labels are sorted: <seq> -> <seq>
+  ````
+- **AND** a specification -> $S:
+  ````
+  text: |
+    Feature: labels
+      Uses:
+        data v0
+        lists v0
+
+      Scenario: sorted
+        When the labels are sorted -> $sorted:
+          | label |
+          | Shelf |
+          | Desk  |
+        Then $sorted equals $result
+  ````
+- **WHEN** $S is read
+- **THEN** $S isn't refused
+
+#### Scenario: Nothing to name, or a name that can't be given
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: an action that gives no result
+      Given a lamp -> $A
+      When $A is switched on -> $x
+      Then $A is lit
+
+    Scenario: a check
+      Given a lamp -> $B
+      Then $B isn't lit -> $x
+
+    Scenario: only the language gives this name
+      Given a lamp with {label: Desk} -> $D
+      When the label of $D is read -> $result
+      Then $result equals "Desk"
+
+    Scenario: nor is it a name for a thing
+      Given a lamp -> $result
+      Then $result isn't lit
+  ````
+- **WHEN** $S is read
+- **THEN** the mistakes of $S equals:
+  | at                                 | word    | cause        |
+  |------------------------------------|---------|--------------|
+  | $A is switched on -> $x            | ->      | unknown word |
+  | $B isn't lit -> $x                 | ->      | unknown word |
+  | the label of $D is read -> $result | $result | taken name   |
+  | a lamp -> $result                  | $result | taken name   |
+
+#### Scenario: Vocabularies that give a result in another way
+- **GIVEN** a vocabulary -> $V:
+  ````
+  text: |
+    Kinds
+      lamp:
+    Actions
+      the label of <lamp> is read as <new str>
+  ````
+- **AND** a vocabulary -> $W:
+  ````
+  text: |
+    Kinds
+      lamp:
+      room:
+    Actions
+      <room> gets <new lamp> -> <str>
+  ````
+- **AND** a vocabulary -> $X:
+  ````
+  text: |
+    Kinds
+      lamp:
+    Checks
+      <lamp> is bright -> <int>
+  ````
+- **THEN** $V isn't sound
+- **AND** $W isn't sound
+- **AND** $X isn't sound

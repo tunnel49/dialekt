@@ -18,7 +18,7 @@ Kinds
   vocabulary: name <str>, version <str>, text <str>
   specification: text <str>, scenarios <str>, OpenSpec text <str>, mistakes <seq>, results <seq>, shown values <seq>, lines <seq>
 Actions
-  the vocabulary <str> is read as <new str>
+  the vocabulary <str> is read -> <str>
   <specification> is read
   <specification> is run
 Checks
@@ -137,7 +137,7 @@ impl Scene for Desk {
 
     fn act(&mut self, _: &str, pattern: &str, args: &[Part]) -> Result<Option<Part>, String> {
         match (pattern, args) {
-            ("the vocabulary <str> is read as <new str>", [Part::Value(Value::String(name))]) => {
+            ("the vocabulary <str> is read -> <str>", [Part::Value(Value::String(name))]) => {
                 let all = [Lamps.vocabularies(), Data.vocabularies(), Itself.vocabularies()].concat();
                 let found = all
                     .iter()

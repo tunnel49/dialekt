@@ -161,7 +161,7 @@ fn a_float_comes_back_as_it_was() {
 fn a_testbed_that_goes_away_stops_the_scenario() {
     let (address, _asked) = testbed(vec![ok(WORDS)]);
     let testbed = Testbed::connect(&address, lamps()).unwrap();
-    let text = "Feature: x\n  Uses:\n    lamps v0\n\n  Scenario: y\n    Given a lamp $A\n    Then $A isn't lit";
+    let text = "Feature: x\n  Uses:\n    lamps v0\n\n  Scenario: y\n    Given a lamp -> $A\n    Then $A isn't lit";
     let outcomes = run(&[&testbed], text).unwrap();
     assert!(
         outcomes[0].to_string().contains("the testbed doesn't answer"),
