@@ -72,7 +72,8 @@ twice, or used and not brought, is refused.
   ````
   |
     Kinds
-      lamp: colour <str>
+      lamp: colour <str>, spot <map>
+      rig: front <lamp>
     Actions
       <lamp> is switched on
     Checks
@@ -94,7 +95,7 @@ twice, or used and not brought, is refused.
   |
     Kinds
       vocabulary: name <str>, version <str>, text <str>
-      specification: text <str>, scenarios <str>, OpenSpec text <str>, mistakes <seq>, results <seq>, shown values <seq>, lines <seq>
+      specification: text <str>, scenarios <str>, openspec_text <str>, mistakes <seq>, results <seq>, shown_values <seq>, lines <seq>
     Actions
       the vocabulary <str> is read -> <str>
       <specification> is read
@@ -147,7 +148,7 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
         Then $A isn't lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at           | word | cause        |
   |--------------|------|--------------|
   | a room -> $R | room | unknown word |
@@ -174,7 +175,7 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
         Then $A isn't lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at               | word    | cause              |
   |------------------|---------|--------------------|
   | candles v0       | candles | unknown vocabulary |
@@ -184,7 +185,7 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
   | "- data v0"      |         | stray line         |
   | data v0 as lamps | lamps   | taken name         |
   | "Uses:"          |         | stray line         |
-- **AND** the lines of $S equals:
+- **AND** $S.lines equals:
   ```
   [3, 4, 6, 7, 8, 9, 11]
   ```
@@ -220,7 +221,7 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
       Then $A isn't lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at      | word | cause |
   |---------|------|-------|
   | "Uses:" |      | clash |
@@ -240,7 +241,7 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
         Then $R doesn't have a lamp
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at      | word | cause        |
   |---------|------|--------------|
   | "Uses:" | lamp | unknown kind |
@@ -269,7 +270,7 @@ without one, but not the other way around. A property can be read in any step. N
         And on theatre: $B is switched on
         Then on theatre: $B is lit
         And $A isn't lit
-        And the colour of $B equals "red"
+        And $B.colour equals "red"
   ````
 - **WHEN** $S is run
 - **THEN** $S passes
@@ -294,7 +295,7 @@ without one, but not the other way around. A property can be read in any step. N
         Then $A isn't lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                                          | word  | cause              |
   |---------------------------------------------|-------|--------------------|
   | 'on theatre: a lamp with {watts: 40} -> $C' | watts | unknown word       |
@@ -317,7 +318,7 @@ without one, but not the other way around. A property can be read in any step. N
         Then $R doesn't have a lamp
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at      | word | cause        |
   |---------|------|--------------|
   | "Uses:" | lamp | unknown kind |
@@ -378,7 +379,7 @@ that doesn't fit there, is refused before anything runs.
       And the lamp $A isn't lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                           | word | cause        |
   |------------------------------|------|--------------|
   | $B isn't lit                 | $B   | unknown name |
@@ -420,7 +421,7 @@ that doesn't fit there, is refused before anything runs.
         Then $C is open
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at             | word | cause        |
   |----------------|------|--------------|
   | a office -> $C | a    | unknown word |
@@ -444,7 +445,7 @@ failure shows the step, and the value of every name and every property in it.
       And $A isn't lit
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
+- **THEN** $S.results equals:
   | scenario                 | result   | at           |
   |--------------------------|----------|--------------|
   | dark, and said to be lit | isn't so | $A is lit    |
@@ -456,17 +457,17 @@ failure shows the step, and the value of every name and every property in it.
   scenarios: |
     Scenario: a number
       Given a lamp with {watts: 40} -> $A
-      Then the watts of $A equals 60
+      Then $A.watts equals 60
 
     Scenario: a name and a property
       Given a lamp with {watts: 40, label: Desk} -> $A
       And a lamp with {label: Shelf} -> $B
       When the label of $A is read -> $t
-      Then the label of $B equals $t
+      Then $B.label equals $t
 
     Scenario: a table
       Given a lamp with {timer: [{from: 18:00, watts: 40}]} -> $A
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | from  | watts |
         |-------|-------|
         | 18:00 | 60    |
@@ -476,12 +477,12 @@ failure shows the step, and the value of every name and every property in it.
       Then $A is lit
   ````
 - **WHEN** $S is run
-- **THEN** the shown values of $S equals:
+- **THEN** $S.shown_values equals:
   ```
-  - the watts of $A: 40
-  - the label of $B: Shelf
+  - $A.watts: 40
+  - $B.label: Shelf
     $t: Desk
-  - the timer of $A:
+  - $A.timer:
       - {from: 18:00, watts: 40}
   - {}
   ```
@@ -514,30 +515,30 @@ try to set $x to -1 -> $answer" is done, and "$answer is refused" checks it.
       Then $R doesn't have a lamp with {watts: 40}
 
     Scenario: a property
-      Then the watts of $A equals 40
+      Then $A.watts equals 40
 
     Scenario: a property that nobody gave
-      Then the label of $R doesn't equal "Study"
+      Then $R.label doesn't equal "Study"
 
     Scenario: an action
       When $A is switched on
       Then $A is lit
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
+- **THEN** $S.results equals:
   | scenario                               | result                                        | at                                        |
   |----------------------------------------|-----------------------------------------------|-------------------------------------------|
   | a check                                | "couldn't be answered: the lamp is lost"      | $A is lit                                 |
   | its opposite wording                   | "couldn't be answered: the lamp is lost"      | $A isn't lit                              |
   | looking for a thing                    | "couldn't be answered: the lamp is lost"      | '$R has a lamp with {watts: 40}'          |
   | looking for it in the opposite wording | "couldn't be answered: the lamp is lost"      | "$R doesn't have a lamp with {watts: 40}" |
-  | a property                             | "couldn't be answered: the lamp is lost"      | the watts of $A equals 40                 |
-  | a property that nobody gave            | "couldn't be answered: the room has no label" | the label of $R doesn't equal "Study"     |
+  | a property                             | "couldn't be answered: the lamp is lost"      | $A.watts equals 40                        |
+  | a property that nobody gave            | "couldn't be answered: the room has no label" | $R.label doesn't equal "Study"            |
   | an action                              | "couldn't be done: the lamp is lost"          | $A is switched on                         |
 
 ### Requirement: A value is written out, or held by a name or a thing
 Where a pattern has a type, such as `<str>`, a step SHALL be able to give a value of it in three ways: written out, as
-a name that holds one, as in "$t", or as a property of a thing, as in "the label of $A". It is the same clause with the
+a name that holds one, as in "$t", or as a property of a thing, as in "$A.label". It is the same clause with the
 same function, which gets the value and can't tell which way it was written.
 
 #### Scenario: The three ways to give a value
@@ -550,29 +551,29 @@ same function, which gets the value and can't tell which way it was written.
       When the label of $A is read -> $t
 
     Scenario: written out
-      Then the label of $A equals "Desk: left"
-      And the label of $R equals "Study"
+      Then $A.label equals "Desk: left"
+      And $R.label equals "Study"
 
     Scenario: held by a name
       Given a lamp with {label: $t} -> $B
-      Then the label of $A equals $t
-      And the label of $B equals "Desk: left"
+      Then $A.label equals $t
+      And $B.label equals "Desk: left"
 
     Scenario: held by a thing
       Given a lamp with {label: Study} -> $B
-      Then the label of $B equals the label of $R
+      Then $B.label equals $R.label
 
     Scenario: another value
-      Then the label of $R equals $t
+      Then $R.label equals $t
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
-  | scenario        | result   | at                        |
-  |-----------------|----------|---------------------------|
-  | written out     | passes   |                           |
-  | held by a name  | passes   |                           |
-  | held by a thing | passes   |                           |
-  | another value   | isn't so | the label of $R equals $t |
+- **THEN** $S.results equals:
+  | scenario        | result   | at                 |
+  |-----------------|----------|--------------------|
+  | written out     | passes   |                    |
+  | held by a name  | passes   |                    |
+  | held by a thing | passes   |                    |
+  | another value   | isn't so | $R.label equals $t |
 
 ### Requirement: A pattern says which types it takes
 A pattern SHALL take only values of the types that it names, and nothing is converted to fit. `<value>` takes any type,
@@ -607,28 +608,28 @@ from the data vocabulary, which gives an error when two types meet inside a seq 
       Then $t isn't lit
 
     Scenario: two types in one check
-      Then the watts of $A equals "40"
-      And the watts of $A doesn't equal "40"
-      And the watts of $A equals the label of $A
-      And the label of $A equals:
+      Then $A.watts equals "40"
+      And $A.watts doesn't equal "40"
+      And $A.watts equals $A.label
+      And $A.label equals:
         ```
         - Desk
         ```
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
-  | at                                     | word   | cause      |
-  |----------------------------------------|--------|------------|
-  | 'a lamp with {watts: "40"} -> $B'      | "40"   | wrong kind |
-  | 'a lamp with {watts: $t} -> $C'        | $t     | wrong kind |
-  | 'a lamp with {label: 40} -> $B'        | "40"   | wrong kind |
-  | 'a lamp with {label: true} -> $C'      | "true" | wrong kind |
-  | "a lamp -> $D:"                        |        | wrong kind |
-  | $t isn't lit                           | $t     | wrong kind |
-  | the watts of $A equals "40"            | "40"   | wrong kind |
-  | the watts of $A doesn't equal "40"     | "40"   | wrong kind |
-  | the watts of $A equals the label of $A | $A     | wrong kind |
-  | "the label of $A equals:"              |        | wrong kind |
+- **THEN** $S.mistakes equals:
+  | at                                | word   | cause      |
+  |-----------------------------------|--------|------------|
+  | 'a lamp with {watts: "40"} -> $B' | "40"   | wrong kind |
+  | 'a lamp with {watts: $t} -> $C'   | $t     | wrong kind |
+  | 'a lamp with {label: 40} -> $B'   | "40"   | wrong kind |
+  | 'a lamp with {label: true} -> $C' | "true" | wrong kind |
+  | "a lamp -> $D:"                   |        | wrong kind |
+  | $t isn't lit                      | $t     | wrong kind |
+  | $A.watts equals "40"              | "40"   | wrong kind |
+  | $A.watts doesn't equal "40"       | "40"   | wrong kind |
+  | $A.watts equals $A.label          | $A.label | wrong kind |
+  | "$A.label equals:"                |        | wrong kind |
 
 #### Scenario: Whole numbers and decimals
 - **GIVEN** a specification -> $S:
@@ -637,8 +638,8 @@ from the data vocabulary, which gives an error when two types meet inside a seq 
     Scenario: two lamps
       Given a lamp with {watts: 40} -> $A
       And a lamp with {watts: 40.5} -> $B
-      Then the watts of $A equals 40.0
-      And the watts of $A doesn't equal the watts of $B
+      Then $A.watts equals 40.0
+      And $A.watts doesn't equal $B.watts
   ````
 - **WHEN** $S is run
 - **THEN** $S passes
@@ -659,11 +660,11 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
         watts:
           40
         ```
-      Then the watts of $A equals 40
+      Then $A.watts equals 40
 
     Scenario: a text in a block
       Given a lamp with {label: by the window} -> $A
-      Then the label of $A equals:
+      Then $A.label equals:
         ```
         by the window
         ```
@@ -675,7 +676,7 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
           - start: "18:00"
             end: "23:00"
         ```
-      Then the timer of $A equals:
+      Then $A.timer equals:
         ```
         [{end: "23:00", start: "18:00"}]
         ```
@@ -702,7 +703,7 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
         ```
 
     Scenario: the same text
-      Then the label of $A equals:
+      Then $A.label equals:
         ```
         |
           Desk
@@ -710,7 +711,7 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
         ```
 
     Scenario: other spaces
-      Then the label of $A equals:
+      Then $A.label equals:
         ```
         |
           Desk
@@ -718,40 +719,40 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
         ```
 
     Scenario: another number
-      Then the timer of $B equals:
+      Then $B.timer equals:
         ```
         - {start: "18:00", watts: 60}
         ```
 
     Scenario: another key
-      Then the timer of $B equals:
+      Then $B.timer equals:
         ```
         - {begin: "18:00", watts: 40}
         ```
 
     Scenario: one more
-      Then the timer of $B equals:
+      Then $B.timer equals:
         ```
         - {start: "18:00", watts: 40}
         - {start: "23:00", watts: 0}
         ```
 
     Scenario: a text where the number was
-      Then the timer of $B equals:
+      Then $B.timer equals:
         ```
         - {start: "18:00", watts: "40"}
         ```
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
-  | scenario                    | result                                                      | at                        |
-  |-----------------------------|-------------------------------------------------------------|---------------------------|
-  | the same text               | passes                                                      |                           |
-  | other spaces                | isn't so                                                    | "the label of $A equals:" |
-  | another number              | isn't so                                                    | "the timer of $B equals:" |
-  | another key                 | isn't so                                                    | "the timer of $B equals:" |
-  | one more                    | isn't so                                                    | "the timer of $B equals:" |
-  | a text where the number was | "couldn't be answered: an int can't be compared with a str" | "the timer of $B equals:" |
+- **THEN** $S.results equals:
+  | scenario                    | result                                                      | at                 |
+  |-----------------------------|-------------------------------------------------------------|--------------------|
+  | the same text               | passes                                                      |                    |
+  | other spaces                | isn't so                                                    | "$A.label equals:" |
+  | another number              | isn't so                                                    | "$B.timer equals:" |
+  | another key                 | isn't so                                                    | "$B.timer equals:" |
+  | one more                    | isn't so                                                    | "$B.timer equals:" |
+  | a text where the number was | "couldn't be answered: an int can't be compared with a str" | "$B.timer equals:" |
 
 #### Scenario: Blocks that can't be read
 - **GIVEN** a specification -> $S:
@@ -759,11 +760,11 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
   scenarios: |
     Scenario: a YAML mistake, and two documents
       Given a lamp -> $A
-      Then the label of $A equals:
+      Then $A.label equals:
         ```
         Desk: by: the window
         ```
-      And the timer of $A equals:
+      And $A.timer equals:
         ```
         start: "18:00"
         ---
@@ -791,19 +792,19 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
       And a lamp -> $B
         | start |
         |-------|
-      Then the label of $C equals:
+      Then $C.label equals:
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
-  | at                        | word | cause            |
-  |---------------------------|------|------------------|
-  | "the label of $A equals:" |      | unreadable block |
-  | "the timer of $A equals:" |      | unreadable block |
-  | "a lamp -> $A:"           |      | unreadable block |
-  | "a lamp -> $B:"           |      | unreadable block |
-  | a lamp -> $A              |      | unreadable block |
-  | a lamp -> $B              |      | unreadable block |
-  | "the label of $C equals:" |      | unreadable block |
+- **THEN** $S.mistakes equals:
+  | at                 | word | cause            |
+  |--------------------|------|------------------|
+  | "$A.label equals:" |      | unreadable block |
+  | "$A.timer equals:" |      | unreadable block |
+  | "a lamp -> $A:"    |      | unreadable block |
+  | "a lamp -> $B:"    |      | unreadable block |
+  | a lamp -> $A       |      | unreadable block |
+  | a lamp -> $B       |      | unreadable block |
+  | "$C.label equals:" |      | unreadable block |
 
 #### Scenario: A sentence with a block is another sentence
 - **GIVEN** a vocabulary -> $V:
@@ -841,7 +842,7 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
           ```
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at              | word | cause        |
   |-----------------|------|--------------|
   | $A shows "Open" | Open | unknown word |
@@ -863,7 +864,7 @@ comment in a cell is refused, since YAML would drop it. A line of dashes under t
           - {start: "18:00", end: null, watts: 40}
           - {start: "23:00", end: "", watts: 0}
         ```
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | start | end | watts |
         |-------|-----|-------|
         | 18:00 |     | 40    |
@@ -871,13 +872,13 @@ comment in a cell is refused, since YAML would drop it. A line of dashes under t
 
     Scenario: without it
       Given a lamp with {timer: [{start: 18:00}]} -> $A
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | start |
         | 18:00 |
 
     Scenario: names without rows
       Given a lamp with {timer: []} -> $A
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | start |
         |-------|
   ````
@@ -892,30 +893,30 @@ comment in a cell is refused, since YAML would drop it. A line of dashes under t
       Given a lamp -> $A
 
     Scenario: a YAML mistake
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | start |
         |-------|
         | a: b  |
 
     Scenario: one name twice
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | start | start |
         |-------|-------|
         | 18:00 | 23:00 |
 
     Scenario: a comment
-      Then the timer of $A equals:
+      Then $A.timer equals:
         | start      |
         |------------|
         | at dusk #2 |
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
-  | at                        | word | cause            |
-  |---------------------------|------|------------------|
-  | "the timer of $A equals:" |      | unreadable block |
-  | "the timer of $A equals:" |      | unreadable block |
-  | "the timer of $A equals:" |      | unreadable block |
+- **THEN** $S.mistakes equals:
+  | at                 | word | cause            |
+  |--------------------|------|------------------|
+  | "$A.timer equals:" |      | unreadable block |
+  | "$A.timer equals:" |      | unreadable block |
+  | "$A.timer equals:" |      | unreadable block |
 
 ### Requirement: A step can find a thing
 A check whose pattern ends in `<new …>` SHALL look for the things that have the properties in the step, and fail when
@@ -943,7 +944,7 @@ one, and a name is refused.
 
     Scenario: there is one
       Then $R has a lamp with {label: Shelf} -> $C
-      And the watts of $C equals 40
+      And $C.watts equals 40
       And $R doesn't have a lamp with {label: Shelf}
 
     Scenario: several, without a name
@@ -953,7 +954,7 @@ one, and a name is refused.
       Then $R has a lamp with {watts: 40} -> $C
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
+- **THEN** $S.results equals:
   | scenario                | result                                  | at                                           |
   |-------------------------|-----------------------------------------|----------------------------------------------|
   | there is none           | isn't so                                | $Empty has a lamp                            |
@@ -1019,16 +1020,16 @@ steps around it change what a step means, but a step under Then that isn't a che
       Given a lamp with {label: A} -> $A
       Then "A" is lit
       And A is lit
-      And the label of $A equals $A
+      And $A.label equals $A
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
-  | at                        | word | cause        |
-  |---------------------------|------|--------------|
-  | $A isn't litt             | litt | unknown word |
-  | '"A" is lit'              | is   | unknown word |
-  | A is lit                  | A    | unknown word |
-  | the label of $A equals $A | $A   | wrong kind   |
+- **THEN** $S.mistakes equals:
+  | at                 | word | cause        |
+  |--------------------|------|--------------|
+  | $A isn't litt      | litt | unknown word |
+  | '"A" is lit'       | is   | unknown word |
+  | A is lit           | A    | unknown word |
+  | $A.label equals $A | $A   | wrong kind   |
 
 #### Scenario: The keyword doesn't change what a step does
 - **GIVEN** a specification -> $S:
@@ -1045,7 +1046,7 @@ steps around it change what a step means, but a step under Then that isn't a che
       Then $A isn't lit
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
+- **THEN** $S.results equals:
   | scenario              | result   | at        |
   |-----------------------|----------|-----------|
   | an action after Given | passes   |           |
@@ -1072,7 +1073,7 @@ steps around it change what a step means, but a step under Then that isn't a che
       Then $A is lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                | word | cause      |
   |-------------------|------|------------|
   | $A is switched on |      | stray line |
@@ -1109,7 +1110,7 @@ Every mistake is named with its line, but lines that aren't steps come first: th
       Then the moon is full
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                    | word | cause      |
   |-----------------------|------|------------|
   | Adn $A is switched on |      | stray line |
@@ -1132,7 +1133,7 @@ Every mistake is named with its line, but lines that aren't steps come first: th
         | 40    |
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                                                           | word | cause      |
   |--------------------------------------------------------------|------|------------|
   | Givn a lamp -> $A                                            |      | stray line |
@@ -1148,7 +1149,7 @@ Every mistake is named with its line, but lines that aren't steps come first: th
       When $A is switched on
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                   | word | cause         |
   |----------------------|------|---------------|
   | "Scenario: no check" |      | missing check |
@@ -1199,7 +1200,7 @@ refused. A mistake or a failure names its line in the `spec.md`.
 #### Scenario: The scenarios of every requirement are run
 - **GIVEN** a specification -> $S:
   ````
-  OpenSpec text: |
+  openspec_text: |
     # lamps Specification
 
     ## Purpose
@@ -1228,19 +1229,19 @@ refused. A mistake or a failure names its line in the `spec.md`.
       timer:
         - start: "18:00"
       ```
-    - **THEN** the timer of $A equals:
+    - **THEN** $A.timer equals:
       | start |
       |-------|
       | 18:00 |
     - **AND** $A is lit
   ````
 - **WHEN** $S is run
-- **THEN** the results of $S equals:
+- **THEN** $S.results equals:
   | scenario                                | result   | at        |
   |-----------------------------------------|----------|-----------|
   | switched on                             | passes   |           |
   | a block and a table under their bullets | isn't so | $A is lit |
-- **AND** the lines of $S equals:
+- **AND** $S.lines equals:
   ```
   [33]
   ```
@@ -1248,7 +1249,7 @@ refused. A mistake or a failure names its line in the `spec.md`.
 #### Scenario: A heading or a step in the wrong form
 - **GIVEN** a specification -> $S:
   ````
-  OpenSpec text: |
+  openspec_text: |
     # lamps Specification
 
     Uses:
@@ -1276,7 +1277,7 @@ refused. A mistake or a failure names its line in the `spec.md`.
     A lamp SHALL be dark.
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                                           | word | cause      |
   |----------------------------------------------|------|------------|
   | "- **THEN** a step above the first scenario" |      | stray line |
@@ -1303,13 +1304,13 @@ text. A map that can't be read is an unreadable block, and a property that the k
         watts: 40
         label: by the window
         ```
-      Then the watts of $B equals the watts of $A
-      And the label of $B equals the label of $A
+      Then $B.watts equals $A.watts
+      And $B.label equals $A.label
 
     Scenario: a name for a value
       When the label of $A is read -> $t
       And a lamp with {label: $t} -> $B
-      Then the label of $B equals "by the window"
+      Then $B.label equals "by the window"
 
     Scenario: a text that looks like a name
       Given a lamp with {label: "$t"} -> $B
@@ -1317,19 +1318,19 @@ text. A map that can't be read is an unreadable block, and a property that the k
         ```
         label: $t
         ```
-      Then the label of $B equals "$t"
-      And the label of $C equals "$t"
+      Then $B.label equals "$t"
+      And $C.label equals "$t"
 
     Scenario: brackets and quotes in a text
       Given a lamp with {label: "a } b"} -> $B
       And a lamp with {label: the lamp's} -> $C
-      Then the label of $B equals "a } b"
-      And the label of $C equals "the lamp's"
+      Then $B.label equals "a } b"
+      And $C.label equals "the lamp's"
 
     Scenario: days and times are texts
       Given a lamp with {label: 2026-11-08, timer: [09:30]} -> $B
-      Then the label of $B equals "2026-11-08"
-      And the timer of $B equals:
+      Then $B.label equals "2026-11-08"
+      And $B.timer equals:
         ```
         - "09:30"
         ```
@@ -1338,7 +1339,7 @@ text. A map that can't be read is an unreadable block, and a property that the k
       Given a room -> $R
       When $R gets a lamp with {watts: 60} -> $B
       Then $R has a lamp with {watts: 60} -> $C
-      And the watts of $C equals the watts of $B
+      And $C.watts equals $B.watts
   ````
 - **WHEN** $S is run
 - **THEN** $S passes
@@ -1364,7 +1365,7 @@ text. A map that can't be read is an unreadable block, and a property that the k
       Then 1 equals 1
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                                     | word   | cause            |
   |----------------------------------------|--------|------------------|
   | "a lamp with {colour: red}"            | colour | unknown word     |
@@ -1411,7 +1412,7 @@ the first result, `$result` is an unknown name. A scenario can't give that name 
       When $result gets a lamp with {watts: 60}
       And $result is switched on
       Then $result is lit
-      And the watts of $result equals 60
+      And $result.watts equals 60
   ````
 - **WHEN** $S is run
 - **THEN** $S passes
@@ -1437,7 +1438,7 @@ the first result, `$result` is an unknown name. A scenario can't give that name 
       Then $result is lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                          | word    | cause        |
   |-----------------------------|---------|--------------|
   | $result equals "Desk"       | $result | unknown name |
@@ -1517,7 +1518,7 @@ a `<new …>`, and a value is never new.
       Then $result isn't lit
   ````
 - **WHEN** $S is read
-- **THEN** the mistakes of $S equals:
+- **THEN** $S.mistakes equals:
   | at                                 | word    | cause        |
   |------------------------------------|---------|--------------|
   | $A is switched on -> $x            | ->      | unknown word |
@@ -1554,3 +1555,185 @@ a `<new …>`, and a value is never new.
 - **THEN** $V isn't sound
 - **AND** $W isn't sound
 - **AND** $X isn't sound
+
+### Requirement: A path leads into a thing or a value
+`$A.label` SHALL stand wherever a value or a thing can, also in the braces of a new thing. It is the singular query of
+JSONPath (RFC 9535), with a name for its root: `.` and a name, or a position from 0 on, as in `$A.spot.lenses[0].size`.
+A name is a letter or `_`, then letters, digits and `_`, and no property has another. A part that can't be there is a
+wrong kind. What a map or a seq holds is known only in the run: a query that gives nothing, or a value that doesn't fit,
+stops the scenario.
+
+#### Scenario: Into a thing, a map and a list
+- **GIVEN** a specification -> $S:
+  ````
+  text: |
+    Feature: a stage
+      Uses:
+        data v0
+        stage v0
+
+      Background:
+        Given a lamp with {colour: red, spot: {width: 3, lenses: [{size: 40}, {size: 60}]}} -> $A
+
+      Scenario: a property
+        Then $A.colour equals "red"
+        And $A.spot equals:
+          ```
+          {width: 3, lenses: [{size: 40}, {size: 60}]}
+          ```
+
+      Scenario: what a map and a list hold
+        Then $A.spot.width equals 3
+        And $A.spot.lenses[0].size equals 40
+        And $A.spot.lenses[1].size equals 60
+        And $A.spot.lenses[0] equals:
+          ```
+          {size: 40}
+          ```
+
+      Scenario: for a new thing
+        Given a lamp with {colour: $A.colour, spot: $A.spot.lenses[1]} -> $B
+        Then $B.colour equals "red"
+        And $B.spot.size equals 60
+
+      Scenario: a property that is a thing
+        Given a rig with {front: $A}
+        When $result.front is switched on
+        Then $A is lit
+        And $result.front.colour equals "red"
+  ````
+- **WHEN** $S is run
+- **THEN** $S passes
+
+#### Scenario: Paths that are refused before anything runs
+- **GIVEN** a specification -> $S:
+  ````
+  text: |
+    Feature: a stage
+      Uses:
+        data v0
+        stage v0
+
+      Scenario: known from the vocabulary
+        Given a lamp with {colour: red, spot: {width: 3}} -> $A
+        Then $A.color equals "red"
+        And $A.colour.length equals 3
+        And $A.colour[0] equals "r"
+        And $A.spot[0] equals 3
+        And $A.spot is lit
+        And $B.colour equals "red"
+        And the colour of $A equals "red"
+        When a lamp -> $C.front
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                            | word             | cause        |
+  |-------------------------------|------------------|--------------|
+  | $A.color equals "red"         | $A.color         | wrong kind   |
+  | $A.colour.length equals 3     | $A.colour.length | wrong kind   |
+  | $A.colour[0] equals "r"       | $A.colour[0]     | wrong kind   |
+  | $A.spot[0] equals 3           | $A.spot[0]       | wrong kind   |
+  | $A.spot is lit                | $A.spot          | wrong kind   |
+  | $B.colour equals "red"        | $B               | unknown name |
+  | the colour of $A equals "red" | the              | unknown word |
+  | a lamp -> $C.front            | $C.front         | unknown word |
+
+#### Scenario: Paths that give nothing, or something else
+- **GIVEN** a specification -> $S:
+  ````
+  text: |
+    Feature: a stage
+      Uses:
+        data v0
+        stage v0
+
+      Background:
+        Given a lamp with {spot: {width: 3, lenses: [{size: 40}]}} -> $A
+
+      Scenario: no such key
+        Then $A.spot.height equals 3
+
+      Scenario: in the opposite wording
+        Then $A.spot.height doesn't equal 3
+
+      Scenario: no such position
+        Then $A.spot.lenses[1] doesn't equal 3
+
+      Scenario: a name in a list
+        Then $A.spot.lenses.size equals 40
+
+      Scenario: behind a number
+        Then $A.spot.width.unit equals 3
+
+      Scenario: nothing for a new thing
+        Given a lamp with {colour: $A.spot.colour}
+        Then $A isn't lit
+
+      Scenario: a number for a text
+        Given a lamp with {colour: $A.spot.width}
+        Then $A isn't lit
+
+      Scenario: a number beside a text
+        Then $A.spot.width equals "3"
+  ````
+- **WHEN** $S is run
+- **THEN** $S.results equals:
+  | scenario                | result                                                              | at                                     |
+  |-------------------------|---------------------------------------------------------------------|----------------------------------------|
+  | no such key             | "couldn't be answered: $A.spot has no height"                       | $A.spot.height equals 3                |
+  | in the opposite wording | "couldn't be answered: $A.spot has no height"                       | $A.spot.height doesn't equal 3         |
+  | no such position        | "couldn't be answered: $A.spot.lenses has no [1]"                   | $A.spot.lenses[1] doesn't equal 3      |
+  | a name in a list        | "couldn't be answered: $A.spot.lenses has no size"                  | $A.spot.lenses.size equals 40          |
+  | behind a number         | "couldn't be answered: $A.spot.width has no unit"                   | $A.spot.width.unit equals 3            |
+  | nothing for a new thing | "couldn't be done: $A.spot has no colour"                           | 'a lamp with {colour: $A.spot.colour}' |
+  | a number for a text     | "couldn't be done: $A.spot.width is an int, and a str belongs here" | 'a lamp with {colour: $A.spot.width}'  |
+  | a number beside a text  | "couldn't be answered: an int can't be compared with a str"         | $A.spot.width equals "3"               |
+
+#### Scenario: The rest of JSONPath
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: several places, from the end, and a name in quotes
+      Given a lamp with {timer: [{at: 18:00}]} -> $A
+      Then $A.timer[*] equals 1
+      And $A.timer[0:1] equals 1
+      And $A.timer[-1] equals 1
+      And $A.timer[01] equals 1
+      And $A.timer[0]["at"] equals "18:00"
+      And $A..at equals "18:00"
+      When a lamp with {label: $A.timer[-1]}
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                                  | word     | cause            |
+  |-------------------------------------|----------|------------------|
+  | "$A.timer[*] equals 1"              | "[*]"    | unknown word     |
+  | "$A.timer[0:1] equals 1"            | "[0"     | unknown word     |
+  | "$A.timer[-1] equals 1"             | "[-1]"   | unknown word     |
+  | "$A.timer[01] equals 1"             | "[01]"   | unknown word     |
+  | '$A.timer[0]["at"] equals "18:00"'  | "["      | unknown word     |
+  | '$A..at equals "18:00"'             | ..at     | unknown word     |
+  | "a lamp with {label: $A.timer[-1]}" | $A.timer | unreadable block |
+
+#### Scenario: A property with another name
+- **GIVEN** a vocabulary -> $V:
+  ````
+  text: |
+    Kinds
+      lamp: max watts <int>
+  ````
+- **AND** a vocabulary -> $W:
+  ````
+  text: |
+    Kinds
+      lamp: max-watts <int>
+  ````
+- **AND** a vocabulary -> $X:
+  ````
+  text: |
+    Kinds
+      lamp: max_watts <int>
+  ````
+- **THEN** $V isn't sound
+- **AND** $W isn't sound
+- **AND** $X is sound

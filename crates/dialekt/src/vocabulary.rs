@@ -131,13 +131,6 @@ pub struct Language {
     pub checks: Vec<Pattern>,
 }
 
-impl Language {
-    /// The name of every property of any kind, each once and in order.
-    pub fn properties(&self) -> std::collections::BTreeSet<&String> {
-        self.seen.values().flat_map(|k| k.properties.keys()).collect()
-    }
-}
-
 /// The kind as a sentence writes it.
 pub fn bare(kind: &str) -> &str {
     kind.split_once('/').map_or(kind, |(_, k)| k)
@@ -159,11 +152,7 @@ pub fn words(text: &str) -> Vec<&str> {
             '<' => rest.find('>').map(|i| i + 1),
             '"' => end_of_quotes(rest),
             '{' => crate::map::end(rest),
-            MARK => Some(
-                rest[1..]
-                    .find(|c: char| !c.is_alphanumeric())
-                    .map_or(rest.len(), |i| i + 1),
-            ),
+            MARK => Some(1 + end_of_path(&rest[1..])),
             ',' | ':' => Some(1),
             _ => None,
         };
@@ -177,6 +166,46 @@ pub fn words(text: &str) -> Vec<&str> {
         rest = rest[end..].trim_start();
     }
     words
+}
+
+/// Where a path ends: a name, then dots with names and brackets with positions, as in `A.spot.lenses[0].size`.
+pub fn end_of_path(text: &str) -> usize {
+    let mut end = text.find(|c: char| !c.is_alphanumeric()).unwrap_or(text.len());
+    while end > 0 {
+        let rest = &text[end..];
+        let more = if let Some(name) = rest.strip_prefix('.') {
+            let length = name
+                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .unwrap_or(name.len());
+            Some(1 + length).filter(|_| is_property(&name[..length]))
+        } else {
+            let position = rest.strip_prefix('[').and_then(|r| r.split_once(']')).map(|(p, _)| p);
+            let is_position =
+                |p: &&str| *p == "0" || !p.is_empty() && !p.starts_with('0') && p.bytes().all(|b| b.is_ascii_digit());
+            position.filter(is_position).map(|p| p.len() + 2)
+        };
+        match more {
+            Some(more) => end += more,
+            None => break,
+        }
+    }
+    end
+}
+
+/// The parts of a path behind its name, in order: a name, or a position with its brackets.
+pub fn parts_of_path(path: &str) -> impl Iterator<Item = &str> {
+    path.split('.').flat_map(|part| {
+        let (name, positions) = part.split_at(part.find('[').unwrap_or(part.len()));
+        [name]
+            .into_iter()
+            .chain(positions.split_inclusive(']'))
+            .filter(|p| !p.is_empty())
+    })
+}
+
+/// Whether a property can have this name, so that it can stand behind a dot.
+pub fn is_property(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_alphabetic() || c == '_') && name.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
 /// Where a text in quotes ends, counted in bytes and with its quotes. A backslash takes the next character with it.
@@ -321,7 +350,7 @@ fn kind(listed: &Listed, entry: &str) -> Result<(String, Kind), Refused> {
         let parts = property
             .strip_suffix('>')
             .and_then(|p| p.split_once(" <"))
-            .filter(|(p, _)| is_name(p));
+            .filter(|(p, _)| is_property(p));
         let Some((property, kind)) = parts else {
             return clash(format!("{property:?} of {name:?} isn't a name and a <type>"));
         };

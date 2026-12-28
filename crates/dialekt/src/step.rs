@@ -6,7 +6,7 @@ use yaml_serde::Value;
 
 use crate::map::{self, Given};
 use crate::value::{self, takes};
-use crate::vocabulary::{Language, MARK, Part, article, bare, forms, words};
+use crate::vocabulary::{Language, MARK, Part, article, bare, forms, parts_of_path, words};
 use crate::{Cause, Mistake};
 
 /// The kind or the type of everything that has a name in a scenario.
@@ -20,7 +20,7 @@ pub enum Form {
     Named,
     /// A value that is written out.
     Value,
-    /// A property of a thing, which is the only argument.
+    /// What the dots behind a name lead to. The name is the only argument.
     Of,
     /// A property that is given to a new thing, with its value as the only argument.
     Property,
@@ -76,10 +76,18 @@ impl Node {
     fn word(&self) -> String {
         match self.form {
             Form::Named | Form::New => format!("{MARK}{}", self.name),
-            Form::Of => self.args.first().map(Node::word).unwrap_or_default(),
+            Form::Of => format!("{}{}", self.args.first().map(Node::word).unwrap_or_default(), self.name),
             Form::Value => self.value.as_ref().map(value::shown).unwrap_or_default(),
             _ => String::new(),
         }
+    }
+}
+
+/// What `$A` or `$A.spot.lens` stands for, without the mark.
+fn held(kind: &str, path: &str) -> Node {
+    match path.find(['.', '[']).map(|i| path.split_at(i)) {
+        Some((name, rest)) => Node::new(Form::Of, kind, rest).with(Node::new(Form::Named, "", name)),
+        None => Node::new(Form::Named, kind, path),
     }
 }
 
@@ -160,20 +168,8 @@ impl Reader<'_> {
             self.miss(at, &format!("a {kind}"));
         }
         let mut ways = Ways::new();
-        for property in self.language.properties() {
-            let Some(after) = self.says(at, &format!("the {property} of")) else {
-                continue;
-            };
-            match self.name(after) {
-                Some(name) => {
-                    let of = Node::new(Form::Of, kind, property).with(Node::new(Form::Named, "", &name));
-                    ways.push((of, after + 1));
-                }
-                None => self.miss(after, "a name"),
-            }
-        }
         match self.name(at) {
-            Some(name) => ways.push((Node::new(Form::Named, kind, &name), at + 1)),
+            Some(name) => ways.push((held(kind, &name), at + 1)),
             None => self.miss(at, &format!("the name of a {}", bare(kind))),
         }
         ways
@@ -212,7 +208,7 @@ impl Reader<'_> {
                 return thing;
             };
             let value = match given {
-                Given::Name(name) => Node::new(Form::Named, wanted, &name),
+                Given::Name(name) => held(wanted, &name),
                 Given::Value(value) => Node {
                     value: Some(value),
                     ..Node::new(Form::Value, wanted, "")
@@ -264,7 +260,7 @@ impl Reader<'_> {
                         continue;
                     }
                     Part::Named => {
-                        match self.name(at) {
+                        match self.name(at).filter(|n| !n.contains(['.', '['])) {
                             Some(name) => next.push((Node { named: name, ..node }, at + 1)),
                             None => self.miss(at, "a name for the result"),
                         }
@@ -382,24 +378,31 @@ pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Name
 /// The type or the kind of what a part of a step stands for.
 fn type_of<'a>(language: &'a Language, node: &Node, names: &'a Names) -> Result<&'a str, Mistake> {
     let word = node.word();
-    let named = |name: &str| {
-        let kind = names.get(name).map(String::as_str);
+    let named = |node: &Node| {
+        let (kind, word) = (names.get(&node.name).map(String::as_str), node.word());
         kind.ok_or_else(|| Mistake::new(Cause::UnknownName, &word, format!("nobody gave the name {word}")))
     };
     match (&node.value, node.args.first()) {
         (Some(value), _) => Ok(value::type_of(value)),
-        // A property is the only one of these with something in it: its thing.
-        (None, Some(thing)) => {
-            let kind = named(&thing.name)?;
-            let property = language.seen.get(kind).and_then(|k| k.properties.get(&node.name));
-            let why = || format!("a {} has no {}", bare(kind), node.name);
-            property
-                .map(String::as_str)
-                .ok_or_else(|| Mistake::new(Cause::WrongKind, &word, why()))
+        (None, Some(name)) => {
+            let mut kind = named(name)?;
+            for property in parts_of_path(&node.name) {
+                let fits = if property.starts_with('[') { "seq" } else { "map" };
+                if kind == fits || kind == LATER {
+                    return Ok(LATER);
+                }
+                let known = language.seen.get(kind).and_then(|k| k.properties.get(property));
+                let why = || format!("a {} has no {property}", bare(kind));
+                kind = known.ok_or_else(|| Mistake::new(Cause::WrongKind, &word, why()))?;
+            }
+            Ok(kind)
         }
-        _ => named(&node.name),
+        _ => named(node),
     }
 }
+
+/// Stands for the type of what a map holds. Only the run can tell it.
+const LATER: &str = "value";
 
 /// Whether every name in a step belongs to something that its place takes, and every value has the right type.
 fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake> {
@@ -415,6 +418,9 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
     }
     if [Form::Named, Form::Value, Form::Of].contains(&node.form) {
         let given = type_of(language, node, names)?;
+        if node.form == Form::Of && given == LATER && value::is_type(&node.kind) {
+            return Ok(());
+        }
         // A kind can't be meant where a type is, not even by <value>.
         let is_value = node.value.is_some() || value::is_type(given);
         if given == node.kind || value::is_type(&node.kind) && is_value && takes(&node.kind, given) {
@@ -434,6 +440,9 @@ fn one_type(language: &Language, step: &Node, names: &Names) -> Result<(), Mista
     let mut before = None;
     for value in step.args.iter().filter(|a| a.kind == "value" && a.form != Form::New) {
         let given = type_of(language, value, names)?;
+        if given == LATER {
+            continue;
+        }
         let given = if takes("number", given) { "number" } else { given };
         if *before.get_or_insert(given) != given {
             let why = format!("one value is a {} and the other a {given}", before.unwrap_or_default());

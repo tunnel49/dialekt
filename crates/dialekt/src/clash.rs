@@ -79,7 +79,7 @@ impl Graph {
     }
 
     /// Adds every way to fill a place, and gives the point behind it.
-    fn place(&mut self, language: &Language, kind: &str, new: bool, block: bool, from: usize) -> usize {
+    fn place(&mut self, kind: &str, new: bool, block: bool, from: usize) -> usize {
         if new && !value::is_type(kind) {
             return self.introduction(kind, from);
         }
@@ -91,9 +91,6 @@ impl Graph {
         self.path(from, to, [Label::Name]);
         if new {
             return to;
-        }
-        for property in language.properties() {
-            self.path(from, to, said(&format!("the {property} of")).chain([Label::Name]));
         }
         if value::is_type(kind) {
             self.path(from, to, [Label::Value(kind.to_string())]);
@@ -137,7 +134,7 @@ fn graph(language: &Language) -> Graph {
             graph.path(start, at, []);
             for part in wording {
                 at = match part {
-                    Part::Place { kind, new, block } => graph.place(language, kind, *new, *block, at),
+                    Part::Place { kind, new, block } => graph.place(kind, *new, *block, at),
                     Part::Named | Part::Properties => {
                         let next = graph.point();
                         let label = if *part == Part::Named {

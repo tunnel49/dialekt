@@ -6,7 +6,7 @@ use yaml_serde::Value;
 
 use crate::specification::{self, Scenario, Specification};
 use crate::step::{Form, Node};
-use crate::vocabulary::{Kinds, MARK, bare};
+use crate::vocabulary::{Kinds, MARK, article, bare, parts_of_path};
 use crate::{Mistake, Vocabulary, value};
 
 /// What goes to a module and comes back from it.
@@ -314,11 +314,15 @@ impl Running<'_> {
         let (held, word) = match node.form {
             Form::New => return Ok(Part::New(self.with(node)?)),
             Form::Of => {
-                let thing = node.args.first().ok_or("a property without a thing")?;
-                (
-                    self.property(&node.name, &thing.name)?,
-                    format!("the {} of {MARK}{}", node.name, thing.name),
-                )
+                let name = &node.args.first().ok_or("a property without a name")?.name;
+                let mut held = self.names.get(name).cloned().ok_or_else(nobody)?;
+                let mut word = format!("{MARK}{name}");
+                for property in parts_of_path(&node.name) {
+                    held = self.property(&word, held, property)?;
+                    let dot = if property.starts_with('[') { "" } else { "." };
+                    word = format!("{word}{dot}{property}");
+                }
+                (held, word)
             }
             _ => match &node.value {
                 Some(value) => return Ok(Part::Value(as_place_wants(&node.kind, value.clone()))),
@@ -331,6 +335,16 @@ impl Running<'_> {
         match held {
             Held::Thing { thing, .. } => Ok(Part::Thing(thing)),
             Held::Value(value) => {
+                // The type of what a map holds wasn't known before.
+                let given = value::type_of(&value);
+                if !value::takes(&node.kind, given) {
+                    let wanted = bare(&node.kind);
+                    return Err(format!(
+                        "{word} is {} {given}, and {} {wanted} belongs here",
+                        article(given),
+                        article(wanted)
+                    ));
+                }
                 if !self.shown.iter().any(|(w, _)| *w == word) {
                     self.shown.push((word, value.clone()));
                 }
@@ -339,9 +353,20 @@ impl Running<'_> {
         }
     }
 
-    fn property(&mut self, property: &str, of: &str) -> Result<Held, String> {
-        let Some(Held::Thing { kind, thing }) = self.names.get(of).cloned() else {
-            return Err(format!("{MARK}{of} isn't a thing"));
+    fn property(&mut self, word: &str, of: Held, property: &str) -> Result<Held, String> {
+        let (kind, thing) = match of {
+            Held::Thing { kind, thing } => (kind, thing),
+            Held::Value(value) => {
+                let position = property.strip_prefix('[').and_then(|p| p.strip_suffix(']'));
+                let inside = match position {
+                    Some(at) => at.parse::<usize>().ok().and_then(|at| value.as_sequence()?.get(at)),
+                    None => value.as_mapping().and_then(|m| m.get(property)),
+                };
+                return inside
+                    .cloned()
+                    .map(Held::Value)
+                    .ok_or_else(|| format!("{word} has no {property}"));
+            }
         };
         let kinds = self.kinds;
         let known = kinds

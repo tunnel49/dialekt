@@ -166,8 +166,8 @@ fn an_error_stops_the_scenario_in_both_wordings() {
         "$A isn't lit",
         "$A has a room",
         "$A doesn't have a room",
-        "the watts of $A equals 40",
-        "the watts of $A doesn't equal 40",
+        "$A.watts equals 40",
+        "$A.watts doesn't equal 40",
     ] {
         assert_eq!(stops(&module, &format!("Then {step}")), unanswered(step));
     }
@@ -198,13 +198,10 @@ fn no_step_runs_after_the_first_failure() {
 
 #[test]
 fn a_failure_is_told_with_its_values() {
-    let all = outcomes(
-        &told(),
-        "Scenario: y\nGiven a lamp -> $A\nThen the watts of $A equals 41",
-    );
+    let all = outcomes(&told(), "Scenario: y\nGiven a lamp -> $A\nThen $A.watts equals 41");
     assert_eq!(
         all[0].to_string(),
-        "y: line 8: the watts of $A equals 41: isn't so\n  the watts of $A: 40"
+        "y: line 8: $A.watts equals 41: isn't so\n  $A.watts: 40"
     );
 }
 
@@ -235,6 +232,70 @@ impl Module for Broken {
     }
 }
 
+/// A module whose lamps have a map in them, which is what every property gives.
+fn with_spot() -> Told {
+    let spot = "{lenses: [{size: 4}, {size: 5}], cover: null}";
+    Told {
+        text: "Kinds\n  lamp: spot <map>, twin <lamp>\nChecks\n  <lamp> [is | isn't] lit\n",
+        read: Ok(Part::Value(yaml_serde::from_str(spot).unwrap())),
+        ..told()
+    }
+}
+
+#[test]
+fn a_module_is_asked_once_for_a_property_and_not_for_what_is_in_it() {
+    let module = with_spot();
+    assert_eq!(stops(&module, "Then $A.spot.lenses[1].size equals 5"), None);
+    assert_eq!(
+        module.asked(),
+        ["begin", "lamps v0: new lamp []", "lamps v0: lamp spot of 0 []", "end"]
+    );
+}
+
+#[test]
+fn a_module_is_asked_for_each_thing_on_the_way() {
+    let module = Told {
+        read: Ok(Part::Thing("7".to_string())),
+        ..with_spot()
+    };
+    assert_eq!(stops(&module, "Then $A.twin.twin is lit"), None);
+    let asked = module.asked();
+    assert_eq!(
+        asked[2..4],
+        ["lamps v0: lamp twin of 0 []", "lamps v0: lamp twin of 7 []"]
+    );
+}
+
+#[test]
+fn a_failure_shows_the_value_of_each_path() {
+    let step = "$A.spot.lenses[0].size equals $A.spot.lenses[1].size";
+    let shown = [
+        ("$A.spot.lenses[0].size".to_string(), 4.into()),
+        ("$A.spot.lenses[1].size".to_string(), 5.into()),
+    ];
+    let expected = Some((step.to_string(), Stop::NotSo(shown.to_vec())));
+    assert_eq!(stops(&with_spot(), &format!("Then {step}")), expected);
+}
+
+#[test]
+fn a_null_is_a_value_only_at_the_end() {
+    let module = with_spot();
+    assert_eq!(stops(&module, "Then $A.spot.cover equals null"), None);
+    for (path, why) in [
+        ("$A.spot.cover.size", "$A.spot.cover has no size"),
+        ("$A.spot.lenses[2]", "$A.spot.lenses has no [2]"),
+        (
+            "$A.spot.lenses[99999999999999999999999]",
+            "$A.spot.lenses has no [99999999999999999999999]",
+        ),
+    ] {
+        for step in [format!("{path} equals null"), format!("{path} doesn't equal null")] {
+            let expected = Some((step.clone(), Stop::Unanswered(why.to_string())));
+            assert_eq!(stops(&module, &format!("Then {step}")), expected);
+        }
+    }
+}
+
 #[test]
 fn a_question_that_a_module_leaves_out_is_an_error() {
     let text = "Feature: x\n  Uses:\n    lamps v0\n\nScenario: y\nGiven a lamp -> $A\nThen $A is lit";
@@ -256,7 +317,7 @@ fn a_question_that_a_module_leaves_out_is_an_error() {
 #[test]
 fn a_function_gets_the_type_that_its_pattern_names() {
     let module = told();
-    let text = "When $A gets 40 watts\nThen $A burns 40.0 hours\nAnd 40 fits $A\nAnd the watts of $A fits $A";
+    let text = "When $A gets 40 watts\nThen $A burns 40.0 hours\nAnd 40 fits $A\nAnd $A.watts fits $A";
     assert_eq!(stops(&module, text), None);
     let asked = module.asked();
     let has = |line: &str| assert!(asked.iter().any(|a| a == line), "{line} isn't in {asked:#?}");
@@ -277,8 +338,8 @@ fn a_module_gives_what_its_vocabulary_promises() {
     let measured = "When $A is measured -> $m\nThen $m equals 40";
     let put = "When $A is put in a room -> $R\nThen $A is lit";
     let on = "When $A is switched on\nThen $A is lit";
-    let watts = "Then the watts of $A equals 40";
-    let height = "Then the height of $A equals 40";
+    let watts = "Then $A.watts equals 40";
+    let height = "Then $A.height equals 40";
     for (module, steps, fits) in [
         (done(value(40.0.into())), measured, true),
         // An int is taken as that float, since most languages write 40.0 as 40 in JSON.
@@ -295,17 +356,13 @@ fn a_module_gives_what_its_vocabulary_promises() {
         (done(thing()), on, false),
         (reads(value(40.into())), watts, true),
         (reads(value(40.0.into())), watts, true),
-        (
-            reads(value("40".into())),
-            "Then the watts of $A doesn't equal 40",
-            false,
-        ),
+        (reads(value("40".into())), "Then $A.watts doesn't equal 40", false),
         (reads(thing()), watts, false),
         (reads(value(40.into())), height, true),
-        (reads(value(true.into())), "Then the height of $A fits $A", false),
+        (reads(value(true.into())), "Then $A.height fits $A", false),
         (reads(value(f64::NAN.into())), height, false),
         (done(value(f64::INFINITY.into())), measured, false),
-        (reads(value(1.into())), "Then the label of $A fits $A", false),
+        (reads(value(1.into())), "Then $A.label fits $A", false),
     ] {
         let stopped = stops(&module, steps);
         let right = match &stopped {
@@ -385,8 +442,6 @@ fn a_vocabulary_that_can_be_read_in_two_ways_is_refused() {
         // the introduction of a thing
         "Actions\n  a lamp",
         "Checks\n  <box> is seen\n  a box <int> is seen\n  a box",
-        // a property
-        "Checks\n  the watts of <lamp> is heavy\n  <int> is heavy",
         // a number or a text that is also a word
         "Checks\n  <box> has 2 sides\n  <box> has <int> sides",
         "Checks\n  <box> has 2.5 sides\n  <box> has <number> sides",
@@ -511,7 +566,7 @@ fn up_to_two(of: &[&str]) -> Vec<Vec<String>> {
 /// Whether a piece of a sentence can stand where a part of a pattern is. This is worked out apart from dialekt.
 fn fits(part: &str, piece: &str) -> bool {
     match piece {
-        "$A" | "the watts of $A" => part.starts_with('<') && part != "<new lamp>",
+        "$A" | "$A.watts" => part.starts_with('<') && part != "<new lamp>",
         "a lamp" | "a lamp -> $A" => part == "<new lamp>",
         "40" => ["40", "<int>", "<number>"].contains(&part),
         "1.5" => part == "<number>",
@@ -523,7 +578,7 @@ fn fits(part: &str, piece: &str) -> bool {
 
 #[test]
 fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
-    let sentences = up_to_two(&["x", "40", "1.5", "true", "\"s\"", "$A", "a lamp", "the watts of $A"]);
+    let sentences = up_to_two(&["x", "40", "1.5", "true", "\"s\"", "$A", "a lamp", "$A.watts"]);
     let vocabulary =
         |patterns: &str| Vocabulary::new("x", "v0", &format!("Kinds\n  lamp: watts <int>\nActions\n{patterns}"));
     let mut patterns = Vec::new();
