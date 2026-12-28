@@ -27,7 +27,7 @@ Kinds
 Actions
   <lamp> is switched on
   <lamp> gets <number> watts
-  <lamp> is measured as <new float>
+  <lamp> is measured -> <float>
   <lamp> is put in <new room>
 Checks
   <lamp> [is | isn't] lit
@@ -112,9 +112,9 @@ fn outcomes(module: &Told, scenarios: &str) -> Vec<Outcome> {
     run(&[&Data, module], &text).unwrap_or_else(|mistakes| panic!("{mistakes:?}"))
 }
 
-/// Runs these steps after "Given a lamp $A", and gives where the scenario stopped and why.
+/// Runs these steps after "Given a lamp -> $A", and gives where the scenario stopped and why.
 fn stops(module: &Told, steps: &str) -> Option<(String, Stop)> {
-    let mut outcomes = outcomes(module, &format!("Scenario: y\nGiven a lamp $A\n{steps}"));
+    let mut outcomes = outcomes(module, &format!("Scenario: y\nGiven a lamp -> $A\n{steps}"));
     assert_eq!(outcomes.len(), 1);
     outcomes.remove(0).stopped.map(|s| (s.at, s.why))
 }
@@ -185,7 +185,7 @@ fn no_step_runs_after_the_first_failure() {
     };
     let all = outcomes(
         &module,
-        "Scenario: one\nGiven a lamp $A\nThen $A is lit\nAnd $A has a room\n\nScenario: two\nGiven a lamp $A\nThen $A isn't lit",
+        "Scenario: one\nGiven a lamp -> $A\nThen $A is lit\nAnd $A has a room\n\nScenario: two\nGiven a lamp -> $A\nThen $A isn't lit",
     );
     assert_eq!(
         all.iter().map(|o| (o.steps, o.stopped.is_some())).collect::<Vec<_>>(),
@@ -198,7 +198,10 @@ fn no_step_runs_after_the_first_failure() {
 
 #[test]
 fn a_failure_is_told_with_its_values() {
-    let all = outcomes(&told(), "Scenario: y\nGiven a lamp $A\nThen the watts of $A equals 41");
+    let all = outcomes(
+        &told(),
+        "Scenario: y\nGiven a lamp -> $A\nThen the watts of $A equals 41",
+    );
     assert_eq!(
         all[0].to_string(),
         "y: line 8: the watts of $A equals 41: isn't so\n  the watts of $A: 40"
@@ -234,7 +237,7 @@ impl Module for Broken {
 
 #[test]
 fn a_question_that_a_module_leaves_out_is_an_error() {
-    let text = "Feature: x\n  Uses:\n    lamps v0\n\nScenario: y\nGiven a lamp $A\nThen $A is lit";
+    let text = "Feature: x\n  Uses:\n    lamps v0\n\nScenario: y\nGiven a lamp -> $A\nThen $A is lit";
     let stopped = |module: &dyn Module| run(&[module], text).unwrap().remove(0).stopped.unwrap().why;
     assert_eq!(
         stopped(&Silent),
@@ -271,8 +274,8 @@ fn a_module_gives_what_its_vocabulary_promises() {
         ..told()
     };
     let reads = |read: Result<Part, String>| Told { read, ..told() };
-    let measured = "When $A is measured as $m\nThen $m equals 40";
-    let put = "When $A is put in a room $R\nThen $A is lit";
+    let measured = "When $A is measured -> $m\nThen $m equals 40";
+    let put = "When $A is put in a room -> $R\nThen $A is lit";
     let on = "When $A is switched on\nThen $A is lit";
     let watts = "Then the watts of $A equals 40";
     let height = "Then the height of $A equals 40";
@@ -316,7 +319,7 @@ fn a_module_gives_what_its_vocabulary_promises() {
         done: value(40.into()).map(Some),
         ..told()
     };
-    stops(&module, "When $A is measured as $m\nThen $m fits $A");
+    stops(&module, "When $A is measured -> $m\nThen $m fits $A");
     assert!(
         module.asked().iter().any(|a| a.contains("[Value(Number(40.0)), Thing")),
         "{:?}",
@@ -374,14 +377,13 @@ fn a_vocabulary_that_can_be_read_in_two_ways_is_refused() {
         "Checks\n  <box> [is ready | is <str>]\n  <box> is <str>",
         // a check and an action
         "Actions\n  <person> drops <lamp>\nChecks\n  <person> drops <lamp>",
-        "Actions\n  <box> is weighed as <new int>\nChecks\n  <box> is weighed as <int>",
+        "Actions\n  <box> is weighed -> <int>\nChecks\n  <box> is weighed",
         // a longer pattern
-        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp with watts <int>",
-        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp with watts <int> and label <str>",
-        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp with watts <int>, watts <int>",
-        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp with label: <str>",
+        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp",
+        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp: <map>",
+        "Actions\n  <box> is weighed -> <int>\n  <box> is weighed -> <str>",
         // the introduction of a thing
-        "Actions\n  a lamp with watts <int>",
+        "Actions\n  a lamp",
         "Checks\n  <box> is seen\n  a box <int> is seen\n  a box",
         // a property
         "Checks\n  the watts of <lamp> is heavy\n  <int> is heavy",
@@ -443,17 +445,29 @@ fn a_vocabulary_that_isnt_one_is_refused() {
         ("Checks\n  <str> says:", "colon"),
         ("Checks\n  says: loudly", "colon"),
         ("Kinds\n  lamp:\nChecks\n  <str> has: <lamp>", "colon"),
-        ("Actions\n  it is read as: <new str>", "colon"),
+        ("Actions\n  it is read: <new str>", "colon"),
         ("Checks\n  on stage: <str>", "names its vocabulary"),
         ("Checks\n  <str> [is] long", "opposite"),
         ("Checks\n  <str> [is | isn't | was] long", "opposite"),
         ("Checks\n  <str> [is | isn't long", "opposite"),
         ("Actions\n  <str> [is | isn't] written", "opposite"),
         ("Checks\n  $A is long", "can't stand"),
-        ("Checks\n  <new str> is long", "at its end"),
-        ("Checks\n  <str> has <new int>", "at its end"),
+        ("Checks\n  <new str> is long", "only a thing is new"),
+        ("Actions\n  <str> is read as <new int>", "only a thing is new"),
         ("Kinds\n  lamp:\nChecks\n  <new lamp> is there", "at its end"),
-        ("Kinds\n  lamp:\nActions\n  <new lamp> gives <new str>", "more than one"),
+        (
+            "Kinds\n  lamp:\nActions\n  <new lamp> gives <new lamp>",
+            "more than one",
+        ),
+        (
+            "Kinds\n  lamp:\nActions\n  <str> gets <new lamp> -> <str>",
+            "introduces one",
+        ),
+        ("Actions\n  it is read -> str", "arrow"),
+        ("Actions\n  it is read -> <str> twice", "arrow"),
+        ("Actions\n  it is read -> <room>", "nobody brings"),
+        ("Checks\n  it is long -> <bool>", "arrow"),
+        ("Checks\n  it has {a: 1}", "can't stand"),
     ] {
         let told = Vocabulary::new("x", "v0", text).check().expect_err(text);
         assert!(told.contains(why), "{text}: {told}");
@@ -498,7 +512,7 @@ fn up_to_two(of: &[&str]) -> Vec<Vec<String>> {
 fn fits(part: &str, piece: &str) -> bool {
     match piece {
         "$A" | "the watts of $A" => part.starts_with('<') && part != "<new lamp>",
-        "a lamp" | "a lamp $A" => part == "<new lamp>",
+        "a lamp" | "a lamp -> $A" => part == "<new lamp>",
         "40" => ["40", "<int>", "<number>"].contains(&part),
         "1.5" => part == "<number>",
         "true" => part == "<bool>",
@@ -509,17 +523,7 @@ fn fits(part: &str, piece: &str) -> bool {
 
 #[test]
 fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
-    let sentences = up_to_two(&[
-        "x",
-        "40",
-        "1.5",
-        "true",
-        "\"s\"",
-        "$A",
-        "a lamp",
-        "a lamp $A",
-        "the watts of $A",
-    ]);
+    let sentences = up_to_two(&["x", "40", "1.5", "true", "\"s\"", "$A", "a lamp", "the watts of $A"]);
     let vocabulary =
         |patterns: &str| Vocabulary::new("x", "v0", &format!("Kinds\n  lamp: watts <int>\nActions\n{patterns}"));
     let mut patterns = Vec::new();

@@ -243,24 +243,18 @@ impl Running<'_> {
         let with = self.with(step)?;
         let (scene, vocabulary) = self.scene(step.vocabulary)?;
         let thing = scene.introduce(&vocabulary, bare(&step.kind), &with)?;
-        self.keep(
-            step,
-            Held::Thing {
-                kind: step.kind.clone(),
-                thing,
-            },
-        );
+        let kind = step.kind.clone();
+        self.keep(step, Held::Thing { kind, thing });
         Ok(())
     }
 
     fn act(&mut self, step: &Node) -> Result<(), String> {
         let args = self.args(&step.args)?;
         let (scene, vocabulary) = self.scene(step.vocabulary)?;
-        let given = scene.act(&vocabulary, &step.name, &args)?;
-        match (step.args.iter().find(|a| a.form == Form::New), given) {
-            (Some(new), Some(given)) => self.keep(new, promised(&new.kind, given)?),
+        match (&step.gives, scene.act(&vocabulary, &step.name, &args)?) {
+            (Some(gives), Some(given)) => self.keep(step, promised(gives, given)?),
             (None, None) => {}
-            (Some(new), None) => return Err(format!("the module gave nothing, and not a {}", bare(&new.kind))),
+            (Some(gives), None) => return Err(format!("the module gave nothing, and not a {}", bare(gives))),
             (None, Some(given)) => return Err(format!("the module gave {given:?}, and the pattern promises nothing")),
         }
         Ok(())
@@ -275,13 +269,13 @@ impl Running<'_> {
         let (args, with) = (self.args(args)?, self.with(new)?);
         let (scene, vocabulary) = self.scene(step.vocabulary)?;
         let found = scene.find(&vocabulary, &step.name, &args, &with)?;
-        if !new.name.is_empty() && found.len() > 1 {
-            return Err(format!("{} things fit {MARK}{}", found.len(), new.name));
+        if !step.named.is_empty() && found.len() > 1 {
+            return Err(format!("{} things fit {MARK}{}", found.len(), step.named));
         }
         let some = !found.is_empty();
         if let Some(thing) = found.into_iter().next() {
             self.keep(
-                new,
+                step,
                 Held::Thing {
                     kind: new.kind.clone(),
                     thing,
@@ -291,18 +285,18 @@ impl Running<'_> {
         Ok(some == (step.form == Form::Find))
     }
 
-    fn keep(&mut self, new: &Node, held: Held) {
-        if !new.name.is_empty() {
-            self.names.insert(new.name.clone(), held);
+    /// Keeps what a step gives or finds under its name, and what it gives as the result too.
+    fn keep(&mut self, step: &Node, held: Held) {
+        if step.gives.is_some() {
+            self.names.insert(specification::RESULT.to_string(), held.clone());
+        }
+        if !step.named.is_empty() {
+            self.names.insert(step.named.clone(), held);
         }
     }
 
-    /// What stands in the places of a pattern, in their order. A place that only names a value isn't among them.
     fn args(&mut self, args: &[Node]) -> Result<Vec<Part>, String> {
-        args.iter()
-            .filter(|a| a.form != Form::New || !value::is_type(&a.kind))
-            .map(|a| self.part(a))
-            .collect()
+        args.iter().map(|a| self.part(a)).collect()
     }
 
     fn with(&mut self, new: &Node) -> Result<With, String> {
