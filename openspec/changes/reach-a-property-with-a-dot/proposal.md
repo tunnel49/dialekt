@@ -49,8 +49,8 @@ None.
 - Nothing else of JSONPath: no wildcard, slice, filter, function or `..`, and no blank space inside a path. Two things that
   its singular query has are left out as well: a name in brackets and quotes, and a position from the end.
 - No condition, default or `{{ }}`.
-- What is known from the vocabularies is told before anything runs: the properties of a kind, also behind several dots. So is a dot behind a list,
-  and a position in a map.
+- What is known from the vocabularies is told before anything runs: the properties of a kind, also behind several dots.
+  So is a dot behind a list, and a position in a map.
 - What a map holds is checked when the step is reached. A value of the wrong type never gets to a module.
 - In a block and in quotes, `$A.watts` is a text. A name behind an arrow has no dots.
 - Plain Rust, small, and no package is added.
