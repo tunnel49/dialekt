@@ -54,7 +54,7 @@ gives nothing.
 - **WHEN** $S is read
 - **THEN** $S isn't refused
 
-#### Scenario: A name before the colon
+#### Scenario: The name stands before the colon
 - **GIVEN** a specification: -> $S
   ````
   scenarios: |
