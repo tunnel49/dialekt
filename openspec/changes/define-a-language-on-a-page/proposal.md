@@ -24,7 +24,8 @@ we try to lend <thing> to <person> on <day>:
 
 - A vocabulary is a page in YAML. Every kind, action, check and named value on it says what it means.
 - `calls` names the function that answers for a sentence, and the order of its arguments.
-- `<first:thing>` gives a place a name of its own, for two things of one kind: `join <first:thing> with <second:thing>`.
+- A place in a sentence is `<name:type>`, and `<thing>` is shorthand for `<thing:thing>`. So two things of one kind can
+  stand in one sentence: `join <first:thing> with <second:thing>`.
 - `block` and `gives` say what stands under a step and what it gives. No colon or arrow stands in a sentence.
 - What doesn't agree on the page, or between the page and the code, is told before anything runs.
 - **BREAKING**: the text of today is gone, so there is one form.

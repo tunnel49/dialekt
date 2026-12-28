@@ -1184,10 +1184,10 @@ map have no such answer.
 ## ADDED Requirements
 
 ### Requirement: A page explains everything on it
-Each value, kind, action and check SHALL have `means`, a text for people. A place such as `<lamp>` has the name of what
-stands in it: a type of YAML's, a kind, or one of the `values`, which are types with a name and a meaning. What such a
-name means isn't checked. `<first:lamp>` has a name of its own, and no two places of a sentence have the same. What is
-unknown, missing or there twice on a page is a flaw, and a vocabulary with flaws isn't sound.
+Each value, kind, action and check SHALL have `means`, a text for people. A place in a sentence is `<name:type>`, and
+`<lamp>` is shorthand for `<lamp:lamp>`. No two places of a sentence have the same name. The type is one of YAML's, a
+kind, or one of the `values`, which are types of YAML's with a name and a meaning. What such a name means isn't checked.
+What is unknown, missing or there twice on a page is a flaw, and a vocabulary with flaws isn't sound.
 
 #### Scenario: A value under another name, and two things of one kind
 - **GIVEN** a vocabulary -> $V:

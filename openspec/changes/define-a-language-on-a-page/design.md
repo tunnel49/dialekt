@@ -71,8 +71,8 @@ Code::new(include_str!("../lending.yaml"), Lender::new)
 
 ## Decisions
 
-1. **A place has a name and a type.** `<thing>` is short for a place that has the name of its type. `<first:thing>` has
-   both. There is no space behind the colon, since YAML would end the key there.
+1. **A place is `<name:type>`, and `<thing>` is shorthand for `<thing:thing>`.** So there is one form and one shorthand.
+   There is no space behind the colon, since YAML would end the key there.
 2. **`day` is a name for a text, and isn't checked.** A specification has to be able to say 2026-11-31, to show that it is
    refused.
 3. **The call has the order, and only names.** A fixed value in it would be something the sentence doesn't say.
