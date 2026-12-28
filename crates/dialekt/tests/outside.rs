@@ -406,6 +406,81 @@ fn large_ints_are_compared_exactly() {
     assert!(equals("40", "40.0"));
 }
 
+// ---- What is in a value
+
+const SPOTS: &str = "\
+language: spots
+version: v0
+about: Lamps with a spot.
+values:
+  spot:
+    means: The part that gives the light.
+    fields: {size: float, colour: str}
+kinds:
+  lamp:
+    means: Something that shines when it is switched on.
+    fields: {spot: spot, spare: map}
+    calls: add_lamp(spot, spare)
+    reads: read_lamp(lamp, field)
+actions:
+  <lamp> gets <spot>:
+    means: It has that one from then on.
+    calls: put(lamp, spot)
+";
+
+fn spots(read: &str) -> Told {
+    Told {
+        page: SPOTS,
+        read: Ok(Part::Value(yaml_serde::from_str(read).unwrap())),
+        ..told()
+    }
+}
+
+/// Runs steps that come after a lamp, or gives the cause of the only mistake in them.
+fn with_spots(read: &str, steps: &str) -> Result<Option<Stop>, (Cause, String)> {
+    let text = format!("Feature: x\n  Uses:\n    spots v0\n    data v0\n\nScenario: y\nGiven a lamp -> $A\n{steps}");
+    match run(&[&Data, &spots(read)], &text) {
+        Ok(mut outcomes) => Ok(outcomes.remove(0).stopped.map(|s| s.why)),
+        Err(mistakes) => {
+            assert_eq!(mistakes.len(), 1, "{mistakes:?}");
+            Err((mistakes[0].cause, mistakes[0].word.clone()))
+        }
+    }
+}
+
+#[test]
+fn a_field_of_a_kind_can_say_what_is_in_it() {
+    let checked = "Then 1 equals 1";
+    let given = |spot: &str| with_spots("{}", &format!("When a lamp with {{spot: {{{spot}}}}}\n{checked}"));
+    assert_eq!(given("size: 4.5"), Ok(None));
+    assert_eq!(given("seize: 4.5"), Err((Cause::UnknownWord, "seize".to_string())));
+    assert_eq!(given("size: large"), Err((Cause::WrongKind, "large".to_string())));
+
+    let red = "Then $A.spot.colour equals \"red\"";
+    assert_eq!(with_spots("{colour: red}", red), Ok(None));
+    let wrong = (Cause::WrongKind, "$A.spot.color".to_string());
+    assert_eq!(with_spots("{colour: red}", &red.replace("colour", "color")), Err(wrong));
+    let stop = with_spots("{colour: red, color: red}", red).unwrap();
+    assert!(
+        matches!(&stop, Some(Stop::Unanswered(why)) if why.contains("a spot has no color")),
+        "{stop:?}"
+    );
+}
+
+#[test]
+fn a_map_that_goes_where_a_value_has_fields_is_checked_in_the_run() {
+    let steps = "When $A gets $A.spare\nThen 1 equals 1";
+    assert_eq!(with_spots("{size: 4.5}", steps), Ok(None));
+    let stop = with_spots("{seize: 4.5}", steps).unwrap();
+    let why = "$A.spare doesn't fit: a spot has no seize";
+    assert_eq!(stop, Some(Stop::Undone(why.to_string())));
+}
+
+#[test]
+fn a_field_that_is_a_float_takes_an_int() {
+    assert_eq!(with_spots("{size: 40}", "Then $A.spot.size equals 40.0"), Ok(None));
+}
+
 // ---- The end of a scenario
 
 #[test]

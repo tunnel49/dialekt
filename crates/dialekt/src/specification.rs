@@ -311,16 +311,20 @@ fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut N
                 format!("the name {word} is given already"),
             ));
         }
-        let found = node.args.last().filter(|_| node.form == Form::Find).map(|a| &a.kind);
+        let found = node
+            .args
+            .last()
+            .filter(|_| node.form == Form::Find)
+            .map(|a| (&a.kind, None));
+        let given = node.gives.as_ref().map(|g| (g, node.inside.clone()));
         names.extend(
-            node.gives
-                .as_ref()
+            given
                 .or(found)
-                .map(|kind| (node.named.clone(), kind.clone())),
+                .map(|(kind, inside)| (node.named.clone(), (kind.clone(), inside))),
         );
     }
     if let Some(gives) = &node.gives {
-        names.insert(RESULT.to_string(), gives.clone());
+        names.insert(RESULT.to_string(), (gives.clone(), node.inside.clone()));
     }
     Ok(node)
 }

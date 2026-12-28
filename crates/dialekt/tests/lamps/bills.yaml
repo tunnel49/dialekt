@@ -1,0 +1,24 @@
+language: bills
+version: v0
+about: What lamps cost to burn.
+values:
+  line:
+    means: What one lamp costs.
+    fields: {lamp: str, price: int, hours: float}
+  lines:
+    means: A line for each lamp.
+    items: line
+  bill:
+    means: What all lamps cost together, and the day it was paid.
+    fields: {total: int, lines: lines, paid: str}
+actions:
+  the lamps are billed for:
+    means: Gives a bill that isn't paid, with the prices added up.
+    block: lines
+    gives: bill
+    calls: make_bill(lines)
+  a bill is copied from:
+    means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
+    block: map
+    gives: bill
+    calls: copy_bill(map)

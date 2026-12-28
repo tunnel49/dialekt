@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::inside::Shape;
 use crate::page::{self, Call, Flaw, Page, Sentence, Sort, is_new};
 use crate::value;
 
@@ -110,6 +111,8 @@ pub enum Part {
         block: bool,
         /// Which argument of the function it is, from 0 on.
         to: usize,
+        /// What the page says about the value.
+        inside: Option<Shape>,
     },
     /// The name that a step gives to its result.
     Named,
@@ -129,6 +132,8 @@ pub struct Pattern {
     pub opposite: Option<Vec<Part>>,
     /// The type or the kind of the result that an action gives.
     pub gives: Option<String>,
+    /// What is in that.
+    pub inside: Option<Shape>,
 }
 
 #[derive(Clone, Debug)]
@@ -137,6 +142,8 @@ pub struct Kind {
     pub vocabulary: usize,
     /// The type or the kind of each property.
     pub properties: BTreeMap<String, String>,
+    /// What is in some of them.
+    pub inside: BTreeMap<String, Shape>,
     /// Introduces a thing of this kind from its properties.
     pub calls: Option<Call>,
     /// Reads a property.
@@ -304,6 +311,7 @@ fn learn(listed: &[&Listed], others: &Kinds) -> Result<Language, Refused> {
             let kind = Kind {
                 vocabulary: l.vocabulary,
                 properties: k.fields.clone(),
+                inside: k.inside.clone(),
                 calls: k.calls.clone(),
                 reads: k.reads.clone(),
             };
@@ -358,6 +366,7 @@ fn pattern(kinds: &Kinds, listed: &Listed, sentence: Sentence) -> Result<Pattern
         vocabulary: listed.vocabulary,
         text: sentence.text,
         function: sentence.function,
+        inside: sentence.inside,
         says: whole(sentence.says)?,
         opposite: sentence.opposite.map(whole).transpose()?,
         gives: sentence.gives.map(|g| known(kinds, listed.listed_as, &g)).transpose()?,

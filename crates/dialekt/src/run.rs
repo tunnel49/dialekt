@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use yaml_serde::Value;
 
+use crate::inside::Shape;
 use crate::specification::{self, Scenario, Specification};
 use crate::step::{Form, Node};
 use crate::vocabulary::{Kinds, MARK, article, bare, parts_of_path};
@@ -258,7 +259,7 @@ impl Running<'_> {
     fn act(&mut self, step: &Node) -> Result<(), String> {
         let args = self.args(&step.args)?;
         match (&step.gives, self.call(step.vocabulary, &step.name, &args)?) {
-            (Some(gives), Answer::Given(given)) => self.keep(step, promised(gives, given)?),
+            (Some(gives), Answer::Given(given)) => self.keep(step, promised(gives, step.inside.as_ref(), given)?),
             (None, Answer::Done) => {}
             (Some(gives), other) => return Err(format!("the module gave {other:?}, and not a {}", bare(gives))),
             (None, other) => return Err(format!("the module gave {other:?}, and the page promises nothing")),
@@ -360,6 +361,11 @@ impl Running<'_> {
                         article(wanted)
                     ));
                 }
+                if let Some(shape) = &node.inside {
+                    shape
+                        .check(&value, "")
+                        .map_err(|(_, _, why)| format!("{word} doesn't fit: {why}"))?;
+                }
                 if !self.shown.iter().any(|(w, _)| *w == word) {
                     self.shown.push((word, value.clone()));
                 }
@@ -394,7 +400,7 @@ impl Running<'_> {
         };
         let args: Vec<Part> = call.args.iter().map(arg).collect();
         match self.call(k.vocabulary, &call.function, &args)? {
-            Answer::Given(given) => promised(wanted, given),
+            Answer::Given(given) => promised(wanted, k.inside.get(property), given),
             other => Err(format!("the module gave {other:?}, and not a {}", bare(wanted))),
         }
     }
@@ -409,9 +415,14 @@ fn as_place_wants(kind: &str, value: Value) -> Value {
 }
 
 /// What a module gave, if it is of the type or the kind that its vocabulary promises.
-fn promised(wanted: &str, given: Part) -> Result<Held, String> {
+fn promised(wanted: &str, inside: Option<&Shape>, given: Part) -> Result<Held, String> {
     if let Part::Value(value) = &given {
         value::fits_json(value).map_err(|why| format!("the module gave {why}"))?;
+        if let Some(shape) = inside {
+            shape
+                .check(value, "")
+                .map_err(|(_, _, why)| format!("the module gave something else than the page says: {why}"))?;
+        }
     }
     match given {
         Part::Thing(thing) if !value::is_type(wanted) => Ok(Held::Thing {

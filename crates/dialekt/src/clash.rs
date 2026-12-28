@@ -122,6 +122,7 @@ fn graph(language: &Language) -> Graph {
             new: true,
             block: false,
             to: 0,
+            inside: None,
         };
         (vec![place], true, format!("a new {}", bare(kind)))
     });

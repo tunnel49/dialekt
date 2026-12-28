@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use yaml_serde::{Mapping, Value};
 
+use crate::inside::{Inside, Shape};
 use crate::value::{self, shown};
 use crate::vocabulary::{MARK, Part, is_identifier, is_property, topic, words};
 
@@ -86,6 +87,8 @@ pub struct Kind {
     pub name: String,
     /// The type or the kind of each property.
     pub fields: BTreeMap<String, String>,
+    /// What is in those that the page tells more about.
+    pub inside: BTreeMap<String, Shape>,
     pub calls: Option<Call>,
     pub reads: Option<Call>,
 }
@@ -97,6 +100,7 @@ pub struct Sentence {
     pub opposite: Option<Vec<Part>>,
     /// The type or the kind of what it gives.
     pub gives: Option<String>,
+    pub inside: Option<Shape>,
     pub function: String,
 }
 
@@ -110,8 +114,8 @@ pub struct Page {
     pub flaws: Vec<Flaw>,
     /// Each function that the page calls, with where and what for.
     pub called: Vec<(String, String, Sort)>,
-    /// The type behind each name under `values`.
-    values: BTreeMap<String, String>,
+    /// What each name under `values` stands for.
+    values: BTreeMap<String, Shape>,
     /// Each kind that the page uses, with where.
     used: Vec<(String, String)>,
 }
@@ -139,7 +143,7 @@ pub fn read(text: &str) -> Page {
         let name = page.name.clone();
         page.flaw("", &name, Wrong::UnreadableName, "");
     }
-    for (name, of) in page.section(&map, "values", &["means", "type"]) {
+    for (name, of) in page.section(&map, "values", &["means", "type", "fields", "items"]) {
         page.value(name, &of);
     }
     for (name, of) in page.section(&map, "kinds", &["means", "fields", "calls", "reads"]) {
@@ -244,11 +248,65 @@ impl Page {
 
     fn value(&mut self, name: String, of: &Mapping) {
         self.name(&name);
-        let kind = self.text(&name, of, "type");
-        if !kind.is_empty() && !value::is_type(&kind) {
-            self.flaw(&name, &kind, Wrong::UnknownType, "one of YAML's types belongs here");
+        let (kind, inside) = match (of.get("fields"), of.get("items")) {
+            (Some(Value::Mapping(all)), None) => {
+                let mut fields = BTreeMap::new();
+                for (field, kind) in all {
+                    let (field, kind) = (shown(field), shown(kind));
+                    self.field(&name, &field);
+                    let shape = self.value_above(&name, &kind);
+                    fields.insert(field, shape);
+                }
+                ("map".to_string(), Inside::Fields(fields))
+            }
+            (Some(_), None) => {
+                self.flaw(&name, "fields", Wrong::UnreadablePage, "a map belongs here");
+                return;
+            }
+            (None, Some(item)) => {
+                let item = self.value_above(&name, &shown(item));
+                ("seq".to_string(), Inside::Items(Box::new(item)))
+            }
+            (None, None) => {
+                let kind = self.text(&name, of, "type");
+                if !kind.is_empty() && !value::is_type(&kind) {
+                    self.flaw(&name, &kind, Wrong::UnknownType, "one of YAML's types belongs here");
+                }
+                (kind, Inside::Unknown)
+            }
+            (Some(_), Some(_)) => {
+                self.flaw(
+                    &name,
+                    "items",
+                    Wrong::UnknownKey,
+                    "a map has fields, and a list has items",
+                );
+                return;
+            }
+        };
+        if of.contains_key("type") && inside != Inside::Unknown {
+            self.flaw(&name, "type", Wrong::UnknownKey, "fields or items say it already");
         }
-        self.values.insert(name, kind);
+        self.values.insert(name.clone(), Shape { name, kind, inside });
+    }
+
+    /// One of YAML's types, or a value that stands further up. So none is inside itself.
+    fn value_above(&mut self, at: &str, name: &str) -> Shape {
+        if let Some(shape) = self.values.get(name) {
+            return shape.clone();
+        }
+        if !value::is_type(name) {
+            let why = "a type of YAML's or a value further up belongs here";
+            self.flaw(at, name, Wrong::UnknownType, why);
+        }
+        Shape::plain(name, name)
+    }
+
+    fn field(&mut self, at: &str, field: &str) {
+        if !is_property(field) {
+            let why = "a field has letters, digits and _";
+            self.flaw(at, field, Wrong::UnreadableName, why);
+        }
     }
 
     /// Whether a value or a kind can have this name, so that it reads as plain words in a sentence.
@@ -262,8 +320,8 @@ impl Page {
 
     /// The type of YAML's that a name stands for, or the kind.
     fn known(&mut self, at: &str, name: &str) -> String {
-        if let Some(kind) = self.values.get(name) {
-            return kind.clone();
+        if let Some(shape) = self.values.get(name) {
+            return shape.kind.clone();
         }
         if !value::is_type(name) {
             self.used.push((at.to_string(), name.to_string()));
@@ -273,20 +331,14 @@ impl Page {
 
     fn kind(&mut self, name: String, of: &Mapping) {
         self.name(&name);
-        let mut fields = BTreeMap::new();
+        let (mut fields, mut inside) = (BTreeMap::new(), BTreeMap::new());
         match of.get("fields") {
             None => {}
             Some(Value::Mapping(all)) => {
                 for (field, kind) in all {
                     let (field, kind) = (shown(field), shown(kind));
-                    if !is_property(&field) {
-                        self.flaw(
-                            &name,
-                            &field,
-                            Wrong::UnreadableName,
-                            "a field has letters, digits and _",
-                        );
-                    }
+                    self.field(&name, &field);
+                    inside.extend(self.values.get(&kind).map(|s| (field.clone(), s.clone())));
                     let kind = self.known(&name, &kind);
                     fields.insert(field, kind);
                 }
@@ -304,6 +356,7 @@ impl Page {
         self.kinds.push(Kind {
             name,
             fields,
+            inside,
             calls,
             reads,
         });
@@ -351,7 +404,9 @@ impl Page {
     fn sentence(&mut self, text: &str, of: &Mapping, checks: bool) -> Option<Sentence> {
         let before = self.flaws.len();
         let block = of.get("block").map(shown);
-        let gives = of.get("gives").map(shown).map(|g| self.known(text, &g));
+        let gives = of.get("gives").map(shown);
+        let inside = gives.as_ref().and_then(|g| self.values.get(g)).cloned();
+        let gives = gives.map(|g| self.known(text, &g));
         let mut wordings = Vec::new();
         match self.wordings(text, checks) {
             Ok(all) => {
@@ -404,6 +459,7 @@ impl Page {
                     _ => None,
                 })
             }),
+            inside,
             says,
             opposite: opposite.map(parts),
             function: call.function,
@@ -454,6 +510,7 @@ impl Page {
             };
             let (place, new) = place.strip_prefix("new ").map_or((place, false), |place| (place, true));
             let (name, kind) = place.split_once(':').unwrap_or((place, place));
+            let inside = self.values.get(kind).cloned();
             let kind = self.known(at, kind);
             if !name.split(' ').all(is_identifier) {
                 self.flaw(at, name, Wrong::UnreadableName, "");
@@ -471,6 +528,7 @@ impl Page {
                 new,
                 block,
                 to: 0,
+                inside,
             };
             parts.push((name.to_string(), part));
         }
