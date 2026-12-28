@@ -1,8 +1,8 @@
 ## Summary
 
-On the page of a language, the sentences become a list. Each entry says its sentence, what it takes, what it gives, what
-it means and what it calls. So no colon stands after a sentence any more, and the word block becomes takes. The old forms
-are refused. Specifications stay as they are.
+On the page of a language, every section becomes a list. A value or a kind has a name, and an action or a check has a
+sentence. So no colon stands after a sentence any more. The word block becomes takes. The old forms are refused.
+Specifications stay as they are.
 
 ## Script
 
@@ -19,6 +19,10 @@ are refused. Specifications stay as they are.
 **dialekt:** Actions: a list belongs here, in which each entry has a sentence. Nothing has run.
 
 ## Decisions
+
+**All sections are lists, not only those with sentences.** A list keeps its order for every reader of YAML, and a value
+may only use those further up. It is also how Kubernetes and Helm write lists of things with a name, so many know it.
+`fields` stays a map, since a field is only a name and a type.
 
 **The page writes the sentence without the colon that a specification has.** `takes` says already that something stands
 under it. A colon at the end of a sentence stays a flaw.

@@ -1,11 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: A domain brings a vocabulary
-A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, `values`, `kinds`, and lists of
-`actions` and `checks`. A kind has `fields`, its properties. An action or a check has a `sentence`. In it, `<lamp>`
-points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite. `takes` says what
-stands under the step, and `gives` what an action gives. A kind that is brought twice, or used and not brought, is
-refused.
+A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, and lists of `values`, `kinds`,
+`actions` and `checks`. A value or a kind has a `name`, and a kind has `fields`. An action or a check has a `sentence`.
+In it, `<lamp>` points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite.
+`takes` says what stands under the step, and `gives` what an action gives. A kind that is brought twice, or used and not
+brought, is refused.
 
 #### Scenario: The vocabularies that the examples use
 - **WHEN** the vocabulary "lamps v0" is read -> $l
@@ -15,7 +15,7 @@ refused.
   version: v0
   about: Lamps that can be switched on.
   kinds:
-    lamp:
+    - name: lamp
       means: Something that shines when it is switched on.
       fields: {watts: number, label: str, timer: seq}
       calls: add_lamp(watts, label, timer)
@@ -43,7 +43,7 @@ refused.
   version: v0
   about: Rooms and the lamps in them.
   kinds:
-    room:
+    - name: room
       means: A place that has the lamps it got.
       fields: {label: str}
       calls: add_room(label)
@@ -64,12 +64,12 @@ refused.
   version: v0
   about: Coloured lamps on a stage.
   kinds:
-    lamp:
+    - name: lamp
       means: Something that shines when it is switched on.
       fields: {colour: str, spot: map}
       calls: add_lamp(colour, spot)
       reads: read_lamp(lamp, field)
-    rig:
+    - name: rig
       means: What a lamp hangs from.
       fields: {front: lamp}
       calls: add_rig(front)
@@ -110,12 +110,12 @@ refused.
   version: v0
   about: The language itself, and what it makes of a specification.
   kinds:
-    vocabulary:
+    - name: vocabulary
       means: A page in YAML, with the code behind it.
       fields: {text: str, entries: str, functions: seq, flaws: seq}
       calls: add_vocabulary(text, entries, functions, flaws)
       reads: read_vocabulary(vocabulary, field)
-    specification:
+    - name: specification
       means: A text that dialekt reads and runs.
       fields:
         text: str
@@ -172,11 +172,11 @@ What is unknown, missing or there twice on a page is a flaw, and a vocabulary wi
     version: v0
     about: Lamps that shine more or less.
     values:
-      share:
+      - name: share
         means: How much of the full light, from 0 to 1.
         type: number
     kinds:
-      dimmer:
+      - name: dimmer
         means: A lamp that can be turned up and down.
         calls: add_dimmer()
     actions:
@@ -213,21 +213,21 @@ What is unknown, missing or there twice on a page is a flaw, and a vocabulary wi
 
 #### Scenario: Pages with a flaw
 - **WHEN** each page is read -> $flaws:
-  | entries                                                                                                                       |
-  |-------------------------------------------------------------------------------------------------------------------------------|
-  | '{kinds: {lamp: {calls: add_lamp()}}}'                                                                                        |
-  | '{kinds: {lamp: {means: "", calls: add_lamp()}}}'                                                                             |
-  | '{kinds: {lamp: {means: It shines., colour: red}}}'                                                                           |
-  | '{kinds: {lamp: {means: It shines., fields: {watts: inte}}}}'                                                                 |
-  | '{values: {day: {means: A day., type: date}}}'                                                                                |
-  | '{values: {lamp: {means: A name., type: str}}, kinds: {lamp: {means: It shines.}}}'                                           |
-  | '{checks: [{sentence: <str> is above <str>, means: It comes first., calls: "is_above(str, str)"}]}'                           |
-  | '{checks: [{sentence: <day> is over, means: It is past., calls: is_over(day)}]}'                                              |
-  | '{actions: [{sentence: it rains, means: Rain falls.}]}'                                                                       |
-  | '{actions: [{sentence: it rains, means: Rain falls., calls: rain()}, {sentence: it rains, means: It pours., calls: pour()}]}' |
-  | '{actions: [{sentence: it rains on <day>, means: Rain falls., calls: rain()}], values: {day: {means: A day., type: str}}}'    |
-  | '{checks: [{sentence: <int> is large, means: It is large., calls: is_larger(10)}]}'                                           |
-  | 'lamps shine'                                                                                                                 |
+  | entries                                                                                                                          |
+  |----------------------------------------------------------------------------------------------------------------------------------|
+  | '{kinds: [{name: lamp, calls: add_lamp()}]}'                                                                                     |
+  | '{kinds: [{name: lamp, means: "", calls: add_lamp()}]}'                                                                          |
+  | '{kinds: [{name: lamp, means: It shines., colour: red}]}'                                                                        |
+  | '{kinds: [{name: lamp, means: It shines., fields: {watts: inte}}]}'                                                              |
+  | '{values: [{name: day, means: A day., type: date}]}'                                                                             |
+  | '{values: [{name: lamp, means: A name., type: str}], kinds: [{name: lamp, means: It shines.}]}'                                  |
+  | '{checks: [{sentence: <str> is above <str>, means: It comes first., calls: "is_above(str, str)"}]}'                              |
+  | '{checks: [{sentence: <day> is over, means: It is past., calls: is_over(day)}]}'                                                 |
+  | '{actions: [{sentence: it rains, means: Rain falls.}]}'                                                                          |
+  | '{actions: [{sentence: it rains, means: Rain falls., calls: rain()}, {sentence: it rains, means: It pours., calls: pour()}]}'    |
+  | '{actions: [{sentence: it rains on <day>, means: Rain falls., calls: rain()}], values: [{name: day, means: A day., type: str}]}' |
+  | '{checks: [{sentence: <int> is large, means: It is large., calls: is_larger(10)}]}'                                              |
+  | 'lamps shine'                                                                                                                    |
 - **THEN** $flaws equals:
   | at                   | word     | flaw            |
   |----------------------|----------|-----------------|
