@@ -1475,13 +1475,14 @@ a `<new …>`, and a value is never new.
 
 ## ADDED Requirements
 
-### Requirement: A property is reached with a dot
-`$A.label` SHALL stand wherever a value or a thing can, also for a value in the braces of a new thing. Further dots go on
-into a thing or a map, as in `$A.spot.lens`. Behind a dot stands a letter, then letters, digits, "-" and "_", and a kind
-has no property with another name. A property that isn't there is a wrong kind. What a map holds is only known once the
-scenario runs, so a key that isn't there, or a value that doesn't fit its place, stops it.
+### Requirement: A path leads into a thing or a value
+`$A.label` SHALL stand wherever a value or a thing can, also in the braces of a new thing. It is the singular query of
+JSONPath (RFC 9535), with a name for its root: `.` and a name, or a position from 0 on, as in `$A.spot.lenses[0].size`.
+A name is a letter or `_`, then letters, digits and `_`, and no property has another. A part that can't be there is a
+wrong kind. What a map or a seq holds is known only in the run: a query that gives nothing, or a value that doesn't fit,
+stops the scenario.
 
-#### Scenario: Into a thing and into a map
+#### Scenario: Into a thing, a map and a list
 - **GIVEN** a specification -> $S:
   ````
   text: |
@@ -1491,24 +1492,28 @@ scenario runs, so a key that isn't there, or a value that doesn't fit its place,
         stage v0
 
       Background:
-        Given a lamp with {colour: red, spot: {width: 3, lens: {size: 40}}} -> $A
+        Given a lamp with {colour: red, spot: {width: 3, lenses: [{size: 40}, {size: 60}]}} -> $A
 
       Scenario: a property
         Then $A.colour equals "red"
         And $A.spot equals:
           ```
-          {width: 3, lens: {size: 40}}
+          {width: 3, lenses: [{size: 40}, {size: 60}]}
           ```
 
-      Scenario: what a map holds
+      Scenario: what a map and a list hold
         Then $A.spot.width equals 3
-        And $A.spot.lens.size equals 40
-        And $A.spot.width doesn't equal $A.spot.lens.size
+        And $A.spot.lenses[0].size equals 40
+        And $A.spot.lenses[1].size equals 60
+        And $A.spot.lenses[0] equals:
+          ```
+          {size: 40}
+          ```
 
       Scenario: for a new thing
-        Given a lamp with {colour: $A.colour, spot: $A.spot.lens} -> $B
+        Given a lamp with {colour: $A.colour, spot: $A.spot.lenses[1]} -> $B
         Then $B.colour equals "red"
-        And $B.spot.size equals 40
+        And $B.spot.size equals 60
 
       Scenario: a property that is a thing
         Given a rig with {front: $A}
@@ -1519,7 +1524,7 @@ scenario runs, so a key that isn't there, or a value that doesn't fit its place,
 - **WHEN** $S is run
 - **THEN** $S passes
 
-#### Scenario: A dot that leads nowhere
+#### Scenario: Paths that are refused before anything runs
 - **GIVEN** a specification -> $S:
   ````
   text: |
@@ -1528,18 +1533,32 @@ scenario runs, so a key that isn't there, or a value that doesn't fit its place,
         data v0
         stage v0
 
-      Scenario: known before anything runs
+      Scenario: known from the vocabulary
         Given a lamp with {colour: red, spot: {width: 3}} -> $A
         Then $A.color equals "red"
         And $A.colour.length equals 3
+        And $A.colour[0] equals "r"
+        And $A.spot[0] equals 3
         And $A.spot is lit
         And $B.colour equals "red"
-        And $A.spot[0] equals 3
         And the colour of $A equals "red"
-        When $A is switched on
-        And a lamp -> $C.front
+        When a lamp -> $C.front
   ````
-- **AND** a specification -> $T:
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                            | word             | cause        |
+  |-------------------------------|------------------|--------------|
+  | $A.color equals "red"         | $A.color         | wrong kind   |
+  | $A.colour.length equals 3     | $A.colour.length | wrong kind   |
+  | $A.colour[0] equals "r"       | $A.colour[0]     | wrong kind   |
+  | $A.spot[0] equals 3           | $A.spot[0]       | wrong kind   |
+  | $A.spot is lit                | $A.spot          | wrong kind   |
+  | $B.colour equals "red"        | $B               | unknown name |
+  | the colour of $A equals "red" | the              | unknown word |
+  | a lamp -> $C.front            | $C.front         | unknown word |
+
+#### Scenario: Paths that give nothing, or something else
+- **GIVEN** a specification -> $S:
   ````
   text: |
     Feature: a stage
@@ -1548,13 +1567,26 @@ scenario runs, so a key that isn't there, or a value that doesn't fit its place,
         stage v0
 
       Background:
-        Given a lamp with {spot: {width: 3}} -> $A
+        Given a lamp with {spot: {width: 3, lenses: [{size: 40}]}} -> $A
 
       Scenario: no such key
         Then $A.spot.height equals 3
 
+      Scenario: in the opposite wording
+        Then $A.spot.height doesn't equal 3
+
+      Scenario: no such position
+        Then $A.spot.lenses[1] doesn't equal 3
+
+      Scenario: a name in a list
+        Then $A.spot.lenses.size equals 40
+
       Scenario: behind a number
         Then $A.spot.width.unit equals 3
+
+      Scenario: nothing for a new thing
+        Given a lamp with {colour: $A.spot.colour}
+        Then $A isn't lit
 
       Scenario: a number for a text
         Given a lamp with {colour: $A.spot.width}
@@ -1563,27 +1595,46 @@ scenario runs, so a key that isn't there, or a value that doesn't fit its place,
       Scenario: a number beside a text
         Then $A.spot.width equals "3"
   ````
-- **WHEN** $S is read
-- **AND** $T is run
-- **THEN** $S.mistakes equals:
-  | at                            | word             | cause        |
-  |-------------------------------|------------------|--------------|
-  | $A.color equals "red"         | $A.color         | wrong kind   |
-  | $A.colour.length equals 3     | $A.colour.length | wrong kind   |
-  | $A.spot is lit                | $A.spot          | wrong kind   |
-  | $B.colour equals "red"        | $B               | unknown name |
-  | $A.spot[0] equals 3           | "[0]"            | unknown word |
-  | the colour of $A equals "red" | the              | unknown word |
-  | a lamp -> $C.front            | $C.front         | unknown word |
-- **AND** $T.results equals:
-  | scenario               | result                                                              | at                                    |
-  |------------------------|---------------------------------------------------------------------|---------------------------------------|
-  | no such key            | "couldn't be answered: $A.spot has no height"                       | $A.spot.height equals 3               |
-  | behind a number        | "couldn't be answered: $A.spot.width has no unit"                   | $A.spot.width.unit equals 3           |
-  | a number for a text    | "couldn't be done: $A.spot.width is an int, and a str belongs here" | 'a lamp with {colour: $A.spot.width}' |
-  | a number beside a text | "couldn't be answered: an int can't be compared with a str"         | $A.spot.width equals "3"              |
+- **WHEN** $S is run
+- **THEN** $S.results equals:
+  | scenario                | result                                                              | at                                     |
+  |-------------------------|---------------------------------------------------------------------|----------------------------------------|
+  | no such key             | "couldn't be answered: $A.spot has no height"                       | $A.spot.height equals 3                |
+  | in the opposite wording | "couldn't be answered: $A.spot has no height"                       | $A.spot.height doesn't equal 3         |
+  | no such position        | "couldn't be answered: $A.spot.lenses has no [1]"                   | $A.spot.lenses[1] doesn't equal 3      |
+  | a name in a list        | "couldn't be answered: $A.spot.lenses has no size"                  | $A.spot.lenses.size equals 40          |
+  | behind a number         | "couldn't be answered: $A.spot.width has no unit"                   | $A.spot.width.unit equals 3            |
+  | nothing for a new thing | "couldn't be done: $A.spot has no colour"                           | 'a lamp with {colour: $A.spot.colour}' |
+  | a number for a text     | "couldn't be done: $A.spot.width is an int, and a str belongs here" | 'a lamp with {colour: $A.spot.width}'  |
+  | a number beside a text  | "couldn't be answered: an int can't be compared with a str"         | $A.spot.width equals "3"               |
 
-#### Scenario: A property with a space in its name
+#### Scenario: The rest of JSONPath
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: several places, from the end, and a name in quotes
+      Given a lamp with {timer: [{at: 18:00}]} -> $A
+      Then $A.timer[*] equals 1
+      And $A.timer[0:1] equals 1
+      And $A.timer[-1] equals 1
+      And $A.timer[01] equals 1
+      And $A.timer[0]["at"] equals "18:00"
+      And $A..at equals "18:00"
+      When a lamp with {label: $A.timer[-1]}
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                                  | word     | cause            |
+  |-------------------------------------|----------|------------------|
+  | "$A.timer[*] equals 1"              | "[*]"    | unknown word     |
+  | "$A.timer[0:1] equals 1"            | "[0"     | unknown word     |
+  | "$A.timer[-1] equals 1"             | "[-1]"   | unknown word     |
+  | "$A.timer[01] equals 1"             | "[01]"   | unknown word     |
+  | '$A.timer[0]["at"] equals "18:00"'  | "["      | unknown word     |
+  | '$A..at equals "18:00"'             | ..at     | unknown word     |
+  | "a lamp with {label: $A.timer[-1]}" | $A.timer | unreadable block |
+
+#### Scenario: A property with another name
 - **GIVEN** a vocabulary -> $V:
   ````
   text: |
@@ -1594,7 +1645,14 @@ scenario runs, so a key that isn't there, or a value that doesn't fit its place,
   ````
   text: |
     Kinds
+      lamp: max-watts <int>
+  ````
+- **AND** a vocabulary -> $X:
+  ````
+  text: |
+    Kinds
       lamp: max_watts <int>
   ````
 - **THEN** $V isn't sound
-- **AND** $W is sound
+- **AND** $W isn't sound
+- **AND** $X is sound

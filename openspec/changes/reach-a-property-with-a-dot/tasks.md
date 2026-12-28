@@ -2,11 +2,13 @@
 
 The test list, from the scenarios of the specs, in the order they will be taken.
 
-## 1. A property is reached with a dot
+## 1. A path leads into a thing or a value
 
-- [ ] 1.1 Scenario "Into a thing and into a map"
-- [ ] 1.2 Scenario "A dot that leads nowhere"
-- [ ] 1.3 Scenario "A property with a space in its name"
+- [ ] 1.1 Scenario "Into a thing, a map and a list"
+- [ ] 1.2 Scenario "Paths that are refused before anything runs"
+- [ ] 1.3 Scenario "Paths that give nothing, or something else"
+- [ ] 1.4 Scenario "The rest of JSONPath"
+- [ ] 1.5 Scenario "A property with another name"
 
 ## 2. The scenarios that are there already, in the new form
 
@@ -18,10 +20,10 @@ The test list, from the scenarios of the specs, in the order they will be taken.
 
 Ordinary tests, not written in dialekt.
 
-- [ ] 3.1 A testbed is asked once for each property of a thing on the way, and not for what a map holds
+- [ ] 3.1 A testbed is asked once for each property of a thing on the way, and not for what a map or a list holds
 - [ ] 3.2 A failed check shows the value of each path in its step
-- [ ] 3.3 A null on the way, and a list on the way, stop the scenario
-- [ ] 3.4 A dot at the end of a name, two dots in a row, and a digit behind a dot are refused
+- [ ] 3.3 A null on the way stops the scenario, and a null at the end is a value
+- [ ] 3.4 A dot at the end of a path, a digit behind a dot, and a position too large for a number are refused or give nothing
 
 ## 4. Documentation
 
