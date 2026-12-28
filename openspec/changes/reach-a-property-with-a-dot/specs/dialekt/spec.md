@@ -1249,6 +1249,12 @@ text. A map that can't be read is an unreadable block, and a property that the k
       Then $B.label equals "$t"
       And $C.label equals "$t"
 
+    Scenario: brackets and quotes in a text
+      Given a lamp with {label: "a } b"} -> $B
+      And a lamp with {label: the lamp's} -> $C
+      Then $B.label equals "a } b"
+      And $C.label equals "the lamp's"
+
     Scenario: days and times are texts
       Given a lamp with {label: 2026-11-08, timer: [09:30]} -> $B
       Then $B.label equals "2026-11-08"
@@ -1354,14 +1360,19 @@ the first result, `$result` is an unknown name. A scenario can't give that name 
       Given a lamp with {label: Desk} -> $A
       When the label of $A is read
       Then $result isn't lit
+
+    Scenario: behind a step that can't be read
+      Given a lamp with {colour: red}
+      Then $result is lit
   ````
 - **WHEN** $S is read
 - **THEN** $S.mistakes equals:
-  | at                    | word    | cause        |
-  |-----------------------|---------|--------------|
-  | $result equals "Desk" | $result | unknown name |
-  | $result equals "Desk" | $result | wrong kind   |
-  | $result isn't lit     | $result | wrong kind   |
+  | at                          | word    | cause        |
+  |-----------------------------|---------|--------------|
+  | $result equals "Desk"       | $result | unknown name |
+  | $result equals "Desk"       | $result | wrong kind   |
+  | $result isn't lit           | $result | wrong kind   |
+  | "a lamp with {colour: red}" | colour  | unknown word |
 
 ### Requirement: A step can give its result a name
 A step that gives a result SHALL be able to end in an arrow and a name, before the colon if a block follows. The result
