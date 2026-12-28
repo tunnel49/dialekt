@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashSet, VecDeque};
 
 use crate::value::{self, takes};
-use crate::vocabulary::{Language, Part, article, bare, words};
+use crate::vocabulary::{Language, Part, article, bare, forms, words};
 
 /// What a clause has at one point.
 #[derive(Clone, Debug)]
@@ -16,6 +16,8 @@ enum Label {
     Value(String),
     /// A value of this type under the step.
     Block(String),
+    /// The properties of a new thing on the step's line.
+    Map,
 }
 
 impl Label {
@@ -23,7 +25,7 @@ impl Label {
     fn meets(&self, other: &Label) -> bool {
         match (self, other) {
             (Label::Word(a), Label::Word(b)) => a == b,
-            (Label::Name, Label::Name) => true,
+            (Label::Name, Label::Name) | (Label::Map, Label::Map) => true,
             (Label::Value(a), Label::Value(b)) | (Label::Block(a), Label::Block(b)) => takes(a, b) || takes(b, a),
             (Label::Value(t), Label::Word(w)) | (Label::Word(w), Label::Value(t)) => {
                 value::word(w).is_some_and(|v| takes(t, value::type_of(&v)))
@@ -79,7 +81,7 @@ impl Graph {
     /// Adds every way to fill a place, and gives the point behind it.
     fn place(&mut self, language: &Language, kind: &str, new: bool, block: bool, from: usize) -> usize {
         if new && !value::is_type(kind) {
-            return self.introduction(language, kind, from);
+            return self.introduction(kind, from);
         }
         let to = self.point();
         if block {
@@ -99,26 +101,12 @@ impl Graph {
         to
     }
 
-    /// Such as `a lamp $A with watts 40 and label "Hall"`.
-    fn introduction(&mut self, language: &Language, kind: &str, from: usize) -> usize {
-        let (named, property, more, to) = (self.point(), self.point(), self.point(), self.point());
+    /// Such as `a lamp with {watts: 40}`.
+    fn introduction(&mut self, kind: &str, from: usize) -> usize {
+        let to = self.point();
         let kind_said = format!("{} {}", article(bare(kind)), bare(kind));
-        self.path(from, named, said(&kind_said));
-        self.path(from, named, said(&kind_said).chain([Label::Name]));
-        self.path(named, to, []);
-        self.path(named, property, said("with"));
-        for (name, given) in &language.kinds[kind].properties {
-            let value = self.point();
-            self.path(property, value, said(name));
-            let end = self.place(language, given, false, false, value);
-            self.path(end, more, []);
-            if value::is_type(given) {
-                self.path(value, more, said(":").chain([Label::Block(given.clone())]));
-            }
-        }
-        self.path(more, to, []);
-        self.path(more, property, said(","));
-        self.path(more, property, said("and"));
+        self.path(from, to, said(&kind_said));
+        self.path(from, to, said(&kind_said).chain(said("with")).chain([Label::Map]));
         to
     }
 }
@@ -131,17 +119,35 @@ fn said(text: &str) -> impl Iterator<Item = Label> {
 fn graph(language: &Language) -> Graph {
     let mut graph = Graph::default();
     let start = graph.point();
-    for kind in &language.own {
-        let end = graph.introduction(language, kind, start);
-        graph.ends.insert(end, format!("a new {}", bare(kind)));
-    }
-    for pattern in language.actions.iter().chain(&language.checks) {
-        for wording in [Some(&pattern.says), pattern.opposite.as_ref()].into_iter().flatten() {
+    let introduced = language.own.iter().map(|kind| {
+        let place = Part::Place {
+            kind: kind.clone(),
+            new: true,
+            block: false,
+        };
+        (vec![place], true, format!("a new {}", bare(kind)))
+    });
+    let patterns = language.actions.iter().chain(&language.checks).flat_map(|p| {
+        let wordings = [Some(&p.says), p.opposite.as_ref()].into_iter().flatten();
+        wordings.map(|w| (w.clone(), p.gives.is_some(), p.text.clone()))
+    });
+    for (says, gives, text) in introduced.chain(patterns) {
+        for wording in &forms(&says, gives) {
             let mut at = graph.point();
             graph.path(start, at, []);
             for part in wording {
                 at = match part {
                     Part::Place { kind, new, block } => graph.place(language, kind, *new, *block, at),
+                    Part::Named | Part::Properties => {
+                        let next = graph.point();
+                        let label = if *part == Part::Named {
+                            Label::Name
+                        } else {
+                            Label::Block("map".to_string())
+                        };
+                        graph.path(at, next, [label]);
+                        next
+                    }
                     Part::Word(word) => {
                         let next = graph.point();
                         graph.path(at, next, [Label::Word(word.clone())]);
@@ -149,7 +155,7 @@ fn graph(language: &Language) -> Graph {
                     }
                 };
             }
-            graph.ends.insert(at, pattern.text.clone());
+            graph.ends.insert(at, text.clone());
         }
     }
     graph

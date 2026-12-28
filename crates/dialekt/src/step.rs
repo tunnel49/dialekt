@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use yaml_serde::Value;
 
+use crate::map::{self, Given};
 use crate::value::{self, takes};
-use crate::vocabulary::{Language, MARK, Part, article, bare, words};
+use crate::vocabulary::{Language, MARK, Part, article, bare, forms, words};
 use crate::{Cause, Mistake};
 
 /// The kind or the type of everything that has a name in a scenario.
@@ -34,6 +35,12 @@ pub enum Form {
 #[derive(Clone, Debug)]
 pub struct Node {
     pub form: Form,
+    /// The type or the kind of the result that a step leaves.
+    pub gives: Option<String>,
+    /// The name that a step gives to what it gives or finds, or an empty text.
+    pub named: String,
+    /// What is wrong with the properties of a new thing.
+    pub wrong: Option<Mistake>,
     /// Which vocabulary answers for a step.
     pub vocabulary: usize,
     /// What its place asks for: a kind or a type.
@@ -49,6 +56,9 @@ impl Node {
         let (kind, name) = (kind.to_string(), name.to_string());
         Node {
             form,
+            gives: None,
+            named: String::new(),
+            wrong: None,
             vocabulary: 0,
             kind,
             name,
@@ -169,56 +179,77 @@ impl Reader<'_> {
         ways
     }
 
-    /// The name of a new value, or a new thing: a lamp $A with watts 40 and label "Hall"
+    /// A new thing: a lamp with {watts: 40, label: Hall}
     fn introduction(&mut self, kind: &str, at: usize) -> Ways {
-        if value::is_type(kind) {
-            let Some(name) = self.name(at) else {
-                self.miss(at, &format!("a name for the {kind}"));
-                return Ways::new();
-            };
-            return vec![(Node::new(Form::New, kind, &name), at + 1)];
-        }
         let Some(at) = self.says(at, &format!("{} {}", article(bare(kind)), bare(kind))) else {
             return Ways::new();
         };
-        // A name behind it can be its own, or belong to what the pattern says next.
-        let mut ways = vec![(Node::new(Form::New, kind, ""), at)];
-        ways.extend(self.name(at).map(|name| (Node::new(Form::New, kind, &name), at + 1)));
-        let mut with: Ways = Vec::new();
-        for (node, at) in &ways {
-            with.extend(self.says(*at, "with").map(|after| (node.clone(), after)));
-        }
-        while !with.is_empty() {
-            let mut next = Ways::new();
-            for (node, at) in with {
-                for (node, at) in self.property(kind, &node, at) {
-                    for separator in [",", "and"] {
-                        next.extend(self.says(at, separator).map(|after| (node.clone(), after)));
-                    }
-                    ways.push((node, at));
-                }
+        let thing = Node::new(Form::New, kind, "");
+        let mut ways = vec![(thing.clone(), at)];
+        if let Some(at) = self.says(at, "with") {
+            match self.words.get(at).filter(|w| w.starts_with('{') && w.ends_with('}')) {
+                Some(text) => ways.push((self.given(thing, map::read(text)), at + 1)),
+                None => self.miss(at, "{"),
             }
-            with = next;
         }
         ways
     }
 
-    /// Gives a new thing one more property.
-    fn property(&mut self, kind: &str, node: &Node, at: usize) -> Ways {
-        let mut ways = Ways::new();
-        let language = self.language;
-        for (name, wanted) in &language.kinds[kind].properties {
-            let Some(after) = self.says(at, name) else { continue };
-            let mut values = self.place(wanted, after);
-            if value::is_type(wanted)
-                && let Some(after) = self.says(after, ":")
-            {
-                values.extend(self.block(wanted, after));
+    /// A new thing with these properties, or with what is wrong with them.
+    fn given(&self, mut thing: Node, map: Result<Vec<(String, Given)>, map::Unreadable>) -> Node {
+        let properties = &self.language.kinds[&thing.kind].properties;
+        let map = match map {
+            Ok(map) => map,
+            Err(m) => {
+                thing.wrong = Some(Mistake::new(Cause::UnreadableBlock, &m.word, m.why));
+                return thing;
             }
-            let given = |v| node.clone().with(Node::new(Form::Property, "", name).with(v));
-            ways.extend(values.into_iter().map(|(v, at)| (given(v), at)));
+        };
+        for (name, given) in map {
+            let Some(wanted) = properties.get(&name) else {
+                let why = format!("a {} has no {name}", bare(&thing.kind));
+                thing.wrong = Some(Mistake::new(Cause::UnknownWord, &name, why));
+                return thing;
+            };
+            let value = match given {
+                Given::Name(name) => Node::new(Form::Named, wanted, &name),
+                Given::Value(value) => Node {
+                    value: Some(value),
+                    ..Node::new(Form::Value, wanted, "")
+                },
+            };
+            thing.args.push(Node::new(Form::Property, "", &name).with(value));
         }
-        ways
+        thing
+    }
+
+    /// Gives the new thing of a step the block as its properties, unless they stand on the line.
+    fn properties(&mut self, mut step: Node, at: usize) -> Option<Node> {
+        let new = step
+            .args
+            .iter()
+            .position(|a| a.form == Form::New && a.args.is_empty() && a.wrong.is_none())?;
+        let Some(block) = self.block else {
+            self.miss(at, "a block with the properties");
+            return None;
+        };
+        let thing = step.args.remove(new);
+        let thing = match block {
+            Value::Mapping(map) => {
+                let given = map.iter().map(|(k, v)| (value::shown(k), Given::Value(v.clone())));
+                self.given(thing, Ok(given.collect()))
+            }
+            _ => Node {
+                wrong: Some(Mistake::new(
+                    Cause::WrongKind,
+                    "",
+                    "a map with the properties belongs here",
+                )),
+                ..thing
+            },
+        };
+        step.args.insert(new, thing);
+        Some(step)
     }
 
     /// Every way to read the step as this pattern. Not all of them reach its end.
@@ -230,6 +261,17 @@ impl Reader<'_> {
                 let filled = match part {
                     Part::Word(word) => {
                         next.extend(self.says(at, word).map(|after| (node, after)));
+                        continue;
+                    }
+                    Part::Named => {
+                        match self.name(at) {
+                            Some(name) => next.push((Node { named: name, ..node }, at + 1)),
+                            None => self.miss(at, "a name for the result"),
+                        }
+                        continue;
+                    }
+                    Part::Properties => {
+                        next.extend(self.properties(node, at).map(|node| (node, at + 1)));
                         continue;
                     }
                     Part::Place { kind, new: true, .. } => self.introduction(kind, at),
@@ -249,9 +291,12 @@ impl Reader<'_> {
         for p in &language.actions {
             let step = Node {
                 vocabulary: p.vocabulary,
+                gives: p.gives.clone(),
                 ..Node::new(Form::Do, "", &p.text)
             };
-            ways.extend(self.pattern(step, &p.says));
+            for says in forms(&p.says, p.gives.is_some()) {
+                ways.extend(self.pattern(step.clone(), &says));
+            }
         }
         for p in &language.checks {
             let finds = matches!(p.says.last(), Some(Part::Place { new: true, .. }));
@@ -265,16 +310,36 @@ impl Reader<'_> {
                     vocabulary: p.vocabulary,
                     ..Node::new(form, "", &p.text)
                 };
-                ways.extend(says.into_iter().flat_map(|says| self.pattern(step.clone(), says)));
+                for says in says.into_iter().flat_map(|says| forms(says, false)) {
+                    ways.extend(self.pattern(step.clone(), &says));
+                }
             }
         }
         for kind in &language.own {
             let vocabulary = language.kinds[kind].vocabulary;
-            ways.extend(
-                self.introduction(kind, 0)
-                    .into_iter()
-                    .map(|(node, at)| (Node { vocabulary, ..node }, at)),
-            );
+            let place = Part::Place {
+                kind: kind.clone(),
+                new: true,
+                block: false,
+            };
+            for says in forms(&[place], false) {
+                // The step is its only part.
+                for (step, at) in self.pattern(Node::new(Form::New, kind, ""), &says) {
+                    let Some(thing) = step.args.into_iter().next() else {
+                        continue;
+                    };
+                    let gives = Some(kind.clone());
+                    ways.push((
+                        Node {
+                            vocabulary,
+                            gives,
+                            named: step.named,
+                            ..thing
+                        },
+                        at,
+                    ));
+                }
+            }
         }
         ways
     }
@@ -339,11 +404,12 @@ fn type_of<'a>(language: &'a Language, node: &Node, names: &'a Names) -> Result<
 /// Whether every name in a step belongs to something that its place takes, and every value has the right type.
 fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake> {
     if let (Form::FindNot, Some(new)) = (node.form, node.args.last())
-        && !new.name.is_empty()
+        && !node.named.is_empty()
+        && new.form == Form::New
     {
         return Err(Mistake::new(
             Cause::UnknownName,
-            &new.word(),
+            &format!("{MARK}{}", node.named),
             "this names something that isn't there",
         ));
     }
@@ -356,6 +422,9 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
         }
         let why = format!("this is a {}, and a {} belongs here", bare(given), bare(&node.kind));
         return Err(Mistake::new(Cause::WrongKind, &node.word(), why));
+    }
+    if let Some(wrong) = &node.wrong {
+        return Err(wrong.clone());
     }
     node.args.iter().try_for_each(|a| check(language, a, names))
 }

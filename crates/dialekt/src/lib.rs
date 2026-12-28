@@ -5,6 +5,7 @@
 
 mod clash;
 mod data;
+mod map;
 mod openspec;
 mod run;
 mod specification;

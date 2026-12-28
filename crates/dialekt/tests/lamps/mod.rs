@@ -10,7 +10,7 @@ Kinds
 Actions
   <lamp> is switched on
   <lamp> gets lost
-  the label of <lamp> is read as <new str>
+  the label of <lamp> is read -> <str>
 Checks
   <lamp> [is | isn't] lit
 ";
@@ -90,7 +90,7 @@ impl Scene for Things {
         match (pattern, args) {
             ("<lamp> is switched on", [Part::Thing(lamp)]) => self.get(lamp)?.lit = true,
             ("<lamp> gets lost", [Part::Thing(lamp)]) => self.get(lamp)?.lost = true,
-            ("the label of <lamp> is read as <new str>", [Part::Thing(lamp)]) => {
+            ("the label of <lamp> is read -> <str>", [Part::Thing(lamp)]) => {
                 return self.read("", "lamp", "label", lamp).map(Some);
             }
             ("<room> gets <new lamp>", [Part::Thing(room), Part::New(with)]) => {
