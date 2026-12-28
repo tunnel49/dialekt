@@ -107,7 +107,7 @@ gives nothing.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
     actions:
@@ -119,10 +119,10 @@ gives nothing.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
-      room:
+      - name: room
         means: A place that has the lamps it got.
         calls: add_room()
     actions:
@@ -135,7 +135,7 @@ gives nothing.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
     checks:
