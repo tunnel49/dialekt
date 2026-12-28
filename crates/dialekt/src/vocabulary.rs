@@ -177,7 +177,7 @@ pub fn end_of_path(text: &str) -> usize {
             let length = name
                 .find(|c: char| !(c.is_alphanumeric() || c == '_'))
                 .unwrap_or(name.len());
-            Some(1 + length).filter(|_| is_property(&name[..length]))
+            is_property(&name[..length]).then_some(1 + length)
         } else {
             let position = rest.strip_prefix('[').and_then(|r| r.split_once(']')).map(|(p, _)| p);
             let is_position =
