@@ -9,6 +9,9 @@ The specifications inside the scenarios are about lamps, only because something 
 lit once it has been switched on, and a room has the lamps that it got. A lamp that got lost can't be read or switched
 on. Where only the scenarios of such a specification are written out, it uses `data v0`, `lamps v0` and `rooms v0`.
 
+A vocabulary in them has the text of a page. Where only the entries are written out, the page also has a language, a
+version and what it is about. Where the functions aren't listed, the code has each one that the page calls.
+
 A specification that is read has mistakes. Each says at which step or line it is, the word where it went wrong if there
 is one, and one of ten causes:
 
@@ -36,83 +39,167 @@ Uses:
 ## Requirements
 
 ### Requirement: A domain brings a vocabulary
-A domain SHALL bring a vocabulary with a name, a version and three lists: kinds, actions and checks. A kind has
-properties, each of a type of YAML's or another kind. An action or a check is a pattern with one function behind it. In
-a pattern, `<lamp>` points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its
-opposite. An action can end in what it gives: `-> <str>`. Every kind can be introduced. A kind that is brought
-twice, or used and not brought, is refused.
+A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, `values`, `kinds`, `actions` and
+`checks`. A kind has `fields`, its properties. An action or a check is a sentence. In it, `<lamp>` points at a thing,
+`<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite. `block` says what stands under the
+step, and `gives` what an action gives. A kind that is brought twice, or used and not brought, is refused.
 
 #### Scenario: The vocabularies that the examples use
 - **WHEN** the vocabulary "lamps v0" is read -> $l
 - **THEN** $l equals:
   ````
-  |
-    Kinds
-      lamp: watts <number>, label <str>, timer <seq>
-    Actions
-      <lamp> is switched on
-      <lamp> gets lost
-      the label of <lamp> is read -> <str>
-    Checks
-      <lamp> [is | isn't] lit
+  language: lamps
+  version: v0
+  about: Lamps that can be switched on.
+  kinds:
+    lamp:
+      means: Something that shines when it is switched on.
+      fields: {watts: number, label: str, timer: seq}
+      calls: add_lamp(watts, label, timer)
+      reads: read_lamp(lamp, field)
+  actions:
+    <lamp> is switched on:
+      means: It is lit from then on.
+      calls: switch_on(lamp)
+    <lamp> gets lost:
+      means: It can't be asked or switched on any more.
+      calls: lose(lamp)
+    the label of <lamp> is read:
+      means: Gives the text on it.
+      gives: str
+      calls: read_label(lamp)
+  checks:
+    <lamp> [is | isn't] lit:
+      means: It has been switched on.
+      calls: is_lit(lamp)
   ````
 - **WHEN** the vocabulary "rooms v0" is read -> $r
 - **THEN** $r equals:
   ````
-  |
-    Kinds
-      room: label <str>
-    Actions
-      <room> gets <new lamp>
-    Checks
-      <room> [has | doesn't have] <new lamp>
+  language: rooms
+  version: v0
+  about: Rooms and the lamps in them.
+  kinds:
+    room:
+      means: A place that has the lamps it got.
+      fields: {label: str}
+      calls: add_room(label)
+      reads: read_room(room, field)
+  actions:
+    <room> gets <new lamp>:
+      means: The lamp is in the room from then on.
+      calls: put_lamp(room, lamp)
+  checks:
+    <room> [has | doesn't have] <new lamp>:
+      means: The room got a lamp with these properties.
+      calls: find_lamps(room, lamp)
   ````
 - **WHEN** the vocabulary "stage v0" is read -> $s
 - **THEN** $s equals:
   ````
-  |
-    Kinds
-      lamp: colour <str>, spot <map>
-      rig: front <lamp>
-    Actions
-      <lamp> is switched on
-    Checks
-      <lamp> [is | isn't] lit
+  language: stage
+  version: v0
+  about: Coloured lamps on a stage.
+  kinds:
+    lamp:
+      means: Something that shines when it is switched on.
+      fields: {colour: str, spot: map}
+      calls: add_lamp(colour, spot)
+      reads: read_lamp(lamp, field)
+    rig:
+      means: What a lamp hangs from.
+      fields: {front: lamp}
+      calls: add_rig(front)
+      reads: read_rig(rig, field)
+  actions:
+    <lamp> is switched on:
+      means: It is lit from then on.
+      calls: switch_on(lamp)
+  checks:
+    <lamp> [is | isn't] lit:
+      means: It has been switched on.
+      calls: is_lit(lamp)
   ````
 - **WHEN** the vocabulary "data v0" is read -> $d
 - **THEN** $d equals:
   ````
-  |
-    Checks
-      <value> [equals | doesn't equal] <value>
-      <value> [equals | doesn't equal]: <value>
-      <seq> [is | isn't] empty
+  language: data
+  version: v0
+  about: Values, and how they compare.
+  checks:
+    <one:value> [equals | doesn't equal] <other:value>:
+      means: Both are the same, piece by piece.
+      calls: equals(one, other)
+    <one:value> [equals | doesn't equal]:
+      means: Both are the same, piece by piece.
+      block: other:value
+      calls: equals(one, other)
+    <seq> [is | isn't] empty:
+      means: It has no element.
+      calls: is_empty(seq)
   ````
 
 #### Scenario: The vocabulary that these scenarios are written in
 - **WHEN** the vocabulary "dialekt v0" is read -> $v
 - **THEN** $v equals:
   ````
-  |
-    Kinds
-      vocabulary: name <str>, version <str>, text <str>
-      specification: text <str>, scenarios <str>, openspec_text <str>, mistakes <seq>, results <seq>, shown_values <seq>, lines <seq>
-    Actions
-      the vocabulary <str> is read -> <str>
-      <specification> is read
-      <specification> is run
-    Checks
-      <vocabulary> [is | isn't] sound
-      <specification> [is | isn't] refused
-      <specification> [passes | doesn't pass]
-      <specification> runs <int> steps
+  language: dialekt
+  version: v0
+  about: The language itself, and what it makes of a specification.
+  kinds:
+    vocabulary:
+      means: A page in YAML, with the code behind it.
+      fields: {text: str, entries: str, functions: seq, flaws: seq}
+      calls: add_vocabulary(text, entries, functions, flaws)
+      reads: read_vocabulary(vocabulary, field)
+    specification:
+      means: A text that dialekt reads and runs.
+      fields:
+        text: str
+        scenarios: str
+        openspec_text: str
+        mistakes: seq
+        results: seq
+        shown_values: seq
+        lines: seq
+      calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
+      reads: read_specification(specification, field)
+  actions:
+    the vocabulary <str> is read:
+      means: Gives its page.
+      gives: map
+      calls: read_page(str)
+    each page is read:
+      means: Gives the first flaw of each.
+      block: seq
+      gives: seq
+      calls: read_pages(seq)
+    <specification> is read:
+      means: Its mistakes are found, and nothing runs.
+      calls: check(specification)
+    <specification> is run:
+      means: Its scenarios run, if there is no mistake in it.
+      calls: run(specification)
+  checks:
+    <vocabulary> [is | isn't] sound:
+      means: dialekt can use it.
+      calls: is_sound(vocabulary)
+    <specification> [is | isn't] refused:
+      means: It has a mistake.
+      calls: is_refused(specification)
+    <specification> [passes | doesn't pass]:
+      means: All its scenarios pass.
+      calls: passes(specification)
+    <specification> runs <int> steps:
+      means: So many steps were run in all.
+      calls: runs_steps(specification, int)
   ````
 
 ### Requirement: A specification names its vocabularies
-A specification SHALL list the vocabularies that its sentences come from, under a line `Uses:` above its first
-scenario: on each line a name and a version. The list stands once and ends at a blank line. Two vocabularies on the
-list clash when they bring the same kind or could claim the same sentence, whether the specification uses it or not. A
-vocabulary can use a kind that another one on the list brings. A mistake in the list is told before any step is read.
+A specification SHALL list the vocabularies that its sentences come from, under a line `Uses:` above its first scenario:
+on each line a name and a version. The list stands once and ends at a blank line. Two vocabularies on the list clash
+when they bring the same kind or could claim the same sentence, whether the specification uses it or not. A vocabulary
+can use a kind that another one on the list brings. A mistake in the list is told before any step is read.
 
 #### Scenario: Two vocabularies in one specification
 - **GIVEN** a specification -> $S:
@@ -194,13 +281,18 @@ vocabulary can use a kind that another one on the list brings. A mistake in the 
 #### Scenario: Two vocabularies with the same sentence
 - **GIVEN** a vocabulary -> $V:
   ````
-  name: torches
-  version: v0
   text: |
-    Kinds
+    language: torches
+    version: v0
+    about: Lights to carry.
+    kinds:
       torch:
-    Actions
-      <torch> is switched on
+        means: A light to carry.
+        calls: add_torch()
+    actions:
+      <torch> is switched on:
+        means: It is lit from then on.
+        calls: switch_on(torch)
   ````
 - **AND** a specification -> $S:
   ````
@@ -395,13 +487,20 @@ that doesn't fit there, is refused before anything runs.
 #### Scenario: The ways to introduce a thing
 - **GIVEN** a vocabulary -> $V:
   ````
-  name: offices
-  version: v0
   text: |
-    Kinds
-      office: floor <int>, label <str>
-    Checks
-      <office> [is | isn't] open
+    language: offices
+    version: v0
+    about: Places to work in.
+    kinds:
+      office:
+        means: A place to work in.
+        fields: {floor: int, label: str}
+        calls: add_office(floor, label)
+        reads: read_office(office, field)
+    checks:
+      <office> [is | isn't] open:
+        means: Somebody can go in.
+        calls: is_open(office)
   ````
 - **AND** a specification -> $S:
   ````
@@ -810,14 +909,22 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
 #### Scenario: A sentence with a block is another sentence
 - **GIVEN** a vocabulary -> $V:
   ````
-  name: signs
-  version: v0
   text: |
-    Kinds
+    language: signs
+    version: v0
+    about: Texts on a wall.
+    kinds:
       sign:
-    Checks
-      <sign> says <str>
-      <sign> shows: <str>
+        means: Something with a text on it.
+        calls: add_sign()
+    checks:
+      <sign> says <str>:
+        means: The text on it is this one.
+        calls: says(sign, str)
+      <sign> shows:
+        means: The text on it is this one.
+        block: str
+        calls: shows(sign, str)
   ````
 - **AND** a specification -> $S:
   ````
@@ -973,36 +1080,60 @@ steps around it change what a step means, but a step under Then that isn't a che
 #### Scenario: One clause, two patterns
 - **GIVEN** a vocabulary -> $V:
   ````
-  text: |
-    Kinds
-      lamp: watts <int>
+  entries: |
+    kinds:
+      lamp:
+        means: Something that shines when it is switched on.
+        fields: {watts: int}
+        calls: add_lamp(watts)
+        reads: read_lamp(lamp, field)
       room:
-    Actions
-      <room> gets <new lamp>
-      <room> gets a lamp
+        means: A place that has the lamps it got.
+        calls: add_room()
+    actions:
+      <room> gets <new lamp>:
+        means: The lamp is in the room from then on.
+        calls: put_lamp(room, lamp)
+      <room> gets a lamp:
+        means: It gets any lamp.
+        calls: put_any_lamp(room)
   ````
 - **AND** a vocabulary -> $W:
   ````
-  text: |
-    Kinds
+  entries: |
+    kinds:
       lamp:
+        means: Something that shines when it is switched on.
+        calls: add_lamp()
       room:
-    Checks
-      <lamp> is ready
-      <room> is ready
+        means: A place that has the lamps it got.
+        calls: add_room()
+    checks:
+      <lamp> is ready:
+        means: It can be switched on.
+        calls: is_ready(lamp)
+      <room> is ready:
+        means: It has a lamp.
+        calls: has_lamp(room)
   ````
 - **AND** a vocabulary -> $X:
   ````
-  text: |
-    Checks
-      <str> equals <str>
-      <int> equals <int>
+  entries: |
+    checks:
+      <str> is long:
+        means: It has many letters.
+        calls: is_long(str)
+      <int> is long:
+        means: It has many digits.
+        calls: is_large(int)
   ````
 - **AND** a vocabulary -> $Y:
   ````
-  text: |
-    Checks
-      <value> equals <value>
+  entries: |
+    checks:
+      <value> is long:
+        means: It has many parts.
+        calls: is_long(value)
   ````
 - **THEN** $V isn't sound
 - **AND** $W isn't sound
@@ -1449,9 +1580,9 @@ the first result, `$result` is an unknown name. A scenario can't give that name 
 
 ### Requirement: A step can give its result a name
 A step that gives a result SHALL be able to end in an arrow and a name, before the colon if a block follows. The result
-then has that name too, and keeps it when the next one comes. On a step that gives none, the arrow is an unknown word. In
-a vocabulary the same arrow stands before the type or the kind that an action gives. An action has either such an arrow or
-a `<new …>`, and a value is never new.
+then has that name too, and keeps it when the next one comes. On a step that gives none, the arrow is an unknown word.
+On the page of its vocabulary, such an action has either `gives` or a `<new …>`. Only a thing can be new, and a check
+gives nothing.
 
 #### Scenario: A name that lasts
 - **GIVEN** a specification -> $S:
@@ -1472,11 +1603,16 @@ a `<new …>`, and a value is never new.
 #### Scenario: The name stands before the colon
 - **GIVEN** a vocabulary -> $V:
   ````
-  name: lists
-  version: v0
   text: |
-    Actions
-      the labels are sorted: <seq> -> <seq>
+    language: lists
+    version: v0
+    about: Putting things in order.
+    actions:
+      the labels are sorted:
+        means: Gives them from A to Z.
+        block: seq
+        gives: seq
+        calls: sort_labels(seq)
   ````
 - **AND** a specification -> $S:
   ````
@@ -1530,28 +1666,44 @@ a `<new …>`, and a value is never new.
 #### Scenario: Vocabularies that give a result in another way
 - **GIVEN** a vocabulary -> $V:
   ````
-  text: |
-    Kinds
+  entries: |
+    kinds:
       lamp:
-    Actions
-      the label of <lamp> is read as <new str>
+        means: Something that shines when it is switched on.
+        calls: add_lamp()
+    actions:
+      the label of <lamp> is read as <new str>:
+        means: Gives the text on it.
+        calls: read_label(lamp, str)
   ````
 - **AND** a vocabulary -> $W:
   ````
-  text: |
-    Kinds
+  entries: |
+    kinds:
       lamp:
+        means: Something that shines when it is switched on.
+        calls: add_lamp()
       room:
-    Actions
-      <room> gets <new lamp> -> <str>
+        means: A place that has the lamps it got.
+        calls: add_room()
+    actions:
+      <room> gets <new lamp>:
+        means: The lamp is in the room from then on.
+        gives: str
+        calls: put_lamp(room, lamp)
   ````
 - **AND** a vocabulary -> $X:
   ````
-  text: |
-    Kinds
+  entries: |
+    kinds:
       lamp:
-    Checks
-      <lamp> is bright -> <int>
+        means: Something that shines when it is switched on.
+        calls: add_lamp()
+    checks:
+      <lamp> is bright:
+        means: It has many watts.
+        gives: int
+        calls: is_bright(lamp)
   ````
 - **THEN** $V isn't sound
 - **AND** $W isn't sound
@@ -1719,21 +1871,33 @@ stops the scenario.
 #### Scenario: A property with another name
 - **GIVEN** a vocabulary -> $V:
   ````
-  text: |
-    Kinds
-      lamp: max watts <int>
+  entries: |
+    kinds:
+      lamp:
+        means: Something that shines when it is switched on.
+        fields: {max watts: int}
+        calls: add_lamp(max watts)
+        reads: read_lamp(lamp, field)
   ````
 - **AND** a vocabulary -> $W:
   ````
-  text: |
-    Kinds
-      lamp: max-watts <int>
+  entries: |
+    kinds:
+      lamp:
+        means: Something that shines when it is switched on.
+        fields: {max-watts: int}
+        calls: add_lamp(max-watts)
+        reads: read_lamp(lamp, field)
   ````
 - **AND** a vocabulary -> $X:
   ````
-  text: |
-    Kinds
-      lamp: max_watts <int>
+  entries: |
+    kinds:
+      lamp:
+        means: Something that shines when it is switched on.
+        fields: {max_watts: int}
+        calls: add_lamp(max_watts)
+        reads: read_lamp(lamp, field)
   ````
 - **THEN** $V isn't sound
 - **AND** $W isn't sound
@@ -1801,13 +1965,18 @@ map have no such answer.
 #### Scenario: A vocabulary with the same words
 - **GIVEN** a vocabulary -> $V:
   ````
-  name: boxes
-  version: v0
   text: |
-    Kinds
+    language: boxes
+    version: v0
+    about: Things to put things in.
+    kinds:
       box:
-    Checks
-      <box> [is | isn't] empty
+        means: Something to put things in.
+        calls: add_box()
+    checks:
+      <box> [is | isn't] empty:
+        means: Nothing is in it.
+        calls: is_empty(box)
   ````
 - **AND** a specification -> $S:
   ````
@@ -1826,3 +1995,161 @@ map have no such answer.
   | at      | word | cause |
   |---------|------|-------|
   | "Uses:" |      | clash |
+
+### Requirement: A page explains everything on it
+Each value, kind, action and check SHALL have `means`, a text for people. A place in a sentence is `<name:type>`, and
+`<lamp>` is shorthand for `<lamp:lamp>`. No two places of a sentence have the same name. The type is one of YAML's, a
+kind, or one of the `values`, which are types of YAML's with a name and a meaning. What such a name means isn't checked.
+What is unknown, missing or there twice on a page is a flaw, and a vocabulary with flaws isn't sound.
+
+#### Scenario: A value under another name, and two things of one kind
+- **GIVEN** a vocabulary -> $V:
+  ````
+  text: |
+    language: dimmers
+    version: v0
+    about: Lamps that shine more or less.
+    values:
+      share:
+        means: How much of the full light, from 0 to 1.
+        type: number
+    kinds:
+      dimmer:
+        means: A lamp that can be turned up and down.
+        calls: add_dimmer()
+    actions:
+      <dimmer> is turned to <share>:
+        means: It shines that much from then on.
+        calls: turn(dimmer, share)
+    checks:
+      <dimmer> is brighter than <other:dimmer>:
+        means: It is turned to a larger share.
+        calls: is_brighter(dimmer, other)
+  ````
+- **AND** a specification -> $S:
+  ````
+  text: |
+    Feature: dimmers
+      Uses:
+        dimmers v0
+
+      Scenario: up and down
+        Given a dimmer -> $A
+        And a dimmer -> $B
+        When $A is turned to 0.5
+        And $A is turned to 40
+        And $A is turned to "half"
+        Then $A is brighter than $B
+        And $A is brighter than 0.2
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                      | word  | cause        |
+  |-------------------------|-------|--------------|
+  | $A is turned to "half"  | half  | wrong kind   |
+  | $A is brighter than 0.2 | "0.2" | unknown word |
+
+#### Scenario: Pages with a flaw
+- **WHEN** each page is read -> $flaws:
+  | entries                                                                                                          |
+  |------------------------------------------------------------------------------------------------------------------|
+  | '{kinds: {lamp: {calls: add_lamp()}}}'                                                                           |
+  | '{kinds: {lamp: {means: "", calls: add_lamp()}}}'                                                                |
+  | '{kinds: {lamp: {means: It shines., colour: red}}}'                                                              |
+  | '{kinds: {lamp: {means: It shines., fields: {watts: inte}}}}'                                                    |
+  | '{values: {day: {means: A day., type: date}}}'                                                                   |
+  | '{values: {lamp: {means: A name., type: str}}, kinds: {lamp: {means: It shines.}}}'                              |
+  | '{checks: {<str> is above <str>: {means: It comes first., calls: "is_above(str, str)"}}}'                        |
+  | '{checks: {<day> is over: {means: It is past., calls: is_over(day)}}}'                                           |
+  | '{actions: {it rains: {means: Rain falls.}}}'                                                                    |
+  | '{actions: {it rains: {means: Rain falls., calls: rain()}, it rains: {means: It pours., calls: pour()}}}'        |
+  | '{actions: {it rains on <day>: {means: Rain falls., calls: rain()}}, values: {day: {means: A day., type: str}}}' |
+  | '{checks: {<int> is large: {means: It is large., calls: is_larger(10)}}}'                                        |
+  | 'lamps shine'                                                                                                    |
+- **THEN** $flaws equals:
+  | at                   | word   | flaw            |
+  |----------------------|--------|-----------------|
+  | lamp                 | means  | missing         |
+  | lamp                 | means  | missing         |
+  | lamp                 | colour | unknown key     |
+  | lamp                 | inte   | unknown type    |
+  | day                  | date   | unknown type    |
+  | lamp                 | lamp   | taken name      |
+  | <str> is above <str> | str    | taken name      |
+  | <day> is over        | day    | unknown type    |
+  | it rains             | calls  | missing         |
+  |                      |        | unreadable page |
+  | it rains on <day>    | day    | wrong arguments |
+  | <int> is large       | "10"   | wrong arguments |
+  |                      |        | unreadable page |
+
+### Requirement: A page points at its code
+Each action and check SHALL say with `calls` which function answers for it, and in which order that gets what stands in
+the sentence. A kind says the same with `calls` for introducing a thing from its fields, where one that wasn't given is
+null, and with `reads` for reading a field of a thing. Without one of them, a kind can't be introduced or read. The code
+itself is named where the vocabulary is handed over. A function that is missing, unused or of another sort is a flaw.
+
+#### Scenario: The page and the code don't agree
+- **GIVEN** a vocabulary -> $V:
+  ````
+  functions: [add_lamp, lose]
+  entries: |
+    kinds:
+      lamp:
+        means: Something that shines when it is switched on.
+        calls: add_lamp()
+    actions:
+      <lamp> is switched on:
+        means: It is lit from then on.
+        calls: switch_on(lamp)
+  ````
+- **THEN** $V isn't sound
+- **AND** $V.flaws equals:
+  | at                    | word      | flaw             |
+  |-----------------------|-----------|------------------|
+  | <lamp> is switched on | switch_on | missing function |
+  |                       | lose      | unused function  |
+
+#### Scenario: A kind that can't be introduced, and one that can't be read
+- **GIVEN** a vocabulary -> $V:
+  ````
+  text: |
+    language: signals
+    version: v0
+    about: Lamps that say something.
+    kinds:
+      lamp:
+        means: Something that shines when it is switched on.
+        fields: {watts: int}
+        calls: add_lamp(watts)
+      signal:
+        means: What a lamp says by blinking.
+        fields: {colour: str}
+        reads: read_signal(signal, field)
+    actions:
+      <lamp> blinks:
+        means: Gives what it says.
+        gives: signal
+        calls: blink(lamp)
+  ````
+- **AND** a specification -> $S:
+  ````
+  text: |
+    Feature: signals
+      Uses:
+        data v0
+        signals v0
+
+      Scenario: one signal
+        Given a lamp with {watts: 40} -> $A
+        And a signal
+        When $A blinks -> $s
+        Then $s.colour equals "red"
+        And $A.watts equals 40
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                 | word     | cause        |
+  |--------------------|----------|--------------|
+  | a signal           | signal   | unknown word |
+  | $A.watts equals 40 | $A.watts | wrong kind   |

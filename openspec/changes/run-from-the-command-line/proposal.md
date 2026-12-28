@@ -48,10 +48,10 @@ None.
   in dialekt. No signal is sent.
 - What a testbed writes to standard error goes straight to dialekt's own, and so does what it prints after its address.
   It has to be read all the time, or a testbed that prints a lot would stand still.
-- Mistakes in a specification are found without a testbed, so they are told before it is started. The words are compared
-  when it runs.
+- Mistakes in a specification are found without a testbed, so they are told before it is started. The functions are
+  compared when it runs.
 - The same testbed runs for all specifications of one command, and has all the vocabularies in the folder.
-- A file in the folder of vocabularies whose name isn't like `lamps-v0.txt` is an error, since it would otherwise be
+- A file in the folder of vocabularies whose name doesn't end in `.yaml` is an error, since it would otherwise be
   passed over.
 - A reason that comes from the system, such as "No such file or directory", is shown as it is.
 - The test of this spec reads `openspec/specs/dialekt-command/spec.md`. The change is archived in the pull request that

@@ -20,6 +20,16 @@ pub enum Part {
     New(With),
 }
 
+impl Part {
+    /// The text of a value, or the one that a thing is known by.
+    pub fn text(&self) -> Result<&str, String> {
+        match self {
+            Part::Thing(text) | Part::Value(Value::String(text)) => Ok(text),
+            other => Err(format!("a text belongs here, and not {other:?}")),
+        }
+    }
+}
+
 /// The properties that a step gives. Those that it leaves out aren't here.
 pub type With = BTreeMap<String, Part>;
 
@@ -31,39 +41,29 @@ pub trait Module {
     fn begin(&self) -> Result<Box<dyn Scene>, String>;
 }
 
-/// Answers for a module in one scenario. Each question comes with the vocabulary and its version, such as "lamps v0",
-/// and with the pattern or the kind as the vocabulary has it. An error is never an answer: it stops the scenario. That
-/// is also what happens to a question that a module leaves out here.
+/// Answers for a module in one scenario.
 pub trait Scene {
-    /// Introduces a thing, and gives the text that it is known by from then on.
-    fn introduce(&mut self, vocabulary: &str, kind: &str, _with: &With) -> Result<String, String> {
-        Err(format!("nobody introduces a {kind} for {vocabulary}"))
-    }
-
-    /// Does something. It gives what the pattern calls new, or nothing.
-    fn act(&mut self, vocabulary: &str, pattern: &str, _args: &[Part]) -> Result<Option<Part>, String> {
-        Err(format!("nobody does {pattern:?} for {vocabulary}"))
-    }
-
-    /// Whether the first wording of the pattern is so.
-    fn check(&mut self, vocabulary: &str, pattern: &str, _args: &[Part]) -> Result<bool, String> {
-        Err(format!("nobody answers {pattern:?} for {vocabulary}"))
-    }
-
-    /// All the things that fit.
-    fn find(&mut self, vocabulary: &str, pattern: &str, _args: &[Part], _with: &With) -> Result<Vec<String>, String> {
-        Err(format!("nobody finds anything with {pattern:?} for {vocabulary}"))
-    }
-
-    /// A property of a thing.
-    fn read(&mut self, vocabulary: &str, kind: &str, property: &str, _thing: &str) -> Result<Part, String> {
-        Err(format!("nobody reads the {property} of a {kind} for {vocabulary}"))
-    }
+    /// Calls a function of the vocabulary, such as "lamps v0", with its arguments in the order that the page gives. An
+    /// error is never an answer: it stops the scenario.
+    fn call(&mut self, vocabulary: &str, function: &str, args: &[Part]) -> Result<Answer, String>;
 
     /// Comes last, also after a step that stopped the scenario.
     fn end(&mut self) -> Result<(), String> {
         Ok(())
     }
+}
+
+/// What a function answers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    /// It did something, and gives nothing.
+    Done,
+    /// What it gives or read, or the thing that it introduced.
+    Given(Part),
+    /// Whether the first wording of a check is so.
+    So(bool),
+    /// All the things that fit.
+    Things(Vec<String>),
 }
 
 /// Why a scenario stopped.
@@ -229,46 +229,55 @@ impl Running<'_> {
         }
     }
 
-    /// Who answers for a vocabulary, and how it is called.
-    fn scene(&mut self, vocabulary: usize) -> Result<(&mut dyn Scene, String), String> {
-        let Vocabulary { name, version, .. } = &self.stage.vocabularies[vocabulary];
+    fn call(&mut self, vocabulary: usize, function: &str, args: &[Part]) -> Result<Answer, String> {
+        let called = self.stage.vocabularies[vocabulary].called();
         match self.scenes.get_mut(&self.stage.owners[vocabulary]) {
-            Some(Ok(scene)) => Ok((scene.as_mut(), format!("{name} {version}"))),
+            Some(Ok(scene)) => scene.call(&called, function, args),
             Some(Err(why)) => Err(why.clone()),
-            None => Err(format!("{name} {version} isn't on the list")),
+            None => Err(format!("{called} isn't on the list")),
         }
     }
 
     fn introduce(&mut self, step: &Node) -> Result<(), String> {
-        let with = self.with(step)?;
-        let (scene, vocabulary) = self.scene(step.vocabulary)?;
-        let thing = scene.introduce(&vocabulary, bare(&step.kind), &with)?;
-        let kind = step.kind.clone();
-        self.keep(step, Held::Thing { kind, thing });
-        Ok(())
+        let kinds = self.kinds;
+        let call = kinds.get(&step.kind).and_then(|k| k.calls.as_ref());
+        let call = call.ok_or_else(|| format!("nothing introduces a {}", bare(&step.kind)))?;
+        let mut with = self.with(step)?;
+        let given = |name| with.remove(name).unwrap_or(Part::Value(Value::Null));
+        let args: Vec<Part> = call.args.iter().map(given).collect();
+        match self.call(step.vocabulary, &call.function, &args)? {
+            Answer::Given(Part::Thing(thing)) => {
+                let kind = step.kind.clone();
+                self.keep(step, Held::Thing { kind, thing });
+                Ok(())
+            }
+            other => Err(format!("the module gave {other:?}, and not a thing")),
+        }
     }
 
     fn act(&mut self, step: &Node) -> Result<(), String> {
         let args = self.args(&step.args)?;
-        let (scene, vocabulary) = self.scene(step.vocabulary)?;
-        match (&step.gives, scene.act(&vocabulary, &step.name, &args)?) {
-            (Some(gives), Some(given)) => self.keep(step, promised(gives, given)?),
-            (None, None) => {}
-            (Some(gives), None) => return Err(format!("the module gave nothing, and not a {}", bare(gives))),
-            (None, Some(given)) => return Err(format!("the module gave {given:?}, and the pattern promises nothing")),
+        match (&step.gives, self.call(step.vocabulary, &step.name, &args)?) {
+            (Some(gives), Answer::Given(given)) => self.keep(step, promised(gives, given)?),
+            (None, Answer::Done) => {}
+            (Some(gives), other) => return Err(format!("the module gave {other:?}, and not a {}", bare(gives))),
+            (None, other) => return Err(format!("the module gave {other:?}, and the page promises nothing")),
         }
         Ok(())
     }
 
     fn is_so(&mut self, step: &Node) -> Result<bool, String> {
-        let (Form::Find | Form::FindNot, Some((new, args))) = (step.form, step.args.split_last()) else {
-            let args = self.args(&step.args)?;
-            let (scene, vocabulary) = self.scene(step.vocabulary)?;
-            return Ok(scene.check(&vocabulary, &step.name, &args)? == (step.form == Form::Is));
+        let args = self.args(&step.args)?;
+        let answer = self.call(step.vocabulary, &step.name, &args)?;
+        let (Form::Find | Form::FindNot, Some(new)) = (step.form, step.args.last()) else {
+            return match answer {
+                Answer::So(so) => Ok(so == (step.form == Form::Is)),
+                other => Err(format!("the module gave {other:?}, and neither yes nor no")),
+            };
         };
-        let (args, with) = (self.args(args)?, self.with(new)?);
-        let (scene, vocabulary) = self.scene(step.vocabulary)?;
-        let found = scene.find(&vocabulary, &step.name, &args, &with)?;
+        let Answer::Things(found) = answer else {
+            return Err(format!("the module gave {answer:?}, and not a list of things"));
+        };
         if !step.named.is_empty() && found.len() > 1 {
             return Err(format!("{} things fit {MARK}{}", found.len(), step.named));
         }
@@ -295,8 +304,14 @@ impl Running<'_> {
         }
     }
 
+    /// The arguments in the order of the function, which can be another one than the sentence has.
     fn args(&mut self, args: &[Node]) -> Result<Vec<Part>, String> {
-        args.iter().map(|a| self.part(a)).collect()
+        let mut all = Vec::new();
+        for arg in args {
+            all.push((arg.to, self.part(arg)?));
+        }
+        all.sort_by_key(|(to, _)| *to);
+        Ok(all.into_iter().map(|(_, part)| part).collect())
     }
 
     fn with(&mut self, new: &Node) -> Result<With, String> {
@@ -369,12 +384,19 @@ impl Running<'_> {
             }
         };
         let kinds = self.kinds;
-        let known = kinds
-            .get(&kind)
-            .and_then(|k| Some((k.vocabulary, k.properties.get(property)?)));
-        let (vocabulary, wanted) = known.ok_or_else(|| format!("a {} has no {property}", bare(&kind)))?;
-        let (scene, vocabulary) = self.scene(vocabulary)?;
-        promised(wanted, scene.read(&vocabulary, bare(&kind), property, &thing)?)
+        let known = kinds.get(&kind).and_then(|k| Some((k, k.properties.get(property)?)));
+        let (k, wanted) = known.ok_or_else(|| format!("a {} has no {property}", bare(&kind)))?;
+        let reads = || format!("nothing reads the {property} of a {}", bare(&kind));
+        let call = k.reads.as_ref().ok_or_else(reads)?;
+        let arg = |name: &String| match name.as_str() {
+            "field" => Part::Value(property.into()),
+            _ => Part::Thing(thing.clone()),
+        };
+        let args: Vec<Part> = call.args.iter().map(arg).collect();
+        match self.call(k.vocabulary, &call.function, &args)? {
+            Answer::Given(given) => promised(wanted, given),
+            other => Err(format!("the module gave {other:?}, and not a {}", bare(wanted))),
+        }
     }
 }
 

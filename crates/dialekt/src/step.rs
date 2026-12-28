@@ -45,8 +45,10 @@ pub struct Node {
     pub vocabulary: usize,
     /// What its place asks for: a kind or a type.
     pub kind: String,
-    /// The name without its mark, the property, or the pattern.
+    /// The name without its mark, the property, or the function that answers for a step.
     pub name: String,
+    /// Which argument of the function it is.
+    pub to: usize,
     pub args: Vec<Node>,
     pub value: Option<Value>,
 }
@@ -62,6 +64,7 @@ impl Node {
             vocabulary: 0,
             kind,
             name,
+            to: 0,
             args: Vec::new(),
             value: None,
         }
@@ -274,7 +277,9 @@ impl Reader<'_> {
                     Part::Place { kind, block: true, .. } => self.block(kind, at),
                     Part::Place { kind, .. } => self.place(kind, at),
                 };
-                next.extend(filled.into_iter().map(|(arg, after)| (node.clone().with(arg), after)));
+                let to = if let Part::Place { to, .. } = part { *to } else { 0 };
+                let filled = filled.into_iter().map(|(arg, after)| (Node { to, ..arg }, after));
+                next.extend(filled.map(|(arg, after)| (node.clone().with(arg), after)));
             }
             ways = next;
         }
@@ -288,7 +293,7 @@ impl Reader<'_> {
             let step = Node {
                 vocabulary: p.vocabulary,
                 gives: p.gives.clone(),
-                ..Node::new(Form::Do, "", &p.text)
+                ..Node::new(Form::Do, "", &p.function)
             };
             for says in forms(&p.says, p.gives.is_some()) {
                 ways.extend(self.pattern(step.clone(), &says));
@@ -304,7 +309,7 @@ impl Reader<'_> {
             for (form, says) in [(form, Some(&p.says)), (opposite, p.opposite.as_ref())] {
                 let step = Node {
                     vocabulary: p.vocabulary,
-                    ..Node::new(form, "", &p.text)
+                    ..Node::new(form, "", &p.function)
                 };
                 for says in says.into_iter().flat_map(|says| forms(says, false)) {
                     ways.extend(self.pattern(step.clone(), &says));
@@ -317,6 +322,7 @@ impl Reader<'_> {
                 kind: kind.clone(),
                 new: true,
                 block: false,
+                to: 0,
             };
             for says in forms(&[place], false) {
                 // The step is its only part.
@@ -391,9 +397,14 @@ fn type_of<'a>(language: &'a Language, node: &Node, names: &'a Names) -> Result<
                 if kind == fits || kind == LATER {
                     return Ok(LATER);
                 }
-                let known = language.seen.get(kind).and_then(|k| k.properties.get(property));
-                let why = || format!("a {} has no {property}", bare(kind));
-                kind = known.ok_or_else(|| Mistake::new(Cause::WrongKind, &word, why()))?;
+                let of = language.seen.get(kind);
+                let known = of.and_then(|k| k.properties.get(property));
+                let wrong = |why| Mistake::new(Cause::WrongKind, &word, why);
+                let known = known.ok_or_else(|| wrong(format!("a {} has no {property}", bare(kind))))?;
+                if of.is_none_or(|k| k.reads.is_none()) {
+                    return Err(wrong(format!("nothing reads the {property} of a {}", bare(kind))));
+                }
+                kind = known;
             }
             Ok(kind)
         }

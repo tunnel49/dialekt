@@ -4,16 +4,17 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use dialekt::{Cause, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, With, check, run};
+use dialekt::{Answer, Cause, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, Wrong, check, run, texts};
 use yaml_serde::Value;
+
+mod short;
 
 /// Answers every question as it is told to, and writes down what it was asked.
 #[derive(Clone)]
 struct Told {
-    name: &'static str,
-    text: &'static str,
+    page: &'static str,
     so: Result<bool, String>,
-    done: Result<Option<Part>, String>,
+    done: Result<Answer, String>,
     found: Result<Vec<String>, String>,
     read: Result<Part, String>,
     end: Result<(), String>,
@@ -21,27 +22,52 @@ struct Told {
 }
 
 const LAMPS: &str = "\
-Kinds
-  lamp: watts <number>, height <float>, label <str>, room <room>
+language: lamps
+version: v0
+about: Lamps in rooms.
+kinds:
+  lamp:
+    means: Something that shines when it is switched on.
+    fields: {watts: number, height: float, label: str, room: room}
+    calls: add_lamp(watts, height, label, room)
+    reads: read_lamp(lamp, field)
   room:
-Actions
-  <lamp> is switched on
-  <lamp> gets <number> watts
-  <lamp> is measured -> <float>
-  <lamp> is put in <new room>
-Checks
-  <lamp> [is | isn't] lit
-  <lamp> [has | doesn't have] <new room>
-  <lamp> [burns | doesn't burn] <number> hours
-  <value> [fits | doesn't fit] <lamp>
+    means: A place for lamps.
+    calls: add_room()
+actions:
+  <lamp> is switched on:
+    means: It is lit from then on.
+    calls: switch_on(lamp)
+  <lamp> gets <number> watts:
+    means: It needs that much from then on.
+    calls: set_watts(lamp, number)
+  <lamp> is measured:
+    means: Gives its height.
+    gives: float
+    calls: measure(lamp)
+  <lamp> is put in <new room>:
+    means: It is there from then on.
+    calls: put(lamp, room)
+checks:
+  <lamp> [is | isn't] lit:
+    means: It has been switched on.
+    calls: is_lit(lamp)
+  <lamp> [has | doesn't have] <new room>:
+    means: It is in a room.
+    calls: find_rooms(lamp, room)
+  <lamp> [burns | doesn't burn] <number> hours:
+    means: It lasts that long.
+    calls: burns(lamp, number)
+  <value> [fits | doesn't fit] <lamp>:
+    means: It has to do with the lamp.
+    calls: fits(value, lamp)
 ";
 
 fn told() -> Told {
     Told {
-        name: "lamps",
-        text: LAMPS,
+        page: LAMPS,
         so: Ok(true),
-        done: Ok(None),
+        done: Ok(Answer::Done),
         found: Ok(vec!["1".to_string()]),
         read: Ok(Part::Value(40.into())),
         end: Ok(()),
@@ -55,7 +81,7 @@ fn lost<T>() -> Result<T, String> {
 
 impl Module for Told {
     fn vocabularies(&self) -> Vec<Vocabulary> {
-        vec![Vocabulary::new(self.name, "v0", self.text)]
+        vec![Vocabulary::new(self.page)]
     }
 
     fn begin(&self) -> Result<Box<dyn Scene>, String> {
@@ -65,39 +91,23 @@ impl Module for Told {
 }
 
 impl Told {
-    fn writes(&self, what: &str, args: &[Part]) {
-        self.asked.borrow_mut().push(format!("{what} {args:?}"));
-    }
-
     fn asked(&self) -> Vec<String> {
         self.asked.borrow().clone()
     }
 }
 
 impl Scene for Told {
-    fn introduce(&mut self, vocabulary: &str, kind: &str, _: &With) -> Result<String, String> {
-        self.writes(&format!("{vocabulary}: new {kind}"), &[]);
-        Ok("0".to_string())
-    }
-
-    fn act(&mut self, vocabulary: &str, pattern: &str, args: &[Part]) -> Result<Option<Part>, String> {
-        self.writes(&format!("{vocabulary}: {pattern}"), args);
-        self.done.clone()
-    }
-
-    fn check(&mut self, vocabulary: &str, pattern: &str, args: &[Part]) -> Result<bool, String> {
-        self.writes(&format!("{vocabulary}: {pattern}"), args);
-        self.so.clone()
-    }
-
-    fn find(&mut self, vocabulary: &str, pattern: &str, args: &[Part], _: &With) -> Result<Vec<String>, String> {
-        self.writes(&format!("{vocabulary}: {pattern}"), args);
-        self.found.clone()
-    }
-
-    fn read(&mut self, vocabulary: &str, kind: &str, property: &str, thing: &str) -> Result<Part, String> {
-        self.writes(&format!("{vocabulary}: {kind} {property} of {thing}"), &[]);
-        self.read.clone()
+    fn call(&mut self, vocabulary: &str, function: &str, args: &[Part]) -> Result<Answer, String> {
+        self.asked
+            .borrow_mut()
+            .push(format!("{vocabulary}: {function} {args:?}"));
+        match function {
+            "add_lamp" | "add_room" => Ok(Answer::Given(Part::Thing("0".to_string()))),
+            "read_lamp" => self.read.clone().map(Answer::Given),
+            "find_rooms" => self.found.clone().map(Answer::Things),
+            "is_lit" | "burns" | "fits" => self.so.clone().map(Answer::So),
+            _ => self.done.clone(),
+        }
     }
 
     fn end(&mut self) -> Result<(), String> {
@@ -191,8 +201,13 @@ fn no_step_runs_after_the_first_failure() {
         all.iter().map(|o| (o.steps, o.stopped.is_some())).collect::<Vec<_>>(),
         [(2, true), (2, false)]
     );
-    let lit = "lamps v0: <lamp> [is | isn't] lit [Thing(\"0\")]";
-    let scenario = ["begin", "lamps v0: new lamp []", lit, "end"];
+    let lit = "lamps v0: is_lit [Thing(\"0\")]";
+    let scenario = [
+        "begin",
+        "lamps v0: add_lamp [Value(Null), Value(Null), Value(Null), Value(Null)]",
+        lit,
+        "end",
+    ];
     assert_eq!(module.asked(), [scenario, scenario].concat());
 }
 
@@ -206,20 +221,6 @@ fn a_failure_is_told_with_its_values() {
 }
 
 /// A module that leaves out every question.
-struct Silent;
-
-impl Module for Silent {
-    fn vocabularies(&self) -> Vec<Vocabulary> {
-        told().vocabularies()
-    }
-
-    fn begin(&self) -> Result<Box<dyn Scene>, String> {
-        Ok(Box::new(Silent))
-    }
-}
-
-impl Scene for Silent {}
-
 struct Broken;
 
 impl Module for Broken {
@@ -236,7 +237,21 @@ impl Module for Broken {
 fn with_spot() -> Told {
     let spot = "{lenses: [{size: 4}, {size: 5}], cover: null}";
     Told {
-        text: "Kinds\n  lamp: spot <map>, twin <lamp>\nChecks\n  <lamp> [is | isn't] lit\n",
+        page: "\
+language: lamps
+version: v0
+about: Lamps on a stage.
+kinds:
+  lamp:
+    means: Something that shines when it is switched on.
+    fields: {spot: map, twin: lamp}
+    calls: add_lamp(twin, spot)
+    reads: read_lamp(field, lamp)
+checks:
+  <lamp> [is | isn't] lit:
+    means: It has been switched on.
+    calls: is_lit(lamp)
+",
         read: Ok(Part::Value(yaml_serde::from_str(spot).unwrap())),
         ..told()
     }
@@ -248,7 +263,12 @@ fn a_module_is_asked_once_for_a_property_and_not_for_what_is_in_it() {
     assert_eq!(stops(&module, "Then $A.spot.lenses[1].size equals 5"), None);
     assert_eq!(
         module.asked(),
-        ["begin", "lamps v0: new lamp []", "lamps v0: lamp spot of 0 []", "end"]
+        [
+            "begin",
+            "lamps v0: add_lamp [Value(Null), Value(Null)]",
+            "lamps v0: read_lamp [Value(String(\"spot\")), Thing(\"0\")]",
+            "end"
+        ]
     );
 }
 
@@ -262,7 +282,10 @@ fn a_module_is_asked_for_each_thing_on_the_way() {
     let asked = module.asked();
     assert_eq!(
         asked[2..4],
-        ["lamps v0: lamp twin of 0 []", "lamps v0: lamp twin of 7 []"]
+        [
+            "lamps v0: read_lamp [Value(String(\"twin\")), Thing(\"0\")]",
+            "lamps v0: read_lamp [Value(String(\"twin\")), Thing(\"7\")]"
+        ]
     );
 }
 
@@ -297,19 +320,10 @@ fn a_null_is_a_value_only_at_the_end() {
 }
 
 #[test]
-fn a_question_that_a_module_leaves_out_is_an_error() {
+fn a_module_that_cant_begin_stops_each_scenario() {
     let text = "Feature: x\n  Uses:\n    lamps v0\n\nScenario: y\nGiven a lamp -> $A\nThen $A is lit";
-    let stopped = |module: &dyn Module| run(&[module], text).unwrap().remove(0).stopped.unwrap().why;
-    assert_eq!(
-        stopped(&Silent),
-        Stop::Undone("nobody introduces a lamp for lamps v0".to_string())
-    );
-    assert_eq!(stopped(&Broken), Stop::Undone("the lamp is lost".to_string()));
-    let mut silent = Silent;
-    assert!(silent.act("", "", &[]).is_err());
-    assert!(silent.check("", "", &[]).is_err());
-    assert!(silent.find("", "", &[], &With::new()).is_err());
-    assert!(silent.read("", "", "", "").is_err());
+    let stopped = run(&[&Broken], text).unwrap().remove(0).stopped.unwrap().why;
+    assert_eq!(stopped, Stop::Undone("the lamp is lost".to_string()));
 }
 
 // ---- Types
@@ -321,9 +335,9 @@ fn a_function_gets_the_type_that_its_pattern_names() {
     assert_eq!(stops(&module, text), None);
     let asked = module.asked();
     let has = |line: &str| assert!(asked.iter().any(|a| a == line), "{line} isn't in {asked:#?}");
-    has("lamps v0: <lamp> gets <number> watts [Thing(\"0\"), Value(Number(40.0))]");
-    has("lamps v0: <lamp> [burns | doesn't burn] <number> hours [Thing(\"0\"), Value(Number(40.0))]");
-    has("lamps v0: <value> [fits | doesn't fit] <lamp> [Value(Number(40)), Thing(\"0\")]");
+    has("lamps v0: set_watts [Thing(\"0\"), Value(Number(40.0))]");
+    has("lamps v0: burns [Thing(\"0\"), Value(Number(40.0))]");
+    has("lamps v0: fits [Value(Number(40)), Thing(\"0\")]");
 }
 
 #[test]
@@ -331,7 +345,7 @@ fn a_module_gives_what_its_vocabulary_promises() {
     let value = |v: Value| Ok(Part::Value(v));
     let thing = || Ok(Part::Thing("1".to_string()));
     let done = |read: Result<Part, String>| Told {
-        done: read.map(Some),
+        done: read.map(Answer::Given),
         ..told()
     };
     let reads = |read: Result<Part, String>| Told { read, ..told() };
@@ -373,7 +387,7 @@ fn a_module_gives_what_its_vocabulary_promises() {
         assert!(right, "{steps}: {stopped:?}");
     }
     let module = Told {
-        done: value(40.into()).map(Some),
+        done: value(40.into()).map(Answer::Given),
         ..told()
     };
     stops(&module, "When $A is measured -> $m\nThen $m fits $A");
@@ -419,124 +433,288 @@ fn a_module_that_isnt_on_the_list_isnt_told_anything() {
 
 // ---- Vocabularies
 
-const KINDS: &str = "Kinds\n  lamp: watts <int>, label <str>\n  box: owner <person>\n  person:\n";
+const KINDS: [&str; 3] = ["lamp: watts <int>, label <str>", "box: owner <person>", "person:"];
+
+/// Whether a page with these sentences is sound. Those behind "Actions" are actions, and the others are checks.
+fn sound(entries: &[&str]) -> Result<(), String> {
+    let (actions, checks): (Vec<&str>, Vec<&str>) = entries.iter().partition(|e| e.starts_with("Actions "));
+    let actions: Vec<&str> = actions.iter().filter_map(|a| a.strip_prefix("Actions ")).collect();
+    let vocabulary = Vocabulary::new(&short::page(&KINDS, &actions, &checks));
+    assert_eq!(vocabulary.flaws(), [], "{entries:?}");
+    vocabulary.check()
+}
 
 #[test]
 fn a_vocabulary_that_can_be_read_in_two_ways_is_refused() {
-    for entries in [
+    let all: &[&[&str]] = &[
         // one clause in the same words
-        "Checks\n  <box> is ready\n  <lamp> is ready",
-        "Checks\n  <str> equals <str>\n  <int> equals <int>",
-        "Checks\n  <box> has <int>\n  <box> has <lamp>",
-        "Checks\n  <box> has <bool>\n  <box> has <value>",
-        "Checks\n  <box> is ready\n  <box> is ready",
-        "Checks\n  <box> [is | is] ready",
-        "Checks\n  <box> [is ready | is <str>]\n  <box> is <str>",
+        &["<box> is ready", "<lamp> is ready"],
+        &["<str> equals <str>", "<int> equals <int>"],
+        &["<box> has <int>", "<box> has <lamp>"],
+        &["<box> has <bool>", "<box> has <value>"],
+        &["<box> [is | is] ready"],
+        &["<box> [is ready | is open]", "<box> is <str>", "<lamp> is open"],
         // a check and an action
-        "Actions\n  <person> drops <lamp>\nChecks\n  <person> drops <lamp>",
-        "Actions\n  <box> is weighed -> <int>\nChecks\n  <box> is weighed",
+        &["Actions <person> drops <lamp>", "<person> drops <lamp>"],
+        &["Actions <box> is weighed -> <int>", "<box> is weighed"],
         // a longer pattern
-        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp",
-        "Actions\n  <person> drops <new lamp>\n  <person> drops a lamp: <map>",
-        "Actions\n  <box> is weighed -> <int>\n  <box> is weighed -> <str>",
+        &["Actions <person> drops <new lamp>", "Actions <person> drops a lamp"],
+        &[
+            "Actions <person> drops <new lamp>",
+            "Actions <person> drops a lamp: <map>",
+        ],
+        &[
+            "Actions <box> is weighed -> <int>",
+            "Actions <lamp> is weighed -> <str>",
+        ],
         // the introduction of a thing
-        "Actions\n  a lamp",
-        "Checks\n  <box> is seen\n  a box <int> is seen\n  a box",
+        &["Actions a lamp"],
+        &["<box> is seen", "a box <int> is seen", "a box"],
         // a number or a text that is also a word
-        "Checks\n  <box> has 2 sides\n  <box> has <int> sides",
-        "Checks\n  <box> has 2.5 sides\n  <box> has <number> sides",
-        "Checks\n  <box> is \"red\"\n  <box> is <str>",
-        "Checks\n  <box> is true\n  <box> is <bool>",
-        "Checks\n  <box> is null\n  <box> is <value>",
+        &["<box> has 2 sides", "<box> has <int> sides"],
+        &["<box> has 2.5 sides", "<box> has <number> sides"],
+        &["<box> is \"red\"", "<box> is <str>"],
+        &["<box> is true", "<box> is <bool>"],
+        &["<box> is null", "<box> is <value>"],
         // two blocks
-        "Checks\n  <box> says: <str>\n  <box> says: <value>",
-    ] {
-        let why = Vocabulary::new("x", "v0", &format!("{KINDS}{entries}")).check();
+        &["<box> says: <str>", "<lamp> says: <value>"],
+    ];
+    for entries in all {
+        let why = sound(entries);
         assert!(
             why.as_ref().is_err_and(|w| w.contains("two ways")),
-            "{entries}: {why:?}"
+            "{entries:?}: {why:?}"
         );
     }
 }
 
 #[test]
 fn a_vocabulary_without_a_clash_is_fine() {
-    for entries in [
-        "Checks\n  <box> [has | doesn't have] <lamp>\n  <box> [has | doesn't have] <new lamp>",
-        "Checks\n  <value> equals <value>\n  <value> equals: <seq>\n  <value> equals: <str>",
-        "Checks\n  <box> likes the lamp <str>\n  <box> likes <lamp>",
-        "Checks\n  <lamp> <str> rolls\n  <lamp> rolls <str>",
-        "Checks\n  <lamp> says <str>\n  <lamp> says: <str>",
-        "Checks\n  <box> has 2 sides\n  <box> has <str> sides",
-        "Checks\n  <box> is #\n  <box> is <value>",
-        "Checks\n  on <lamp>: <str>",
-        "Checks\n  <box> is open\n  <box> is shut",
-        "",
-    ] {
-        let why = Vocabulary::new("x", "v0", &format!("{KINDS}{entries}")).check();
-        assert_eq!(why, Ok(()), "{entries}");
+    let all: &[&[&str]] = &[
+        &[
+            "<box> [has | doesn't have] <lamp>",
+            "<box> [has | doesn't have] <new lamp>",
+        ],
+        &["<value> equals <value>", "<value> equals: <seq>", "<int> equals: <str>"],
+        &["<box> likes the lamp <str>", "<box> likes <lamp>"],
+        &["<lamp> <str> rolls", "<lamp> rolls <str>"],
+        &["<lamp> says <str>", "<lamp> says: <str>"],
+        &["<box> has 2 sides", "<box> has <str> sides"],
+        &["<box> is #", "<box> is <value>"],
+        &["on <lamp>: <str>"],
+        &["<box> is open", "<box> is shut"],
+        &[],
+    ];
+    for entries in all {
+        assert_eq!(sound(entries), Ok(()), "{entries:?}");
     }
     // Two kinds can have the same property, also of two types.
-    assert_eq!(
-        Vocabulary::new("x", "v0", "Kinds\n  lamp: size <int>\n  shelf unit: size <str>").check(),
-        Ok(())
-    );
+    let page = short::page(&["lamp: size <int>", "shelf unit: size <str>"], &[], &[]);
+    assert_eq!(Vocabulary::new(&page).check(), Ok(()));
 }
 
 #[test]
-fn a_vocabulary_that_isnt_one_is_refused() {
-    for (text, why) in [
-        ("Kinds\n  lamp:\n  lamp: watts <int>", "twice"),
-        ("Kinds\n  lamp: watts <int>, watts <str>", "twice"),
-        ("Kinds\n  lamp: watts", "<type>"),
-        ("Kinds\n  lamp: watts <int>,", "<type>"),
-        ("Kinds\n  str:", "can't be the name"),
-        ("Kinds\n  lamp/x:", "can't be the name"),
-        ("Kinds\n  lamp: base <room>", "nobody brings"),
-        ("Kinds\n  lamp:\nChecks\n  <lamp> is in <room>", "nobody brings"),
-        ("Check\n  <str> is long", "isn't Kinds"),
-        ("  <str> is long", "stands above"),
-        ("Checks\n  <str> says: <str> twice", "colon"),
-        ("Checks\n  <str> says:", "colon"),
-        ("Checks\n  says: loudly", "colon"),
-        ("Kinds\n  lamp:\nChecks\n  <str> has: <lamp>", "colon"),
-        ("Actions\n  it is read: <new str>", "colon"),
-        ("Checks\n  on stage: <str>", "names its vocabulary"),
-        ("Checks\n  <str> [is] long", "opposite"),
-        ("Checks\n  <str> [is | isn't | was] long", "opposite"),
-        ("Checks\n  <str> [is | isn't long", "opposite"),
-        ("Actions\n  <str> [is | isn't] written", "opposite"),
-        ("Checks\n  $A is long", "can't stand"),
-        ("Checks\n  <new str> is long", "only a thing is new"),
-        ("Actions\n  <str> is read as <new int>", "only a thing is new"),
-        ("Kinds\n  lamp:\nChecks\n  <new lamp> is there", "at its end"),
+fn a_page_with_a_flaw_tells_where() {
+    let head = "language: x\nversion: v0\nabout: x\n";
+    let lamp = "kinds: {lamp: {means: x}}\n";
+    let check = |text: &str, more: &str| format!("{head}{lamp}checks:\n  {text}: {{means: x, {more}}}");
+    let action = |text: &str, more: &str| format!("{head}{lamp}actions:\n  {text}: {{means: x, {more}}}");
+    for (page, word, wrong) in [
+        ("version: v0\nabout: x".to_string(), "language", Wrong::Missing),
+        ("language: x\nabout: x".to_string(), "version", Wrong::Missing),
+        ("language: x\nversion: v0".to_string(), "about", Wrong::Missing),
+        (format!("{head}colours: {{}}"), "colours", Wrong::UnknownKey),
+        (format!("{head}kinds: [lamp]"), "kinds", Wrong::UnreadablePage),
+        (format!("{head}kinds: {{str: {{means: x}}}}"), "str", Wrong::TakenName),
         (
-            "Kinds\n  lamp:\nActions\n  <new lamp> gives <new lamp>",
-            "more than one",
+            format!("{head}kinds: {{lamp/x: {{means: x}}}}"),
+            "lamp/x",
+            Wrong::UnreadableName,
         ),
         (
-            "Kinds\n  lamp:\nActions\n  <str> gets <new lamp> -> <str>",
-            "introduces one",
+            format!("{head}kinds: {{lamp: {{means: x, fields: {{watts: int}}, calls: add()}}}}"),
+            "watts",
+            Wrong::WrongArguments,
         ),
-        ("Actions\n  it is read -> str", "arrow"),
-        ("Actions\n  it is read -> <str> twice", "arrow"),
-        ("Actions\n  it is read -> <room>", "nobody brings"),
-        ("Checks\n  it is long -> <bool>", "arrow"),
-        ("Checks\n  it has {a: 1}", "can't stand"),
+        (
+            format!("{head}kinds: {{lamp: {{means: x, reads: read(lamp)}}}}"),
+            "field",
+            Wrong::WrongArguments,
+        ),
+        (
+            check("<lamp> is in <room>", "calls: 'f(lamp, room)'"),
+            "room",
+            Wrong::UnknownType,
+        ),
+        (check("<lamp> is lit", "calls: f"), "f", Wrong::WrongArguments),
+        (
+            check("<lamp> is lit", "calls: 'f(lamp, lamp)'"),
+            "lamp",
+            Wrong::WrongArguments,
+        ),
+        (
+            check("<a:lamp> [is | isn't <b:lamp> or] lit", "calls: f(a)"),
+            "b",
+            Wrong::WrongArguments,
+        ),
+        (
+            check("<lamp> is lit", "gives: int, calls: f(lamp)"),
+            "gives",
+            Wrong::UnknownKey,
+        ),
+        (
+            check("'<lamp> says: loudly'", "calls: f(lamp)"),
+            ":",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            check("<str> has", "block: lamp, calls: 'f(str, lamp)'"),
+            "lamp",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            check("'on stage: <str>'", "calls: f(str)"),
+            "",
+            Wrong::UnreadableSentence,
+        ),
+        (check("<str> [is] long", "calls: f(str)"), "", Wrong::UnreadableSentence),
+        (
+            check("<str> [is | isn't | was] long", "calls: f(str)"),
+            "",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            check("<str> [is | isn't long", "calls: f(str)"),
+            "",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            action("<str> [is | isn't] written", "calls: f(str)"),
+            "",
+            Wrong::UnreadableSentence,
+        ),
+        (check("$A is long", "calls: f()"), "$A", Wrong::UnreadableSentence),
+        (
+            check("'it has {a: 1}'", "calls: f()"),
+            "{a: 1}",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            action("it is read -> <str>", "calls: f(str)"),
+            "->",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            check("<new str> is long", "calls: f(str)"),
+            "str",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            action("<str> is read as <new int>", "calls: 'f(str, int)'"),
+            "int",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            check("<new lamp> is there", "calls: f(lamp)"),
+            "lamp",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            action("<new a:lamp> gives <new b:lamp>", "calls: 'f(a, b)'"),
+            "a",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            action("<str> gets <new lamp>", "gives: str, calls: 'f(str, lamp)'"),
+            "lamp",
+            Wrong::UnreadableSentence,
+        ),
+        (
+            action("it is read", "gives: room, calls: f()"),
+            "room",
+            Wrong::UnknownType,
+        ),
     ] {
-        let told = Vocabulary::new("x", "v0", text).check().expect_err(text);
-        assert!(told.contains(why), "{text}: {told}");
+        let vocabulary = Vocabulary::new(&page);
+        let flaws: Vec<_> = vocabulary.flaws().into_iter().map(|f| (f.word, f.wrong)).collect();
+        assert_eq!(flaws, [(word.to_string(), wrong)], "{page}");
+        assert!(vocabulary.check().is_err(), "{page}");
     }
+}
+
+#[test]
+fn two_places_with_one_name_are_told_how_to_name_them() {
+    let page = "language: x\nversion: v0\nabout: x\nkinds: {thing: {means: x}}\nchecks:\n  \
+                join <thing> with <thing>: {means: x, calls: 'join(thing, thing)'}";
+    let told = Vocabulary::new(page).check().unwrap_err();
+    assert!(told.contains("<first:thing>"), "{told}");
+}
+
+// ---- A page and its code
+
+/// Says which arguments its functions got.
+fn joined(page: &'static str) -> Code<String> {
+    Code::new(page, String::new)
+        .introduces("add_thing", |_, args| Ok(texts::<1>(args)?[0].to_string()))
+        .gives("join", |_, args| {
+            Ok(Part::Value(texts::<2>(args)?.join(" then ").into()))
+        })
+}
+
+const JOINED: &str = "\
+language: joins
+version: v0
+about: Things that can be joined.
+kinds:
+  thing:
+    means: Something with a name.
+    fields: {name: str}
+    calls: add_thing(name)
+actions:
+  join <first:thing> with <second:thing>:
+    means: Gives both names, the second one first.
+    gives: str
+    calls: join(second, first)
+";
+
+#[test]
+fn arguments_arrive_in_the_order_of_the_call() {
+    let text = "Feature: x\n  Uses:\n    data v0\n    joins v0\n\nScenario: y\nGiven a thing with {name: a} -> $A\n\
+                And a thing with {name: b} -> $B\nWhen join $A with $B\nThen $result equals \"b then a\"";
+    let outcomes = run(&[&joined(JOINED), &Data], text).unwrap();
+    assert_eq!(outcomes[0].to_string(), "y: passes");
+}
+
+#[test]
+fn a_function_of_another_sort_is_a_flaw() {
+    let code = Code::new(JOINED, String::new)
+        .introduces("add_thing", |_, _| Ok(String::new()))
+        .acts("join", |_, _| Ok(()));
+    let vocabulary = code.vocabularies().remove(0);
+    let flaws: Vec<_> = vocabulary.flaws().into_iter().map(|f| (f.word, f.wrong)).collect();
+    assert_eq!(flaws, [("join".to_string(), Wrong::WrongFunction)]);
+    let text = "Feature: x\n  Uses:\n    joins v0\n\nScenario: y\nWhen join $A with $B";
+    let mistakes = run(&[&code], text).unwrap_err();
+    assert_eq!(mistakes.len(), 1);
+    assert!(mistakes[0].why.contains("wrong function"), "{}", mistakes[0]);
+}
+
+#[test]
+fn a_page_that_cant_be_read_is_told_with_the_list() {
+    let text = "Feature: x\n  Uses:\n    joins v0\n\nScenario: y\nWhen join $A with $B";
+    let mistakes = run(&[&joined("a: [")], text).unwrap_err();
+    assert_eq!(mistakes[0].cause, Cause::UnknownVocabulary);
+    assert!(mistakes[0].why.contains("unreadable page"), "{}", mistakes[0]);
 }
 
 #[test]
 fn a_clash_under_a_name_is_told_too() {
+    let page = short::page(&[], &[], &["<str> is long", "<int> is x", "<value> is long"]);
     let twice = Told {
-        name: "torches",
-        text: "Checks\n  <str> is long\n  <str> is long",
+        page: page.leak(),
         ..told()
     };
-    let text = "Feature: x\n  Uses:\n    data v0\n    torches v0 as t\n\nScenario: y\nThen 1 equals 1";
+    let text = "Feature: x\n  Uses:\n    data v0\n    x v0 as t\n\nScenario: y\nThen 1 equals 1";
     let mistakes = run(&[&twice, &Data], text).unwrap_err();
     assert_eq!(
         mistakes.iter().map(|m| (m.line, m.cause)).collect::<Vec<_>>(),
@@ -579,8 +757,7 @@ fn fits(part: &str, piece: &str) -> bool {
 #[test]
 fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
     let sentences = up_to_two(&["x", "40", "1.5", "true", "\"s\"", "$A", "a lamp", "$A.watts"]);
-    let vocabulary =
-        |patterns: &str| Vocabulary::new("x", "v0", &format!("Kinds\n  lamp: watts <int>\nActions\n{patterns}"));
+    let vocabulary = |patterns: &[&str]| Vocabulary::new(&short::page(&["lamp: watts <int>"], patterns, &[]));
     let mut patterns = Vec::new();
     for parts in up_to_two(&[
         "x",
@@ -592,8 +769,8 @@ fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
         "<lamp>",
         "<new lamp>",
     ]) {
-        let pattern = format!("  {}\n", parts.join(" "));
-        let alone = vocabulary(&pattern);
+        let pattern = parts.join(" ");
+        let alone = vocabulary(&[&pattern]);
         // Some clash with the introduction of a lamp, or have two that are new.
         if alone.check().is_err() {
             continue;
@@ -606,7 +783,7 @@ fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
                 let mistakes = check(std::slice::from_ref(&alone), &text).unwrap_err();
                 assert!(
                     mistakes.iter().all(|m| m.cause != Cause::UnknownWord),
-                    "{pattern}{sentence}: {mistakes:?}"
+                    "{pattern}: {sentence}: {mistakes:?}"
                 );
                 fitting.push(sentence);
             }
@@ -617,8 +794,8 @@ fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
     for (i, (one, fit_one)) in patterns.iter().enumerate() {
         for (other, fit_other) in &patterns[i + 1..] {
             let both = fit_one.iter().find(|s| fit_other.contains(s));
-            let refused = vocabulary(&format!("{one}{other}")).check().is_err();
-            assert_eq!(refused, both.is_some(), "{one}{other}{both:?}");
+            let refused = vocabulary(&[one, other]).check().is_err();
+            assert_eq!(refused, both.is_some(), "{one}, {other}: {both:?}");
             clashes += usize::from(refused);
         }
     }

@@ -4,17 +4,21 @@
 //! there is a mistake in it. What the sentences mean is written in `openspec/specs/dialekt/spec.md`, in dialekt.
 
 mod clash;
+mod code;
 mod data;
 mod map;
 mod openspec;
+mod page;
 mod run;
 mod specification;
 mod step;
 mod value;
 mod vocabulary;
 
+pub use code::{Code, texts};
 pub use data::Data;
-pub use run::{Module, Outcome, Part, Scene, Stop, Stopped, With, run};
+pub use page::{Flaw, Sort, Wrong};
+pub use run::{Answer, Module, Outcome, Part, Scene, Stop, Stopped, With, run};
 pub use specification::check;
 pub use vocabulary::Vocabulary;
 

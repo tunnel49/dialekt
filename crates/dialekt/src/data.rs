@@ -3,35 +3,38 @@
 use yaml_serde::Value;
 
 use crate::value::type_of;
-use crate::{Module, Part, Scene, Vocabulary};
+use crate::{Code, Module, Part, Scene, Vocabulary};
 
 /// The module that brings `data v0`, which compares values.
 pub struct Data;
 
-const TEXT: &str = "\
-Checks
-  <value> [equals | doesn't equal] <value>
-  <value> [equals | doesn't equal]: <value>
-  <seq> [is | isn't] empty
-";
+fn code() -> Code<()> {
+    Code::new(include_str!("../../../languages/data.yaml"), || ())
+        .checks("equals", equals)
+        .checks("is_empty", is_empty)
+}
 
 impl Module for Data {
     fn vocabularies(&self) -> Vec<Vocabulary> {
-        vec![Vocabulary::new("data", "v0", TEXT)]
+        code().vocabularies()
     }
 
     fn begin(&self) -> Result<Box<dyn Scene>, String> {
-        Ok(Box::new(Data))
+        code().begin()
     }
 }
 
-impl Scene for Data {
-    fn check(&mut self, _: &str, _: &str, args: &[Part]) -> Result<bool, String> {
-        match args {
-            [Part::Value(Value::Sequence(list))] => Ok(list.is_empty()),
-            [Part::Value(a), Part::Value(b)] => equal(a, b),
-            _ => Err("data v0 has no such check".to_string()),
-        }
+fn equals((): &mut (), args: &[Part]) -> Result<bool, String> {
+    match args {
+        [Part::Value(a), Part::Value(b)] => equal(a, b),
+        _ => Err("two values are compared, and nothing else".to_string()),
+    }
+}
+
+fn is_empty((): &mut (), args: &[Part]) -> Result<bool, String> {
+    match args {
+        [Part::Value(Value::Sequence(list))] => Ok(list.is_empty()),
+        _ => Err("only a list can be empty".to_string()),
     }
 }
 

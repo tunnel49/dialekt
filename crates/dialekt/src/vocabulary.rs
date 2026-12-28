@@ -2,61 +2,81 @@
 
 use std::collections::BTreeMap;
 
+use crate::page::{self, Call, Flaw, Page, Sentence, Sort, is_new};
 use crate::value;
 
 /// The mark that a name in a step begins with.
 pub const MARK: char = '$';
 
-/// The words of a domain, as a person reads and approves them.
+/// The language of a domain, as a person reads and approves it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Vocabulary {
-    /// The domain, such as "lamps".
+    /// The domain, such as "lamps". It is empty if the page can't be read.
     pub name: String,
     /// The version of the language, such as "v0".
     pub version: String,
-    /// The kinds, actions and checks, each under its heading, two spaces in.
+    /// The page, in YAML.
     pub text: String,
+    /// The functions that the code behind it has, as far as that is known here.
+    pub functions: Option<Vec<(String, Option<Sort>)>>,
 }
 
 impl Vocabulary {
-    pub fn new(name: &str, version: &str, text: &str) -> Vocabulary {
+    pub fn new(page: &str) -> Vocabulary {
+        let Page { name, version, .. } = page::read(page);
         Vocabulary {
-            name: name.to_string(),
-            version: version.to_string(),
-            text: text.to_string(),
+            name,
+            version,
+            text: page.to_string(),
+            functions: None,
         }
+    }
+
+    /// Its name and its version, such as "lamps v0".
+    pub fn called(&self) -> String {
+        format!("{} {}", self.name, self.version)
+    }
+
+    /// What is wrong with it by itself, without another vocabulary.
+    pub fn flaws(&self) -> Vec<Flaw> {
+        let page = page::read(&self.text);
+        [page.alone(), self.compare(&page)].concat()
+    }
+
+    fn compare(&self, page: &Page) -> Vec<Flaw> {
+        self.functions.as_ref().map_or(Vec::new(), |f| page.compare(f))
     }
 
     /// Whether it can be used by itself, without another vocabulary. If not, says why.
     pub fn check(&self) -> Result<(), String> {
+        let flaws = self.flaws();
+        if !flaws.is_empty() {
+            return Err(told(&flaws));
+        }
         learn_all(&[Listed {
             vocabulary: 0,
-            text: &self.text,
+            of: self,
             listed_as: "",
         }])
         .map(|_| ())
         .map_err(|r| r.to_string())
     }
 
-    /// Its words: each kind, each property after its kind, and each pattern as it is written. A module that answers from
-    /// somewhere else can compare them with what is there.
-    pub fn words(&self) -> Vec<String> {
-        let (mut all, mut section) = (Vec::new(), "");
-        for line in self.text.lines().filter(|l| !l.trim().is_empty()) {
-            let entry = line.trim();
-            if !line.starts_with(char::is_whitespace) {
-                section = entry;
-            } else if section == "Kinds" {
-                let (kind, properties) = entry.split_once(':').unwrap_or((entry, ""));
-                all.push(kind.to_string());
-                let names = properties.split(',').filter_map(|p| p.trim().split_once(" <"));
-                all.extend(names.map(|(name, _)| format!("{kind} {name}")));
-            } else {
-                all.push(entry.to_string());
+    /// The functions that the page calls, each once and in its order. A module that answers from somewhere else can
+    /// compare them with what is there.
+    pub fn calls(&self) -> Vec<String> {
+        let mut all = Vec::new();
+        for (_, function, _) in page::read(&self.text).called {
+            if !all.contains(&function) {
+                all.push(function);
             }
         }
         all
     }
+}
+
+fn told(flaws: &[Flaw]) -> String {
+    flaws.iter().map(Flaw::to_string).collect::<Vec<_>>().join("; ")
 }
 
 /// Why the vocabularies on a list can't be used together.
@@ -88,6 +108,8 @@ pub enum Part {
         kind: String,
         new: bool,
         block: bool,
+        /// Which argument of the function it is, from 0 on.
+        to: usize,
     },
     /// The name that a step gives to its result.
     Named,
@@ -99,8 +121,10 @@ pub enum Part {
 pub struct Pattern {
     /// Which vocabulary brings it, by its number.
     pub vocabulary: usize,
-    /// As the vocabulary writes it.
+    /// As the page has it.
     pub text: String,
+    /// What answers for it.
+    pub function: String,
     pub says: Vec<Part>,
     pub opposite: Option<Vec<Part>>,
     /// The type or the kind of the result that an action gives.
@@ -113,6 +137,10 @@ pub struct Kind {
     pub vocabulary: usize,
     /// The type or the kind of each property.
     pub properties: BTreeMap<String, String>,
+    /// Introduces a thing of this kind from its properties.
+    pub calls: Option<Call>,
+    /// Reads a property.
+    pub reads: Option<Call>,
 }
 
 /// Kinds by their names. One of a vocabulary listed "as theatre" is "theatre/lamp" here, and "lamp" in a sentence.
@@ -235,7 +263,7 @@ pub fn topic(step: &str) -> Option<(&str, &str)> {
 pub struct Listed<'a> {
     /// The number that its patterns and kinds will carry.
     pub vocabulary: usize,
-    pub text: &'a str,
+    pub of: &'a Vocabulary,
     /// The name behind "as", or an empty text.
     pub listed_as: &'a str,
 }
@@ -264,34 +292,35 @@ fn learn(listed: &[&Listed], others: &Kinds) -> Result<Language, Refused> {
         kinds: others.clone(),
         ..Default::default()
     };
-    let mut patterns = Vec::new();
+    let mut pages = Vec::new();
+    let mut brought = Vec::new();
     for l in listed {
-        let mut section = "";
-        for line in l.text.lines().filter(|l| !l.trim().is_empty()) {
-            let entry = line.trim();
-            if !line.starts_with(char::is_whitespace) {
-                section = entry;
-                if !["Kinds", "Actions", "Checks"].contains(&section) {
-                    return clash(format!("{section:?} isn't Kinds, Actions or Checks"));
-                }
-                continue;
-            }
-            match section {
-                "Kinds" => {
-                    let (name, kind) = kind(l, entry)?;
-                    if language.kinds.insert(name.clone(), kind).is_some() {
-                        return clash(format!("the kind {:?} is there twice", bare(&name)));
-                    }
-                    language.own.push(name);
-                }
-                "" => return clash(format!("{entry:?} stands above Kinds, Actions and Checks")),
-                _ => patterns.push((*l, section, entry)),
-            }
+        let page = page::read(&l.of.text);
+        let flaws = [&page.flaws[..], &l.of.compare(&page)].concat();
+        if !flaws.is_empty() {
+            return clash(format!("{} has flaws: {}", l.of.called(), told(&flaws)));
         }
+        for k in &page.kinds {
+            let kind = Kind {
+                vocabulary: l.vocabulary,
+                properties: k.fields.clone(),
+                calls: k.calls.clone(),
+                reads: k.reads.clone(),
+            };
+            let name = under(l.listed_as, &k.name);
+            if language.kinds.insert(name.clone(), kind).is_some() {
+                return clash(format!("the kind {:?} is there twice", k.name));
+            }
+            if k.calls.is_some() {
+                language.own.push(name.clone());
+            }
+            brought.push(name);
+        }
+        pages.push((*l, page));
     }
     // A vocabulary can use a kind that stands further down or that another one brings, so the names come first.
     let names = language.kinds.clone();
-    for name in &language.own {
+    for name in &brought {
         for kind in language
             .kinds
             .get_mut(name)
@@ -302,16 +331,37 @@ fn learn(listed: &[&Listed], others: &Kinds) -> Result<Language, Refused> {
             *kind = known(&names, listed_as, kind)?;
         }
     }
-    for (l, section, entry) in patterns {
-        let pattern = pattern(&names, l, section, entry)?;
-        if section == "Actions" {
-            &mut language.actions
-        } else {
-            &mut language.checks
+    for (l, page) in pages {
+        for (sentences, patterns) in [
+            (page.actions, &mut language.actions),
+            (page.checks, &mut language.checks),
+        ] {
+            for sentence in sentences {
+                patterns.push(pattern(&names, l, sentence)?);
+            }
         }
-        .push(pattern);
     }
     Ok(language)
+}
+
+/// The sentence of a page, with the whole name of each kind.
+fn pattern(kinds: &Kinds, listed: &Listed, sentence: Sentence) -> Result<Pattern, Refused> {
+    let whole = |mut parts: Vec<Part>| {
+        for part in &mut parts {
+            if let Part::Place { kind, .. } = part {
+                *kind = known(kinds, listed.listed_as, kind)?;
+            }
+        }
+        Ok(parts)
+    };
+    Ok(Pattern {
+        vocabulary: listed.vocabulary,
+        text: sentence.text,
+        function: sentence.function,
+        says: whole(sentence.says)?,
+        opposite: sentence.opposite.map(whole).transpose()?,
+        gives: sentence.gives.map(|g| known(kinds, listed.listed_as, &g)).transpose()?,
+    })
 }
 
 fn under(listed_as: &str, name: &str) -> String {
@@ -334,113 +384,6 @@ fn known(kinds: &Kinds, listed_as: &str, name: &str) -> Result<String, Refused> 
     }
 }
 
-/// Whether a kind or a property can have this name, so that it reads as plain words in a sentence.
-fn is_name(name: &str) -> bool {
-    !name.is_empty() && name.split(' ').all(is_identifier)
-}
-
-/// Reads a line such as `lamp: watts <number>, label <str>`.
-fn kind(listed: &Listed, entry: &str) -> Result<(String, Kind), Refused> {
-    let (name, rest) = entry.split_once(':').unwrap_or((entry, ""));
-    if !is_name(name) || value::is_type(name) {
-        return clash(format!("{name:?} can't be the name of a kind"));
-    }
-    let mut properties = BTreeMap::new();
-    for property in rest.split(',').map(str::trim).filter(|_| !rest.trim().is_empty()) {
-        let parts = property
-            .strip_suffix('>')
-            .and_then(|p| p.split_once(" <"))
-            .filter(|(p, _)| is_property(p));
-        let Some((property, kind)) = parts else {
-            return clash(format!("{property:?} of {name:?} isn't a name and a <type>"));
-        };
-        if properties.insert(property.to_string(), kind.to_string()).is_some() {
-            return clash(format!("the kind {name:?} has {property:?} twice"));
-        }
-    }
-    Ok((
-        under(listed.listed_as, name),
-        Kind {
-            vocabulary: listed.vocabulary,
-            properties,
-        },
-    ))
-}
-
-/// Reads a line such as `<lamp> [is | isn't] lit`.
-fn pattern(kinds: &Kinds, listed: &Listed, section: &str, entry: &str) -> Result<Pattern, Refused> {
-    if topic(entry).is_some() {
-        return clash(format!("{entry:?} begins as a step that names its vocabulary"));
-    }
-    let read = |text: &str| parts(kinds, listed.listed_as, entry, text);
-    if let Some((says, gives)) = entry.split_once(" -> ") {
-        let gives = gives.strip_prefix('<').and_then(|g| g.strip_suffix('>'));
-        let Some(gives) = gives.filter(|_| section == "Actions" && !entry.contains(['[', ']'])) else {
-            return clash(format!(
-                "{entry:?}: an arrow stands only before the last <type> of an action"
-            ));
-        };
-        let gives = known(kinds, listed.listed_as, gives)?;
-        let says = read(says)?;
-        if says.iter().any(is_new) {
-            return clash(format!("{entry:?} gives a thing and introduces one"));
-        }
-        return Ok(Pattern {
-            vocabulary: listed.vocabulary,
-            text: entry.to_string(),
-            says,
-            opposite: None,
-            gives: Some(gives),
-        });
-    }
-    let (says, opposite) = match entry.split_once('[') {
-        None => (read(entry)?, None),
-        Some((before, rest)) => {
-            let wordings = rest
-                .split_once(']')
-                .and_then(|(w, after)| Some((w.split_once('|')?, after)));
-            let Some(((one, other), after)) = wordings.filter(|((_, other), _)| !other.contains(['|', '['])) else {
-                return clash(format!("{entry:?} has no [one wording | its opposite]"));
-            };
-            if section == "Actions" {
-                return clash(format!("{entry:?}: an action has no opposite"));
-            }
-            (
-                read(&format!("{before}{one}{after}"))?,
-                Some(read(&format!("{before}{other}{after}"))?),
-            )
-        }
-    };
-    for wording in [Some(&says), opposite.as_ref()].into_iter().flatten() {
-        if wording.iter().any(is_new_value) {
-            return clash(format!(
-                "{entry:?}: only a thing is new, and a value is what an action gives: -> <type>"
-            ));
-        }
-        let new: Vec<usize> = (0..wording.len()).filter(|i| is_new(&wording[*i])).collect();
-        if new.len() > 1 {
-            return clash(format!("{entry:?} has more than one <new …>"));
-        }
-        if section == "Checks"
-            && new
-                .iter()
-                .any(|i| *i + 1 != wording.len() || is_new_value(&wording[*i]))
-        {
-            return clash(format!("{entry:?}: a check finds a thing, and at its end"));
-        }
-    }
-    Ok(Pattern {
-        vocabulary: listed.vocabulary,
-        text: entry.to_string(),
-        gives: says.iter().filter(|_| section == "Actions").find_map(|p| match p {
-            Part::Place { kind, new: true, .. } => Some(kind.clone()),
-            _ => None,
-        }),
-        says,
-        opposite,
-    })
-}
-
 /// All that a step can add to a pattern: a name for what it gives, and the properties of a new thing as a block.
 pub fn forms(says: &[Part], gives: bool) -> Vec<Vec<Part>> {
     let new = says.iter().any(is_new);
@@ -459,37 +402,4 @@ pub fn forms(says: &[Part], gives: bool) -> Vec<Vec<Part>> {
         }
     }
     all
-}
-
-fn is_new(part: &Part) -> bool {
-    matches!(part, Part::Place { new: true, .. })
-}
-
-fn is_new_value(part: &Part) -> bool {
-    matches!(part, Part::Place { new: true, kind, .. } if value::is_type(kind))
-}
-
-fn parts(kinds: &Kinds, listed_as: &str, entry: &str, text: &str) -> Result<Vec<Part>, Refused> {
-    let words = words(text);
-    let mut parts = Vec::new();
-    for (i, word) in words.iter().enumerate() {
-        let block = i > 0 && words[i - 1] == ":";
-        let Some(place) = word.strip_prefix('<').and_then(|w| w.strip_suffix('>')) else {
-            if *word == ":" && !(i + 2 == words.len() && words[i + 1].starts_with('<')) {
-                return clash(format!("{entry:?}: a colon stands only before a last <type>"));
-            }
-            if word.starts_with(MARK) || word.contains(['[', ']', '|', '{', '}']) || *word == "->" {
-                return clash(format!("{entry:?}: {word:?} can't stand in a pattern"));
-            }
-            parts.push(Part::Word(word.to_string()));
-            continue;
-        };
-        let (name, new) = place.strip_prefix("new ").map_or((place, false), |name| (name, true));
-        let kind = known(kinds, listed_as, name)?;
-        if block && (new || !value::is_type(&kind)) {
-            return clash(format!("{entry:?}: a colon stands only before a last <type>"));
-        }
-        parts.push(Part::Place { kind, new, block });
-    }
-    Ok(parts)
 }

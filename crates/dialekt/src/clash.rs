@@ -121,6 +121,7 @@ fn graph(language: &Language) -> Graph {
             kind: kind.clone(),
             new: true,
             block: false,
+            to: 0,
         };
         (vec![place], true, format!("a new {}", bare(kind)))
     });
@@ -134,7 +135,7 @@ fn graph(language: &Language) -> Graph {
             graph.path(start, at, []);
             for part in wording {
                 at = match part {
-                    Part::Place { kind, new, block } => graph.place(kind, *new, *block, at),
+                    Part::Place { kind, new, block, .. } => graph.place(kind, *new, *block, at),
                     Part::Named | Part::Properties => {
                         let next = graph.point();
                         let label = if *part == Part::Named {

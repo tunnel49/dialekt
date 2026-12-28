@@ -1,0 +1,22 @@
+language: stage
+version: v0
+about: Coloured lamps on a stage.
+kinds:
+  lamp:
+    means: Something that shines when it is switched on.
+    fields: {colour: str, spot: map}
+    calls: add_lamp(colour, spot)
+    reads: read_lamp(lamp, field)
+  rig:
+    means: What a lamp hangs from.
+    fields: {front: lamp}
+    calls: add_rig(front)
+    reads: read_rig(rig, field)
+actions:
+  <lamp> is switched on:
+    means: It is lit from then on.
+    calls: switch_on(lamp)
+checks:
+  <lamp> [is | isn't] lit:
+    means: It has been switched on.
+    calls: is_lit(lamp)

@@ -3,7 +3,7 @@ Says how `dialekt` is run from the command line: what it is given, what it print
 scenarios are written in dialekt.
 
 It is run in a folder with files. Each folder in these scenarios also has a folder `words`, with the vocabularies
-`lamps v0` and `rooms v0` of dialekt's own specification in `lamps-v0.txt` and `rooms-v0.txt`, and a file `testbed`, a
+`lamps v0` and `rooms v0` of dialekt's own specification in `lamps.yaml` and `rooms.yaml`, and a file `testbed`, a
 shell script that answers for them. A lamp is lit once it has been switched on, and a lamp that got lost can't be asked.
 
 A run has an exit status, an output, and errors, which are what it writes to standard error. The end of the last
@@ -23,19 +23,34 @@ these arguments, as a shell would divide them.
 - **WHEN** the vocabulary "commands v0" is read -> $v
 - **THEN** $v equals:
   ````
-  |
-    Kinds
-      folder: files <map>
-      run: status <int>, output <str>, errors <str>
-    Actions
-      the vocabulary <str> is read -> <str>
-      in <folder> dialekt is run with <str> -> <run>
+  language: commands
+  version: v0
+  about: Running dialekt from the command line.
+  kinds:
+    folder:
+      means: Some files, in a folder of their own.
+      fields: {files: map}
+      calls: add_folder(files)
+      reads: read_folder(folder, field)
+    run:
+      means: What came of running dialekt once.
+      fields: {status: int, output: str, errors: str}
+      reads: read_run(run, field)
+  actions:
+    the vocabulary <str> is read:
+      means: Gives its page.
+      gives: map
+      calls: read_page(str)
+    in <folder> dialekt is run with <str>:
+      means: Its arguments are divided as a shell would do it.
+      gives: run
+      calls: run_dialekt(folder, str)
   ````
 
 ### Requirement: Specifications are run with a testbed
 `dialekt` SHALL be given the files of one or more specifications, then a folder of vocabularies and, after `--`, the
-command that starts the testbed. It runs every scenario of every specification with it. Each file in the folder is a
-vocabulary, with its name and version in the file's name. The status is 0 only if every scenario passes, and the last
+command that starts the testbed. It runs every scenario of every specification with it. Each file in the folder is the
+page of a vocabulary. The status is 0 only if every scenario passes, and the last
 line of the output says how many do.
 
 #### Scenario: Every scenario passes
@@ -128,7 +143,7 @@ status is 1.
 
 ### Requirement: Nothing runs until everything can
 All specifications SHALL be read before the testbed is started, and before any scenario runs. If one of them can't be
-read or has a mistake, or if the testbed doesn't have the words of the vocabularies, nothing runs. The status is then 2,
+read or has a mistake, or if the testbed doesn't have exactly the functions that the pages call, nothing runs. The status is then 2,
 the errors have every reason, and there is no output.
 
 #### Scenario: Mistakes in two specifications
@@ -175,9 +190,14 @@ the errors have every reason, and there is no output.
 - **GIVEN** a folder -> $F:
   ````
   files:
-    words/doors-v0.txt: |
-      Kinds
+    words/doors.yaml: |
+      language: doors
+      version: v0
+      about: Doors that open.
+      kinds:
         door:
+          means: Something to go through.
+          calls: add_door()
     sums.feature: |
       Feature: sums
         Uses:
@@ -192,8 +212,8 @@ the errors have every reason, and there is no output.
 - **AND** $r.errors equals:
   ````
   |
-    the testbed has other words than the vocabularies
-      doors v0: only in the vocabulary: door
+    the testbed has other functions than the pages call
+      doors v0: only in the page: add_door
   ````
 
 ### Requirement: A testbed is a program that says where it is

@@ -1,0 +1,23 @@
+language: testbeds
+version: v0
+about: Programs that answer for a domain over HTTP.
+kinds:
+  testbed:
+    means: A program that answers for the words of its vocabularies.
+    fields: {words: map, calls: seq, results: seq, differences: seq}
+    calls: add_testbed(words, calls, results, differences)
+    reads: read_testbed(testbed, field)
+actions:
+  the vocabulary <str> is read:
+    means: Gives its page.
+    gives: map
+    calls: read_page(str)
+  <testbed> answers for:
+    means: The specification runs, and the testbed answers.
+    block: str
+    calls: answer_for(testbed, str)
+  each reply is tried:
+    means: Gives what came of a step that got this reply.
+    block: seq
+    gives: seq
+    calls: try_replies(seq)
