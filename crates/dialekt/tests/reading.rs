@@ -142,15 +142,15 @@ fn a_name_is_letters_and_digits() {
 #[test]
 fn a_property_that_is_a_thing() {
     assert_eq!(
-        steps("Given a lamp -> $A\nAnd a lamp with {twin: $A} -> $B\nThen the twin of $B is lit"),
+        steps("Given a lamp -> $A\nAnd a lamp with {twin: $A} -> $B\nThen $B.twin is lit"),
         []
     );
     assert_eq!(
-        steps("Given a lamp -> $A\nThen the label of $A is lit"),
+        steps("Given a lamp -> $A\nThen $A.label is lit"),
         [(2, Cause::WrongKind)]
     );
     assert_eq!(
-        steps("Given a lamp -> $A\nThen the twin of $A equals 1"),
+        steps("Given a lamp -> $A\nThen $A.twin equals 1"),
         [(2, Cause::WrongKind)]
     );
 }
@@ -316,4 +316,20 @@ fn a_mistake_doesnt_make_the_result_unknown() {
     let after = |step: &str| steps(&format!("Given 1 equals 1\n{step}\nThen $result is lit"));
     assert_eq!(after("And 2 equals 2"), [(3, Cause::UnknownName)]);
     assert_eq!(after("And a lamp with {colour: red}"), [(2, Cause::UnknownWord)]);
+}
+
+#[test]
+fn a_path_that_ends_too_early_or_has_another_sign() {
+    for path in [
+        "$A.label.",
+        "$A.",
+        "$A.2",
+        "$A.texts[",
+        "$A.texts[01]",
+        "$A.texts[-1]",
+        "$A.texts[*]",
+    ] {
+        let told = steps(&format!("Given a lamp -> $A\nThen {path} equals 1"));
+        assert_eq!(told, [(2, Cause::UnknownWord)], "{path}");
+    }
 }

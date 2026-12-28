@@ -3,7 +3,7 @@
 use yaml_serde::Value;
 
 use crate::value;
-use crate::vocabulary::MARK;
+use crate::vocabulary::{MARK, end_of_path};
 
 pub enum Given {
     Value(Value),
@@ -62,7 +62,7 @@ pub fn read(text: &str) -> Result<Vec<(String, Given)>, Unreadable> {
     let (mut plain, mut last) = (String::new(), 0);
     let all = outside(text);
     for (at, (i, _, open)) in all.iter().enumerate().filter(|(_, (_, c, _))| *c == MARK) {
-        let name: String = text[i + 1..].chars().take_while(|c| c.is_alphanumeric()).collect();
+        let name = &text[i + 1..][..end_of_path(&text[i + 1..])];
         if name.is_empty() {
             continue;
         }

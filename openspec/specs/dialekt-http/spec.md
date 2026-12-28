@@ -63,10 +63,10 @@ there.
         And the label of $A is read -> $label
         Then $A is lit
         And $R has a lamp with {watts: 60}
-        And the watts of $B equals 60
+        And $B.watts equals 60
         And $label equals "Desk"
   ````
-- **THEN** the calls of $T equals:
+- **THEN** $T.calls equals:
   ````
   - asked: GET /
     answer:
@@ -117,7 +117,7 @@ there.
   - asked: DELETE /scenario/1
     answer: {done: true}
   ````
-- **AND** the results of $T equals:
+- **AND** $T.results equals:
   | scenario  | result | at   |
   |-----------|--------|------|
   | two lamps | passes | null |
@@ -142,7 +142,7 @@ there.
             - [40, 40.5, true, null]
             - {on: "yes", off: 9007199254740993}
           ```
-        Then the timer of $A equals:
+        Then $A.timer equals:
           ```
           - 09:30
           - 2026-12-26
@@ -150,7 +150,7 @@ there.
           - {on: "yes", off: 9007199254740993}
           ```
   ````
-- **THEN** the results of $T equals:
+- **THEN** $T.results equals:
   | scenario | result | at   |
   |----------|--------|------|
   | a timer  | passes | null |
@@ -179,7 +179,7 @@ had failed it already: what it left behind could change the next one.
         When $B gets lost
         Then $B isn't lit
   ````
-- **THEN** the calls of $T equals:
+- **THEN** $T.calls equals:
   ````
   - asked: GET /
     answer:
@@ -221,7 +221,7 @@ had failed it already: what it left behind could change the next one.
   - asked: DELETE /scenario/2
     answer: {done: true}
   ````
-- **AND** the results of $T equals:
+- **AND** $T.results equals:
   | scenario | result                                   | at           |
   |----------|------------------------------------------|--------------|
   | dark     | "isn't so"                               | $A is lit    |
@@ -263,25 +263,25 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
 
 #### Scenario: Replies that aren't
 - **WHEN** each reply is tried -> $outcomes:
-  | to                       | status | text                                 |
-  |--------------------------|--------|--------------------------------------|
-  | $A isn't lit             | null   | null                                 |
-  | $A isn't lit             | 200    | ""                                   |
-  | $A isn't lit             | 200    | '<html>'                             |
-  | $A isn't lit             | 200    | '{}'                                 |
-  | $A isn't lit             | 200    | 'false'                              |
-  | $A isn't lit             | 200    | '{"so": null}'                       |
-  | $A isn't lit             | 200    | '{"so": "false"}'                    |
-  | $A isn't lit             | 200    | '{"value": false}'                   |
-  | $A isn't lit             | 200    | '{"so": false, "warning": "is dim"}' |
-  | $A isn't lit             | 200    | '{"so": false, "error": ""}'         |
-  | $A isn't lit             | 500    | '{"so": false}'                      |
-  | $A isn't lit             | 404    | '{"so": false}'                      |
-  | $R doesn't have a lamp   | 200    | '{}'                                 |
-  | $R doesn't have a lamp   | 200    | '{"things": null}'                   |
-  | $R doesn't have a lamp   | 200    | '{"so": false}'                      |
-  | the watts of $A equals 1 | 200    | '{"value": "1"}'                     |
-  | the watts of $A equals 1 | 200    | '{"thing": "1"}'                     |
+  | to                     | status | text                                 |
+  |------------------------|--------|--------------------------------------|
+  | $A isn't lit           | null   | null                                 |
+  | $A isn't lit           | 200    | ""                                   |
+  | $A isn't lit           | 200    | '<html>'                             |
+  | $A isn't lit           | 200    | '{}'                                 |
+  | $A isn't lit           | 200    | 'false'                              |
+  | $A isn't lit           | 200    | '{"so": null}'                       |
+  | $A isn't lit           | 200    | '{"so": "false"}'                    |
+  | $A isn't lit           | 200    | '{"value": false}'                   |
+  | $A isn't lit           | 200    | '{"so": false, "warning": "is dim"}' |
+  | $A isn't lit           | 200    | '{"so": false, "error": ""}'         |
+  | $A isn't lit           | 500    | '{"so": false}'                      |
+  | $A isn't lit           | 404    | '{"so": false}'                      |
+  | $R doesn't have a lamp | 200    | '{}'                                 |
+  | $R doesn't have a lamp | 200    | '{"things": null}'                   |
+  | $R doesn't have a lamp | 200    | '{"so": false}'                      |
+  | $A.watts equals 1      | 200    | '{"value": "1"}'                     |
+  | $A.watts equals 1      | 200    | '{"thing": "1"}'                     |
 - **THEN** $outcomes equals:
   ````
   - couldn't be answered
@@ -374,7 +374,7 @@ that only the testbed has is left alone.
         Given a lamp -> $A
         Then $A isn't lit
   ````
-- **THEN** the differences of $T equals:
+- **THEN** $T.differences equals:
   | vocabulary | word                                     | only in        |
   |------------|------------------------------------------|----------------|
   | lamps v0   | lamp label                               | the vocabulary |
@@ -385,7 +385,7 @@ that only the testbed has is left alone.
   | rooms v0   | room label                               | the vocabulary |
   | rooms v0   | <room> gets <new lamp>                   | the vocabulary |
   | rooms v0   | "<room> [has \| doesn't have] <new lamp>" | the vocabulary |
-- **AND** the calls of $T equals:
+- **AND** $T.calls equals:
   ````
   - asked: GET /
     answer:

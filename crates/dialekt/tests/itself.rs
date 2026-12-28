@@ -16,7 +16,7 @@ struct Itself;
 const TEXT: &str = "\
 Kinds
   vocabulary: name <str>, version <str>, text <str>
-  specification: text <str>, scenarios <str>, OpenSpec text <str>, mistakes <seq>, results <seq>, shown values <seq>, lines <seq>
+  specification: text <str>, scenarios <str>, openspec_text <str>, mistakes <seq>, results <seq>, shown_values <seq>, lines <seq>
 Actions
   the vocabulary <str> is read -> <str>
   <specification> is read
@@ -90,7 +90,7 @@ impl Desk {
         let paper = self.paper(thing)?;
         let text = match (
             paper.texts.get("scenarios"),
-            paper.texts.get("text").or(paper.texts.get("OpenSpec text")),
+            paper.texts.get("text").or(paper.texts.get("openspec_text")),
         ) {
             (Some(scenarios), _) => format!("{FEATURE}{scenarios}"),
             (None, Some(text)) => text.clone(),
@@ -202,7 +202,7 @@ impl Scene for Desk {
                 };
                 paper.outcomes()?.iter().map(|o| row(columns(o))).collect()
             }
-            "shown values" => {
+            "shown_values" => {
                 let shown = |o: &Outcome| match &o.stopped.as_ref()?.why {
                     Stop::NotSo(values) => Some(row(values.clone())),
                     _ => None,

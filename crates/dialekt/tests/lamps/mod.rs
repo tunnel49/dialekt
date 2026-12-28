@@ -26,7 +26,8 @@ Checks
 
 const STAGE: &str = "\
 Kinds
-  lamp: colour <str>
+  lamp: colour <str>, spot <map>
+  rig: front <lamp>
 Actions
   <lamp> is switched on
 Checks

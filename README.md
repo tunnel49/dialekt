@@ -16,7 +16,7 @@ Feature: lamps
     When $A is switched on
     Then $A is lit
     And $B isn't lit
-    And the watts of $A equals 40
+    And $A.watts equals 40
 ```
 
 The vocabulary `lamps v0` is a text too. It has the kinds of things there are, what can be done with them, and what can
@@ -31,7 +31,8 @@ Checks
   <lamp> [is | isn't] lit
 ```
 
-An arrow gives a name to what a step gives, and `$result` is always the latest result.
+An arrow gives a name to what a step gives, and `$result` is always the latest result. A dot leads into
+a thing or a value, and brackets to a place in a list, as in `$loans[0].thing`.
 
 A module brings vocabularies and answers for them. `dialekt::run` takes the modules and the text of a
 specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
