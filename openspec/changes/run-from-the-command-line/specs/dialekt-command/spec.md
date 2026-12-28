@@ -66,9 +66,9 @@ line of the output says how many do.
           Then $R doesn't have a lamp
   ````
 - **WHEN** in $F dialekt is run with "lamps.feature specs/rooms.feature --vocabularies words -- sh testbed" -> $r
-- **THEN** the status of $r equals 0
-- **AND** the output of $r equals "3 of 3 scenarios pass"
-- **AND** the errors of $r equals ""
+- **THEN** $r.status equals 0
+- **AND** $r.output equals "3 of 3 scenarios pass"
+- **AND** $r.errors equals ""
 
 #### Scenario: A specification that needs no testbed
 - **GIVEN** a folder -> $F:
@@ -83,8 +83,8 @@ line of the output says how many do.
           Then 1 equals 1.0
   ````
 - **WHEN** in $F dialekt is run with "sums.feature" -> $r
-- **THEN** the status of $r equals 0
-- **AND** the output of $r equals "1 of 1 scenarios pass"
+- **THEN** $r.status equals 0
+- **AND** $r.output equals "1 of 1 scenarios pass"
 
 ### Requirement: What stopped a scenario is shown
 For each scenario that doesn't pass, the output SHALL have the file and the line of the step that stopped it, the
@@ -103,7 +103,7 @@ status is 1.
 
         Scenario: moved
           Given a lamp with {label: Desk} -> $A
-          Then the label of $A equals "Sofa"
+          Then $A.label equals "Sofa"
 
         Scenario: lost
           Given a lamp -> $A
@@ -115,16 +115,16 @@ status is 1.
           Then $A isn't lit
   ````
 - **WHEN** in $F dialekt is run with "lamps.feature --vocabularies words -- sh testbed" -> $r
-- **THEN** the status of $r equals 1
-- **AND** the output of $r equals:
+- **THEN** $r.status equals 1
+- **AND** $r.output equals:
   ````
   |
-    lamps.feature:8: moved: the label of $A equals "Sofa": isn't so
-      the label of $A: Desk
+    lamps.feature:8: moved: $A.label equals "Sofa": isn't so
+      $A.label: Desk
     lamps.feature:13: lost: $A isn't lit: couldn't be answered: the lamp is lost
     1 of 3 scenarios pass
   ````
-- **AND** the errors of $r equals ""
+- **AND** $r.errors equals ""
 
 ### Requirement: Nothing runs until everything can
 All specifications SHALL be read before the testbed is started, and before any scenario runs. If one of them can't be
@@ -161,9 +161,9 @@ the errors have every reason, and there is no output.
           Then 1 equals 1
   ````
 - **WHEN** in $F dialekt is run with "dark.feature lit.feature old.feature --vocabularies words -- sh testbed" -> $r
-- **THEN** the status of $r equals 2
-- **AND** the output of $r equals ""
-- **AND** the errors of $r equals:
+- **THEN** $r.status equals 2
+- **AND** $r.output equals ""
+- **AND** $r.errors equals:
   ````
   |
     lit.feature:7: $A is litt: unknown word: after "$A is" expected lit or switched
@@ -187,9 +187,9 @@ the errors have every reason, and there is no output.
           Then 1 equals 1
   ````
 - **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh testbed" -> $r
-- **THEN** the status of $r equals 2
-- **AND** the output of $r equals ""
-- **AND** the errors of $r equals:
+- **THEN** $r.status equals 2
+- **AND** $r.output equals ""
+- **AND** $r.errors equals:
   ````
   |
     the testbed has other words than the vocabularies
@@ -218,11 +218,11 @@ scenario passes.
   ````
 - **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh broken" -> $broken
 - **AND** in $F dialekt is run with "sums.feature --vocabularies words -- ./nothing" -> $nothing
-- **THEN** the status of $broken equals 2
-- **AND** the output of $broken equals ""
-- **AND** the errors of $broken equals "the testbed ended before it gave its address: exit status: 3"
-- **AND** the status of $nothing equals 2
-- **AND** the errors of $nothing equals "the testbed doesn't start: ./nothing: No such file or directory (os error 2)"
+- **THEN** $broken.status equals 2
+- **AND** $broken.output equals ""
+- **AND** $broken.errors equals "the testbed ended before it gave its address: exit status: 3"
+- **AND** $nothing.status equals 2
+- **AND** $nothing.errors equals "the testbed doesn't start: ./nothing: No such file or directory (os error 2)"
 
 #### Scenario: A testbed that ends badly
 - **GIVEN** a folder -> $F:
@@ -241,9 +241,9 @@ scenario passes.
       exit 3
   ````
 - **WHEN** in $F dialekt is run with "dark.feature --vocabularies words -- sh leaky" -> $r
-- **THEN** the status of $r equals 1
-- **AND** the output of $r equals "1 of 1 scenarios pass"
-- **AND** the errors of $r equals "the testbed didn't end well: exit status: 3"
+- **THEN** $r.status equals 1
+- **AND** $r.output equals "1 of 1 scenarios pass"
+- **AND** $r.errors equals "the testbed didn't end well: exit status: 3"
 
 ### Requirement: A command that can't be understood says how to write it
 Without a specification, with a word that begins with a dash and isn't known, or with only one of the vocabularies and
@@ -254,14 +254,14 @@ the testbed, nothing SHALL run. The status is 2 and the errors show how the comm
 - **WHEN** in $F dialekt is run with "" -> $empty
 - **AND** in $F dialekt is run with "a.feature --fast" -> $unknown
 - **AND** in $F dialekt is run with "a.feature --vocabularies words" -> $half
-- **THEN** the status of $empty equals 2
-- **AND** the status of $unknown equals 2
-- **AND** the status of $half equals 2
-- **AND** the errors of $empty equals:
+- **THEN** $empty.status equals 2
+- **AND** $unknown.status equals 2
+- **AND** $half.status equals 2
+- **AND** $empty.errors equals:
   ````
   |
     usage: dialekt <specification>...
            dialekt <specification>... --vocabularies <folder> -- <testbed> [<argument>...]
   ````
-- **AND** the errors of $unknown equals the errors of $empty
-- **AND** the errors of $half equals the errors of $empty
+- **AND** $unknown.errors equals $empty.errors
+- **AND** $half.errors equals $empty.errors
