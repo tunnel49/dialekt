@@ -128,7 +128,7 @@ fn languages<'a>(
             (Some(vocabulary), None) => {
                 listed.push(Listed {
                     vocabulary,
-                    text: &there[vocabulary].text,
+                    of: &there[vocabulary],
                     listed_as: u.listed_as,
                 });
             }
@@ -142,7 +142,10 @@ fn languages<'a>(
                 } else {
                     u.name
                 };
-                let why = format!("there is no vocabulary {} {}", u.name, u.version);
+                let mut why = format!("there is no vocabulary {} {}", u.name, u.version);
+                for flaw in there.iter().filter(|v| v.name.is_empty()).flat_map(Vocabulary::flaws) {
+                    why += &format!("; one that is there has no name: {flaw}");
+                }
                 mistakes.push(Mistake::new(Cause::UnknownVocabulary, word, why).on(u.line));
             }
         }

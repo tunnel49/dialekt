@@ -22,27 +22,43 @@ Uses:
 ### Requirement: The vocabulary of testbeds
 The scenarios of this specification SHALL use one vocabulary beside the one for data. "Answers for" runs a specification
 with the testbed. "Is tried" runs a small one for each reply in a list, in which the testbed gives that reply to one
-step, or to the end of the scenario, and answers everything else as it should. After an action comes a check that its lamp is lit. A reply has a status and a text, and
-without them the testbed closes the connection and says nothing.
+step, or to the end of the scenario, and answers everything else as it should. After an action comes a check that its
+lamp is lit. A reply has a status and a text, and without them the testbed closes the connection and says nothing.
 
 #### Scenario: The vocabulary that these scenarios are written in
 - **WHEN** the vocabulary "testbeds v0" is read -> $v
 - **THEN** $v equals:
   ````
-  |
-    Kinds
-      testbed: words <map>, calls <seq>, results <seq>, differences <seq>
-    Actions
-      the vocabulary <str> is read -> <str>
-      <testbed> answers for: <str>
-      each reply is tried: <seq> -> <seq>
+  language: testbeds
+  version: v0
+  about: Programs that answer for a domain over HTTP.
+  kinds:
+    testbed:
+      means: A program that answers for the words of its vocabularies.
+      fields: {words: map, calls: seq, results: seq, differences: seq}
+      calls: add_testbed(words, calls, results, differences)
+      reads: read_testbed(testbed, field)
+  actions:
+    the vocabulary <str> is read:
+      means: Gives its page.
+      gives: map
+      calls: read_page(str)
+    <testbed> answers for:
+      means: The specification runs, and the testbed answers.
+      block: str
+      calls: answer_for(testbed, str)
+    each reply is tried:
+      means: Gives what came of a step that got this reply.
+      block: seq
+      gives: seq
+      calls: try_replies(seq)
   ````
 
 ### Requirement: A step is one question
-dialekt SHALL ask the testbed once for each step that needs an answer, with the vocabulary and with the pattern as the
-vocabulary writes it. What stands in the pattern's places comes in their order: a value, a thing that the testbed has
-given, or a new thing with its properties. A word of another module, such as `equals`, is never asked for
-there.
+dialekt SHALL ask the testbed once for each step that needs an answer. The question names the vocabulary and the
+function that its page calls, never the sentence. Its arguments stand in the order that the page gives: a value, a thing
+that the testbed has given, or a new thing with its properties. A word of another module, such as `equals`, is never
+asked for there.
 
 #### Scenario: The five questions
 - **GIVEN** a testbed -> $T
@@ -70,49 +86,33 @@ there.
   ````
   - asked: GET /
     answer:
-      lamps v0:
-        - lamp
-        - lamp watts
-        - lamp label
-        - lamp timer
-        - <lamp> is switched on
-        - <lamp> gets lost
-        - the label of <lamp> is read -> <str>
-        - "<lamp> [is | isn't] lit"
-      rooms v0:
-        - room
-        - room label
-        - <room> gets <new lamp>
-        - "<room> [has | doesn't have] <new lamp>"
+      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_lit]
+      rooms v0: [add_room, read_room, put_lamp, find_lamps]
   - asked: POST /scenario
     answer: {scenario: "1"}
   - asked: POST /scenario/1
-    body: {vocabulary: rooms v0, new: room, with: {}}
+    body: {vocabulary: rooms v0, call: add_room, args: [{value: null}]}
     answer: {thing: "0"}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, new: lamp, with: {watts: {value: 40}, label: {value: Desk}}}
+    body: {vocabulary: lamps v0, call: add_lamp, args: [{value: 40}, {value: Desk}, {value: null}]}
     answer: {thing: "1"}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, do: <lamp> is switched on, args: [{thing: "1"}]}
+    body: {vocabulary: lamps v0, call: switch_on, args: [{thing: "1"}]}
     answer: {done: true}
   - asked: POST /scenario/1
-    body: {vocabulary: rooms v0, do: <room> gets <new lamp>, args: [{thing: "0"}, {new: {watts: {value: 60}}}]}
+    body: {vocabulary: rooms v0, call: put_lamp, args: [{thing: "0"}, {new: {watts: {value: 60}}}]}
     answer: {thing: "2"}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, do: the label of <lamp> is read -> <str>, args: [{thing: "1"}]}
+    body: {vocabulary: lamps v0, call: read_label, args: [{thing: "1"}]}
     answer: {value: Desk}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, check: "<lamp> [is | isn't] lit", args: [{thing: "1"}]}
+    body: {vocabulary: lamps v0, call: is_lit, args: [{thing: "1"}]}
     answer: {so: true}
   - asked: POST /scenario/1
-    body:
-      vocabulary: rooms v0
-      find: "<room> [has | doesn't have] <new lamp>"
-      args: [{thing: "0"}]
-      with: {watts: {value: 60}}
+    body: {vocabulary: rooms v0, call: find_lamps, args: [{thing: "0"}, {new: {watts: {value: 60}}}]}
     answer: {things: ["2"]}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, read: lamp watts, of: "2"}
+    body: {vocabulary: lamps v0, call: read_lamp, args: [{thing: "2"}, {value: watts}]}
     answer: {value: 60}
   - asked: DELETE /scenario/1
     answer: {done: true}
@@ -183,40 +183,28 @@ had failed it already: what it left behind could change the next one.
   ````
   - asked: GET /
     answer:
-      lamps v0:
-        - lamp
-        - lamp watts
-        - lamp label
-        - lamp timer
-        - <lamp> is switched on
-        - <lamp> gets lost
-        - the label of <lamp> is read -> <str>
-        - "<lamp> [is | isn't] lit"
-      rooms v0:
-        - room
-        - room label
-        - <room> gets <new lamp>
-        - "<room> [has | doesn't have] <new lamp>"
+      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_lit]
+      rooms v0: [add_room, read_room, put_lamp, find_lamps]
   - asked: POST /scenario
     answer: {scenario: "1"}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, new: lamp, with: {}}
+    body: {vocabulary: lamps v0, call: add_lamp, args: [{value: null}, {value: null}, {value: null}]}
     answer: {thing: "0"}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, check: "<lamp> [is | isn't] lit", args: [{thing: "0"}]}
+    body: {vocabulary: lamps v0, call: is_lit, args: [{thing: "0"}]}
     answer: {so: false}
   - asked: DELETE /scenario/1
     answer: {done: true}
   - asked: POST /scenario
     answer: {scenario: "2"}
   - asked: POST /scenario/2
-    body: {vocabulary: lamps v0, new: lamp, with: {}}
+    body: {vocabulary: lamps v0, call: add_lamp, args: [{value: null}, {value: null}, {value: null}]}
     answer: {thing: "0"}
   - asked: POST /scenario/2
-    body: {vocabulary: lamps v0, do: <lamp> gets lost, args: [{thing: "0"}]}
+    body: {vocabulary: lamps v0, call: lose, args: [{thing: "0"}]}
     answer: {done: true}
   - asked: POST /scenario/2
-    body: {vocabulary: lamps v0, check: "<lamp> [is | isn't] lit", args: [{thing: "0"}]}
+    body: {vocabulary: lamps v0, call: is_lit, args: [{thing: "0"}]}
     answer: {error: the lamp is lost}
   - asked: DELETE /scenario/2
     answer: {done: true}
@@ -342,26 +330,17 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
   ````
 
 ### Requirement: The testbed has the words that were approved
-A vocabulary SHALL come from a text that dialekt is given, never from the testbed, so that a person can approve it.
-Before anything runs, dialekt asks the testbed which words it has: each kind, each property after its kind, and each
-pattern. If a vocabulary that was given has other words there, nothing runs and every difference is told. A vocabulary
-that only the testbed has is left alone.
+A vocabulary SHALL come from a page that dialekt is given, never from the testbed, so that a person can approve it.
+Before anything runs, dialekt asks the testbed which functions it has for each vocabulary. If a page that was given
+calls one that isn't there, or one there isn't called, nothing runs and every difference is told. A vocabulary that only
+the testbed has is left alone.
 
 #### Scenario: A testbed with other words
 - **GIVEN** a testbed -> $T:
   ````
   words:
-    lamps v0:
-      - lamp
-      - lamp watts
-      - lamp colour
-      - lamp timer
-      - <lamp> is switched on
-      - <lamp> gets lost
-      - the label of <lamp> is read -> <str>
-      - <lamp> is lit
-    stage v0:
-      - lamp
+    lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_bright]
+    stage v0: [add_lamp]
   ````
 - **WHEN** $T answers for:
   ````
@@ -375,29 +354,18 @@ that only the testbed has is left alone.
         Then $A isn't lit
   ````
 - **THEN** $T.differences equals:
-  | vocabulary | word                                     | only in        |
-  |------------|------------------------------------------|----------------|
-  | lamps v0   | lamp label                               | the vocabulary |
-  | lamps v0   | "<lamp> [is \| isn't] lit"               | the vocabulary |
-  | lamps v0   | lamp colour                              | the testbed    |
-  | lamps v0   | <lamp> is lit                            | the testbed    |
-  | rooms v0   | room                                     | the vocabulary |
-  | rooms v0   | room label                               | the vocabulary |
-  | rooms v0   | <room> gets <new lamp>                   | the vocabulary |
-  | rooms v0   | "<room> [has \| doesn't have] <new lamp>" | the vocabulary |
+  | vocabulary | function   | only in     |
+  |------------|------------|-------------|
+  | lamps v0   | is_lit     | the page    |
+  | lamps v0   | is_bright  | the testbed |
+  | rooms v0   | add_room   | the page    |
+  | rooms v0   | read_room  | the page    |
+  | rooms v0   | put_lamp   | the page    |
+  | rooms v0   | find_lamps | the page    |
 - **AND** $T.calls equals:
   ````
   - asked: GET /
     answer:
-      lamps v0:
-        - lamp
-        - lamp watts
-        - lamp colour
-        - lamp timer
-        - <lamp> is switched on
-        - <lamp> gets lost
-        - the label of <lamp> is read -> <str>
-        - <lamp> is lit
-      stage v0:
-        - lamp
+      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_bright]
+      stage v0: [add_lamp]
   ````

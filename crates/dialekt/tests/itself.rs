@@ -4,42 +4,54 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use dialekt::{Data, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, With, check, run};
+use dialekt::{Code, Data, Flaw, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, check, run, texts};
 use yaml_serde::{Mapping, Value};
 
 mod lamps;
-use lamps::Lamps;
+use lamps::lamps;
 
-/// Brings `dialekt v0`: the words for specifications, vocabularies, mistakes and results.
-struct Itself;
+const PAGE: &str = include_str!("../../../languages/dialekt.yaml");
 
-const TEXT: &str = "\
-Kinds
-  vocabulary: name <str>, version <str>, text <str>
-  specification: text <str>, scenarios <str>, openspec_text <str>, mistakes <seq>, results <seq>, shown_values <seq>, lines <seq>
-Actions
-  the vocabulary <str> is read -> <str>
-  <specification> is read
-  <specification> is run
-Checks
-  <vocabulary> [is | isn't] sound
-  <specification> [is | isn't] refused
-  <specification> [passes | doesn't pass]
-  <specification> runs <int> steps
-";
+/// The functions that `dialekt v0` calls: about specifications, vocabularies, mistakes and results.
+fn itself() -> Code<Desk> {
+    Code::new(PAGE, Desk::default)
+        .introduces("add_vocabulary", |desk, args| {
+            desk.add(&["text", "entries", "functions", "flaws"], args)
+        })
+        .reads("read_vocabulary", Desk::read_vocabulary)
+        .introduces("add_specification", |desk, args| {
+            desk.add(
+                &[
+                    "text",
+                    "scenarios",
+                    "openspec_text",
+                    "mistakes",
+                    "results",
+                    "shown_values",
+                    "lines",
+                ],
+                args,
+            )
+        })
+        .reads("read_specification", Desk::read_specification)
+        .gives("read_page", |_, args| read_page(args))
+        .gives("read_pages", |_, args| read_pages(args))
+        .acts("check", |desk, args| desk.open(&args[0], false))
+        .acts("run", |desk, args| desk.open(&args[0], true))
+        .checks("is_sound", |desk, args| {
+            Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok())
+        })
+        .checks("is_refused", |desk, args| {
+            Ok(!desk.paper(&args[0])?.mistakes()?.is_empty())
+        })
+        .checks("passes", |desk, args| {
+            Ok(desk.paper(&args[0])?.outcomes()?.iter().all(|o| o.stopped.is_none()))
+        })
+        .checks("runs_steps", Desk::runs_steps)
+}
 
 /// Above the scenarios of a specification that is given only by them.
 const FEATURE: &str = "Feature: lamps\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n";
-
-impl Module for Itself {
-    fn vocabularies(&self) -> Vec<Vocabulary> {
-        vec![Vocabulary::new("dialekt", "v0", TEXT)]
-    }
-
-    fn begin(&self) -> Result<Box<dyn Scene>, String> {
-        Ok(Box::new(Desk::default()))
-    }
-}
 
 /// The vocabularies that a scenario has introduced. They can be read, and nobody answers for them.
 struct Introduced(Vec<Vocabulary>);
@@ -57,7 +69,7 @@ impl Module for Introduced {
 /// A vocabulary or a specification, with the texts that it was given, and what came of it.
 #[derive(Default)]
 struct Paper {
-    texts: BTreeMap<String, String>,
+    given: BTreeMap<&'static str, Value>,
     mistakes: Option<Vec<Mistake>>,
     outcomes: Option<Vec<Outcome>>,
 }
@@ -67,33 +79,46 @@ struct Paper {
 struct Desk(Vec<Paper>);
 
 impl Desk {
-    fn paper(&mut self, thing: &str) -> Result<&mut Paper, String> {
-        thing
-            .parse::<usize>()
-            .ok()
-            .and_then(|i| self.0.get_mut(i))
+    fn add(&mut self, fields: &[&'static str], args: &[Part]) -> Result<String, String> {
+        let mut given = BTreeMap::new();
+        for (field, arg) in fields.iter().zip(args) {
+            match arg {
+                Part::Value(Value::Null) => {}
+                Part::Value(value) => drop(given.insert(*field, value.clone())),
+                _ => return Err(format!("{field} can't be given")),
+            }
+        }
+        self.0.push(Paper {
+            given,
+            ..Default::default()
+        });
+        Ok((self.0.len() - 1).to_string())
+    }
+
+    fn paper(&mut self, thing: &Part) -> Result<&mut Paper, String> {
+        let at = thing.text()?.parse::<usize>().ok();
+        at.and_then(|i| self.0.get_mut(i))
             .ok_or("there is no such thing".to_string())
     }
 
+    /// Those with a name of their own, which stands on a whole page.
     fn introduced(&self) -> Introduced {
-        let vocabulary = |p: &Paper| {
-            let [name, version, text] = ["name", "version", "text"].map(|t| p.texts.get(t));
-            Some(Vocabulary::new(name?, version?, text?))
-        };
-        Introduced(self.0.iter().filter_map(vocabulary).collect())
+        let pages = self.0.iter().filter_map(|p| p.vocabulary().ok());
+        Introduced(pages.filter(|v| v.name != NAMELESS).collect())
     }
 
     /// Whether a specification is run or only read, and what came of it.
-    fn open(&mut self, thing: &str, runs: bool) -> Result<(), String> {
+    fn open(&mut self, thing: &Part, runs: bool) -> Result<(), String> {
         let introduced = self.introduced();
-        let modules: [&dyn Module; 4] = [&Lamps, &Data, &Itself, &introduced];
+        let (lamps, itself) = (lamps(), itself());
+        let modules: [&dyn Module; 4] = [&lamps, &Data, &itself, &introduced];
         let paper = self.paper(thing)?;
         let text = match (
-            paper.texts.get("scenarios"),
-            paper.texts.get("text").or(paper.texts.get("openspec_text")),
+            paper.text("scenarios"),
+            paper.text("text").or(paper.text("openspec_text")),
         ) {
             (Some(scenarios), _) => format!("{FEATURE}{scenarios}"),
-            (None, Some(text)) => text.clone(),
+            (None, Some(text)) => text.to_string(),
             (None, None) => return Err("the specification has no text".to_string()),
         };
         if runs {
@@ -107,77 +132,34 @@ impl Desk {
         }
         Ok(())
     }
-}
 
-impl Paper {
-    fn mistakes(&self) -> Result<&[Mistake], String> {
-        self.mistakes.as_deref().ok_or("nobody has read it".to_string())
-    }
-
-    fn outcomes(&self) -> Result<&[Outcome], String> {
-        self.outcomes
-            .as_deref()
-            .filter(|o| !o.is_empty())
-            .ok_or("nothing ran".to_string())
-    }
-}
-
-impl Scene for Desk {
-    fn introduce(&mut self, _: &str, _: &str, with: &With) -> Result<String, String> {
-        let text = |(name, part): (&String, &Part)| match part {
-            Part::Value(Value::String(text)) => Ok((name.clone(), text.clone())),
-            _ => Err(format!("{name} can't be given")),
-        };
-        self.0.push(Paper {
-            texts: with.iter().map(text).collect::<Result<_, _>>()?,
-            ..Default::default()
-        });
-        Ok((self.0.len() - 1).to_string())
-    }
-
-    fn act(&mut self, _: &str, pattern: &str, args: &[Part]) -> Result<Option<Part>, String> {
-        match (pattern, args) {
-            ("the vocabulary <str> is read -> <str>", [Part::Value(Value::String(name))]) => {
-                let all = [Lamps.vocabularies(), Data.vocabularies(), Itself.vocabularies()].concat();
-                let found = all
-                    .iter()
-                    .find(|v| format!("{} {}", v.name, v.version) == *name)
-                    .ok_or("it isn't there")?;
-                Ok(Some(Part::Value(found.text.trim_end().into())))
-            }
-            ("<specification> is read", [Part::Thing(thing)]) => self.open(thing, false).map(|()| None),
-            ("<specification> is run", [Part::Thing(thing)]) => self.open(thing, true).map(|()| None),
-            _ => Err(format!("there is no action {pattern:?} with {args:?}")),
-        }
-    }
-
-    fn check(&mut self, _: &str, pattern: &str, args: &[Part]) -> Result<bool, String> {
-        let Some(Part::Thing(thing)) = args.first() else {
-            return Err("no thing is given".to_string());
+    fn runs_steps(&mut self, args: &[Part]) -> Result<bool, String> {
+        let [thing, Part::Value(wanted)] = args else {
+            return Err("a specification and a number belong here".to_string());
         };
         let paper = self.paper(thing)?;
-        match (pattern, args) {
-            ("<vocabulary> [is | isn't] sound", _) => {
-                let text = paper.texts.get("text").ok_or("the vocabulary has no text")?;
-                Ok(Vocabulary::new("", "", text).check().is_ok())
-            }
-            ("<specification> [is | isn't] refused", _) => Ok(!paper.mistakes()?.is_empty()),
-            ("<specification> [passes | doesn't pass]", _) => Ok(paper.outcomes()?.iter().all(|o| o.stopped.is_none())),
-            ("<specification> runs <int> steps", [_, Part::Value(wanted)]) => {
-                // One that is refused runs none.
-                paper.mistakes()?;
-                let steps: usize = paper.outcomes.iter().flatten().map(|o| o.steps).sum();
-                Ok(wanted.as_u64() == Some(steps as u64))
-            }
-            _ => Err(format!("there is no check {pattern:?} with {args:?}")),
-        }
+        // One that is refused runs none.
+        paper.mistakes()?;
+        let steps: usize = paper.outcomes.iter().flatten().map(|o| o.steps).sum();
+        Ok(wanted.as_u64() == Some(steps as u64))
     }
 
-    fn read(&mut self, _: &str, _: &str, property: &str, thing: &str) -> Result<Part, String> {
-        let paper = self.paper(thing)?;
+    fn read_vocabulary(&mut self, args: &[Part]) -> Result<Part, String> {
+        let [_, field] = texts(args)?;
+        let paper = self.paper(&args[0])?;
+        if field != "flaws" {
+            return paper.read(field);
+        }
+        Ok(Part::Value(
+            paper.vocabulary()?.flaws().iter().map(flaw).collect::<Vec<_>>().into(),
+        ))
+    }
+
+    fn read_specification(&mut self, args: &[Part]) -> Result<Part, String> {
+        let [_, field] = texts(args)?;
+        let paper = self.paper(&args[0])?;
         let number = |line: usize| Value::from(line as u64);
-        let text = |text: &str| if text.is_empty() { Value::Null } else { text.into() };
-        let rows: Vec<Value> = match property {
+        let rows: Vec<Value> = match field {
             "mistakes" => {
                 let columns = |m: &Mistake| {
                     [
@@ -209,15 +191,93 @@ impl Scene for Desk {
                 };
                 paper.outcomes()?.iter().filter_map(shown).collect()
             }
-            _ => {
-                return paper
-                    .texts
-                    .get(property)
-                    .map(|t| Part::Value(text(t)))
-                    .ok_or("it wasn't given".to_string());
-            }
+            _ => return paper.read(field),
         };
         Ok(Part::Value(rows.into()))
+    }
+}
+
+/// Stands on a page of which a scenario only gives the entries.
+const NAMELESS: &str = "x";
+
+/// The page with these entries. If they can't be read, they are the page.
+fn page(entries: &str) -> String {
+    let Ok(Value::Mapping(mut page)) = yaml_serde::from_str(entries) else {
+        return entries.to_string();
+    };
+    for (key, text) in [("language", NAMELESS), ("version", "v0"), ("about", "An example.")] {
+        page.insert(key.into(), text.into());
+    }
+    yaml_serde::to_string(&page).unwrap()
+}
+
+fn read_page(args: &[Part]) -> Result<Part, String> {
+    let [name] = texts(args)?;
+    let all = [lamps().vocabularies(), Data.vocabularies(), itself().vocabularies()].concat();
+    let found = all.iter().find(|v| v.called() == name).ok_or("it isn't there")?;
+    Ok(Part::Value(
+        yaml_serde::from_str(&found.text).map_err(|e| e.to_string())?,
+    ))
+}
+
+fn read_pages(args: &[Part]) -> Result<Part, String> {
+    let [Part::Value(Value::Sequence(rows))] = args else {
+        return Err("a list of pages belongs here".to_string());
+    };
+    let first = |row: &Value| {
+        let entries = row["entries"].as_str().ok_or("a page has no entries")?;
+        let flaws = Vocabulary::new(&page(entries)).flaws();
+        Ok(flaw(flaws.first().ok_or_else(|| format!("{entries} has no flaw"))?))
+    };
+    let all: Result<Vec<Value>, String> = rows.iter().map(first).collect();
+    all.map(|a| Part::Value(a.into()))
+}
+
+fn flaw(flaw: &Flaw) -> Value {
+    row([
+        ("at", text(&flaw.at)),
+        ("word", text(&flaw.word)),
+        ("flaw", flaw.wrong.to_string().into()),
+    ])
+}
+
+fn text(text: &str) -> Value {
+    if text.is_empty() { Value::Null } else { text.into() }
+}
+
+impl Paper {
+    fn text(&self, field: &str) -> Option<&str> {
+        self.given.get(field)?.as_str()
+    }
+
+    fn read(&self, field: &str) -> Result<Part, String> {
+        let value = self.given.get(field).cloned();
+        value.map(Part::Value).ok_or("it wasn't given".to_string())
+    }
+
+    fn vocabulary(&self) -> Result<Vocabulary, String> {
+        let entries = self.text("entries").map(page);
+        let page = entries.or(self
+            .text("text")
+            .filter(|t| t.contains("language:"))
+            .map(str::to_string));
+        let mut vocabulary = Vocabulary::new(&page.ok_or("it is no vocabulary")?);
+        if let Some(functions) = self.given.get("functions").and_then(Value::as_sequence) {
+            let names = functions.iter().filter_map(Value::as_str);
+            vocabulary.functions = Some(names.map(|n| (n.to_string(), None)).collect());
+        }
+        Ok(vocabulary)
+    }
+
+    fn mistakes(&self) -> Result<&[Mistake], String> {
+        self.mistakes.as_deref().ok_or("nobody has read it".to_string())
+    }
+
+    fn outcomes(&self) -> Result<&[Outcome], String> {
+        self.outcomes
+            .as_deref()
+            .filter(|o| !o.is_empty())
+            .ok_or("nothing ran".to_string())
     }
 }
 
@@ -234,7 +294,7 @@ fn row(columns: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Value {
 fn it_runs_its_own_specification() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../openspec/specs/dialekt/spec.md");
     let text = std::fs::read_to_string(path).unwrap();
-    let outcomes = match run(&[&Itself, &Data], &text) {
+    let outcomes = match run(&[&itself(), &Data], &text) {
         Ok(outcomes) => outcomes,
         Err(mistakes) => panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()),
     };

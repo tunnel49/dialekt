@@ -19,22 +19,48 @@ Feature: lamps
     And $A.watts equals 40
 ```
 
-The vocabulary `lamps v0` is a text too. It has the kinds of things there are, what can be done with them, and what can
-be asked about them:
+The vocabulary `lamps v0` is a page in YAML. It has the kinds of things there are, what can be done with them, and what
+can be asked about them. Each names the function in the code that answers for it, and the order of its arguments:
 
+```yaml
+language: lamps
+version: v0
+about: Lamps that can be switched on.
+kinds:
+  lamp:
+    means: Something that shines when it is switched on.
+    fields: {watts: number}
+    calls: add_lamp(watts)
+    reads: read_lamp(lamp, field)
+actions:
+  <lamp> is switched on:
+    means: It is lit from then on.
+    calls: switch_on(lamp)
+checks:
+  <lamp> [is | isn't] lit:
+    means: It has been switched on.
+    calls: is_lit(lamp)
 ```
-Kinds
-  lamp: watts <number>
-Actions
-  <lamp> is switched on
-Checks
-  <lamp> [is | isn't] lit
+
+`<lamp>` is short for `<lamp:lamp>`, a name and its type. Two of a kind need names of their own, as in
+`<first:lamp> is brighter than <second:lamp>`.
+
+The code behind the page is a list of its functions. `Lamps` is what one scenario holds:
+
+```rust
+Code::new(include_str!("lamps.yaml"), Lamps::default)
+    .introduces("add_lamp", Lamps::add)
+    .reads("read_lamp", Lamps::read)
+    .acts("switch_on", Lamps::switch_on)
+    .checks("is_lit", Lamps::is_lit)
 ```
+
+If the page calls a function that isn't there, or the other way round, nothing runs.
 
 An arrow gives a name to what a step gives, and `$result` is always the latest result. A dot leads into
 a thing or a value, and brackets to a place in a list, as in `$loans[0].thing`.
 
-A module brings vocabularies and answers for them. `dialekt::run` takes the modules and the text of a
+A module brings vocabularies and answers for them, and `Code` above is one. `dialekt::run` takes the modules and the text of a
 specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
@@ -47,7 +73,7 @@ program stands beside the code that the specification is about. It gets one ques
 
 ```
 POST /scenario/1
-{"vocabulary": "lamps v0", "check": "<lamp> [is | isn't] lit", "args": [{"thing": "0"}]}
+{"vocabulary": "lamps v0", "call": "is_lit", "args": [{"thing": "0"}]}
 
 {"so": true}
 ```

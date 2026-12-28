@@ -4,12 +4,26 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::mpsc::{Receiver, channel};
 
-use dialekt::{Module, Part, Vocabulary, With, run};
+use dialekt::{Answer, Module, Part, Vocabulary, run};
 use dialekt_http::{Refused, Testbed};
 use yaml_serde::Value;
 
-const LAMPS: &str = "Kinds\n  lamp: watts <number>\nChecks\n  <lamp> [is | isn't] lit\n";
-const WORDS: &str = r#"{"lamps v0": ["lamp", "lamp watts", "<lamp> [is | isn't] lit"]}"#;
+const LAMPS: &str = "\
+language: lamps
+version: v0
+about: Lamps that can be switched on.
+kinds:
+  lamp:
+    means: Something that shines when it is switched on.
+    fields: {watts: number}
+    calls: add_lamp(watts)
+    reads: read_lamp(lamp, field)
+checks:
+  <lamp> [is | isn't] lit:
+    means: It has been switched on.
+    calls: is_lit(lamp)
+";
+const WORDS: &str = r#"{"lamps v0": ["add_lamp", "read_lamp", "is_lit"]}"#;
 
 fn ok(text: &str) -> Vec<u8> {
     format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{text}", text.len()).into_bytes()
@@ -34,23 +48,23 @@ fn testbed(answers: Vec<Vec<u8>>) -> (String, Receiver<String>) {
 }
 
 fn lamps() -> Vec<Vocabulary> {
-    vec![Vocabulary::new("lamps", "v0", LAMPS)]
+    vec![Vocabulary::new(LAMPS)]
 }
 
 /// Asks whether a lamp is lit, when that is the answer.
-fn is_lit(answer: impl Into<Vec<u8>>) -> Result<bool, String> {
+fn is_lit(answer: impl Into<Vec<u8>>) -> Result<Answer, String> {
     let (address, _asked) = testbed(vec![ok(WORDS), ok(r#"{"scenario": "1"}"#), answer.into()]);
     let mut scene = Testbed::connect(&address, lamps()).unwrap().begin().unwrap();
-    scene.check("lamps v0", "<lamp> [is | isn't] lit", &[Part::Thing("0".to_string())])
+    scene.call("lamps v0", "is_lit", &[Part::Thing("0".to_string())])
 }
 
 #[test]
 fn an_answer_that_broke_off() {
-    assert_eq!(is_lit(ok(r#"{"so": false}"#)), Ok(false));
-    assert_eq!(is_lit("HTTP/1.0 200 OK\r\n\r\n{\"so\": false}"), Ok(false));
+    assert_eq!(is_lit(ok(r#"{"so": false}"#)), Ok(Answer::So(false)));
+    assert_eq!(is_lit("HTTP/1.0 200 OK\r\n\r\n{\"so\": false}"), Ok(Answer::So(false)));
     assert_eq!(
         is_lit("HTTP/1.1 200 OK\r\ncontent-length:13\r\n\r\n{\"so\": false}"),
-        Ok(false)
+        Ok(Answer::So(false))
     );
     for broken in [
         "",
@@ -85,7 +99,7 @@ fn an_error_is_shown_with_its_own_text() {
 }
 
 #[test]
-fn no_module_without_the_testbeds_words() {
+fn no_module_without_the_testbeds_functions() {
     let refused = |answer: &str| {
         let (address, _asked) = testbed(vec![ok(answer)]);
         Testbed::connect(&address, lamps()).unwrap_err()
@@ -94,13 +108,13 @@ fn no_module_without_the_testbeds_words() {
         "",
         "[]",
         r#"{"error": "not today"}"#,
-        r#"{"lamps v0": "lamp"}"#,
-        r#"{"lamps v0": ["lamp", 1]}"#,
+        r#"{"lamps v0": "is_lit"}"#,
+        r#"{"lamps v0": ["is_lit", 1]}"#,
     ] {
         assert!(matches!(refused(answer), Refused::Unanswered(_)), "{answer}");
     }
-    let one = r#"{"lamps v0": ["lamp", "lamp watts", "lamp", "<lamp> [is | isn't] lit"]}"#;
-    let shown = "the testbed has other words than the vocabularies\n  lamps v0: only in the testbed: lamp";
+    let one = r#"{"lamps v0": ["add_lamp", "read_lamp", "add_lamp", "is_lit"]}"#;
+    let shown = "the testbed has other functions than the pages call\n  lamps v0: only in the testbed: add_lamp";
     assert_eq!(refused(one).to_string(), shown);
     assert!(matches!(refused("{}"), Refused::Different(all) if all.len() == 3));
     // Nobody listens at a port that was just given back.
@@ -119,8 +133,8 @@ fn a_request_arrives_in_one_piece() {
     ];
     let (address, asked) = testbed(answers.map(ok).to_vec());
     let mut scene = Testbed::connect(&address, lamps()).unwrap().begin().unwrap();
-    let with = With::from([("watts".to_string(), Part::Value(Value::from(40.5)))]);
-    scene.introduce("lamps v0", "lamp", &with).unwrap();
+    let watts = Part::Value(Value::from(40.5));
+    scene.call("lamps v0", "add_lamp", &[watts]).unwrap();
     scene.end().unwrap();
     let request = |first: &str, body: &str| {
         let length = body.len();
@@ -128,7 +142,7 @@ fn a_request_arrives_in_one_piece() {
             "{first} HTTP/1.0\r\nHost: {address}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\n\r\n{body}"
         )
     };
-    let body = r#"{"new":"lamp","vocabulary":"lamps v0","with":{"watts":{"value":40.5}}}"#;
+    let body = r#"{"args":[{"value":40.5}],"call":"add_lamp","vocabulary":"lamps v0"}"#;
     assert_eq!(asked.recv().unwrap(), request("GET /", ""));
     assert_eq!(asked.recv().unwrap(), request("POST /scenario", ""));
     assert_eq!(asked.recv().unwrap(), request("POST /scenario/a-1", body));
@@ -152,8 +166,8 @@ fn a_float_comes_back_as_it_was() {
         let answer = ok(&format!(r#"{{"value": {number:?}}}"#));
         let (address, _asked) = testbed(vec![ok(WORDS), ok(r#"{"scenario": "1"}"#), answer]);
         let mut scene = Testbed::connect(&address, lamps()).unwrap().begin().unwrap();
-        let read = scene.read("lamps v0", "lamp", "watts", "0").unwrap();
-        assert_eq!(read, Part::Value(number.into()));
+        let read = scene.call("lamps v0", "read_lamp", &[]).unwrap();
+        assert_eq!(read, Answer::Given(Part::Value(number.into())));
     }
 }
 
@@ -168,4 +182,19 @@ fn a_testbed_that_goes_away_stops_the_scenario() {
         "{}",
         outcomes[0]
     );
+}
+
+#[test]
+fn an_answer_says_one_thing() {
+    for answer in [
+        "{}",
+        r#"{"so": false, "done": true}"#,
+        r#"{"so": "no"}"#,
+        r#"{"done": false}"#,
+        r#"{"thing": 1}"#,
+        r#"{"things": "1"}"#,
+        r#"{"sure": true}"#,
+    ] {
+        assert!(is_lit(ok(answer)).is_err(), "{answer}");
+    }
 }

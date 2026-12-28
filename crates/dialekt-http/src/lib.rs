@@ -7,7 +7,7 @@
 mod client;
 
 use client::ask;
-use dialekt::{Module, Part, Scene, Vocabulary, With};
+use dialekt::{Answer, Module, Part, Scene, Vocabulary, With};
 use serde_json::{Value as Json, json};
 
 /// A module that asks a testbed. It has the vocabularies that a person approved, and never the testbed's own.
@@ -20,19 +20,19 @@ pub struct Testbed {
 /// Why nothing can be asked of a testbed.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// It didn't say which words it has.
+    /// It didn't say which functions it has.
     Unanswered(String),
-    /// It has other words than those that were approved.
+    /// It has other functions than the approved pages call.
     Different(Vec<Difference>),
 }
 
-/// A word that only one side has: a kind, a property after its kind, or a pattern.
+/// A function that only one side has.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Difference {
     /// With its version, such as "lamps v0".
     pub vocabulary: String,
-    pub word: String,
-    /// "the vocabulary" or "the testbed".
+    pub function: String,
+    /// "the page" or "the testbed".
     pub only_in: &'static str,
 }
 
@@ -41,45 +41,45 @@ impl std::fmt::Display for Refused {
         match self {
             Refused::Unanswered(why) => f.write_str(why),
             Refused::Different(all) => {
-                f.write_str("the testbed has other words than the vocabularies")?;
+                f.write_str("the testbed has other functions than the pages call")?;
                 all.iter()
-                    .try_for_each(|d| write!(f, "\n  {}: only in {}: {}", d.vocabulary, d.only_in, d.word))
+                    .try_for_each(|d| write!(f, "\n  {}: only in {}: {}", d.vocabulary, d.only_in, d.function))
             }
         }
     }
 }
 
 impl Testbed {
-    /// The only way to get one, so nothing is asked of a testbed whose words weren't compared. The address is a host
+    /// The only way to get one, so nothing is asked of a testbed whose functions weren't compared. The address is a host
     /// and a port, such as "127.0.0.1:8080".
     pub fn connect(address: &str, vocabularies: Vec<Vocabulary>) -> Result<Testbed, Refused> {
         let answer = ask(address, "GET", "/", None).map_err(Refused::Unanswered)?;
         let mut different = Vec::new();
         for vocabulary in &vocabularies {
-            let name = format!("{} {}", vocabulary.name, vocabulary.version);
+            let name = vocabulary.called();
             let mut there = match answer.get(&name) {
-                Some(words) => texts(words).ok_or_else(|| {
+                Some(functions) => texts(functions).ok_or_else(|| {
                     Refused::Unanswered(format!(
-                        "the testbed's words for {name} aren't a list of texts: {words}"
+                        "the testbed's functions for {name} aren't a list of texts: {functions}"
                     ))
                 })?,
                 None => Vec::new(),
             };
-            let mut differs = |word: String, only_in| {
+            let mut differs = |function: String, only_in| {
                 different.push(Difference {
                     vocabulary: name.clone(),
-                    word,
+                    function,
                     only_in,
                 });
             };
-            for word in vocabulary.words() {
-                match there.iter().position(|w| *w == word) {
+            for function in vocabulary.calls() {
+                match there.iter().position(|f| *f == function) {
                     Some(at) => drop(there.remove(at)),
-                    None => differs(word, "the vocabulary"),
+                    None => differs(function, "the page"),
                 }
             }
-            for word in there {
-                differs(word, "the testbed");
+            for function in there {
+                differs(function, "the testbed");
             }
         }
         if different.is_empty() {
@@ -118,43 +118,28 @@ struct Asked {
     path: String,
 }
 
-impl Asked {
-    fn ask(&self, vocabulary: &str, mut body: Json) -> Result<Json, String> {
-        body["vocabulary"] = vocabulary.into();
-        ask(&self.address, "POST", &self.path, Some(&body))
-    }
-}
-
 impl Scene for Asked {
-    fn introduce(&mut self, vocabulary: &str, kind: &str, with: &With) -> Result<String, String> {
-        let answer = self.ask(vocabulary, json!({ "new": kind, "with": properties(with) }))?;
-        text(only(&answer, "thing")?)
-    }
-
-    fn act(&mut self, vocabulary: &str, pattern: &str, args: &[Part]) -> Result<Option<Part>, String> {
-        let answer = self.ask(vocabulary, json!({ "do": pattern, "args": places(args) }))?;
-        if answer.get("done").is_some() {
-            done(&answer).map(|()| None)
-        } else {
-            given(&answer).map(Some)
+    fn call(&mut self, vocabulary: &str, function: &str, args: &[Part]) -> Result<Answer, String> {
+        let args: Vec<Json> = args.iter().map(told).collect();
+        let body = json!({ "vocabulary": vocabulary, "call": function, "args": args });
+        let answer = ask(&self.address, "POST", &self.path, Some(&body))?;
+        let kind = answer.as_object().and_then(|a| a.keys().next()).map(String::as_str);
+        match kind {
+            Some("done") => done(&answer).map(|()| Answer::Done),
+            Some("thing") => text(only(&answer, "thing")?).map(|t| Answer::Given(Part::Thing(t))),
+            Some("value") => {
+                let value = yaml_serde::to_value(only(&answer, "value")?).map_err(|e| e.to_string())?;
+                Ok(Answer::Given(Part::Value(value)))
+            }
+            Some("so") => match only(&answer, "so")?.as_bool() {
+                Some(so) => Ok(Answer::So(so)),
+                None => Err(format!("the testbed answered neither yes nor no: {answer}")),
+            },
+            Some("things") => texts(only(&answer, "things")?)
+                .map(Answer::Things)
+                .ok_or_else(|| format!("the testbed gave no list of things: {answer}")),
+            _ => Err(format!("this is no answer: {answer}")),
         }
-    }
-
-    fn check(&mut self, vocabulary: &str, pattern: &str, args: &[Part]) -> Result<bool, String> {
-        let answer = self.ask(vocabulary, json!({ "check": pattern, "args": places(args) }))?;
-        let so = only(&answer, "so")?;
-        so.as_bool()
-            .ok_or_else(|| format!("the testbed answered neither yes nor no: {answer}"))
-    }
-
-    fn find(&mut self, vocabulary: &str, pattern: &str, args: &[Part], with: &With) -> Result<Vec<String>, String> {
-        let body = json!({ "find": pattern, "args": places(args), "with": properties(with) });
-        let answer = self.ask(vocabulary, body)?;
-        texts(only(&answer, "things")?).ok_or_else(|| format!("the testbed gave no list of things: {answer}"))
-    }
-
-    fn read(&mut self, vocabulary: &str, kind: &str, property: &str, thing: &str) -> Result<Part, String> {
-        given(&self.ask(vocabulary, json!({ "read": format!("{kind} {property}"), "of": thing }))?)
     }
 
     fn end(&mut self) -> Result<(), String> {
@@ -164,11 +149,7 @@ impl Scene for Asked {
 
 // ---- What a testbed is told
 
-fn places(args: &[Part]) -> Json {
-    args.iter().map(place).collect()
-}
-
-fn place(part: &Part) -> Json {
+fn told(part: &Part) -> Json {
     match part {
         Part::Value(value) => json!({ "value": value }),
         Part::Thing(thing) => json!({ "thing": thing }),
@@ -177,7 +158,7 @@ fn place(part: &Part) -> Json {
 }
 
 fn properties(with: &With) -> Json {
-    with.iter().map(|(name, part)| (name.clone(), place(part))).collect()
+    with.iter().map(|(name, part)| (name.clone(), told(part))).collect()
 }
 
 // ---- What it answers
@@ -202,14 +183,6 @@ fn texts(answer: &Json) -> Option<Vec<String>> {
         .iter()
         .map(|t| t.as_str().map(str::to_string))
         .collect()
-}
-
-fn given(answer: &Json) -> Result<Part, String> {
-    if answer.get("thing").is_some() {
-        return text(only(answer, "thing")?).map(Part::Thing);
-    }
-    let value = yaml_serde::to_value(only(answer, "value")?);
-    value.map(Part::Value).map_err(|e| e.to_string())
 }
 
 fn done(answer: &Json) -> Result<(), String> {

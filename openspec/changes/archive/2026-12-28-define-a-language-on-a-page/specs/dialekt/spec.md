@@ -1231,10 +1231,10 @@ What is unknown, missing or there twice on a page is a flaw, and a vocabulary wi
   ````
 - **WHEN** $S is read
 - **THEN** $S.mistakes equals:
-  | at                      | word       | cause      |
-  |-------------------------|------------|------------|
-  | $A is turned to "half"  | "\"half\"" | wrong kind |
-  | $A is brighter than 0.2 | "0.2"      | wrong kind |
+  | at                      | word  | cause        |
+  |-------------------------|-------|--------------|
+  | $A is turned to "half"  | half  | wrong kind   |
+  | $A is brighter than 0.2 | "0.2" | unknown word |
 
 #### Scenario: Pages with a flaw
 - **WHEN** each page is read -> $flaws:

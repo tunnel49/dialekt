@@ -2,19 +2,22 @@
 
 use dialekt::{Cause, Data, Mistake, Module, Vocabulary, check, run};
 
-const LAMPS: &str = "\
-Kinds
-  lamp: label <str>, texts <seq>, twin <lamp>
-Actions
-  <lamp> gets <value>
-  <lamp> gets: <value>
-  <lamp> gets <int> sides
-Checks
-  <lamp> [is | isn't] lit
-";
+mod short;
+
+fn lamps() -> Vocabulary {
+    let page = short::page(
+        &["lamp: label <str>, texts <seq>, twin <lamp>"],
+        &["<lamp> gets <value>", "<lamp> gets: <value>", "<lamp> gets <int> sides"],
+        &["<lamp> [is | isn't] lit"],
+    );
+    Vocabulary {
+        name: "lamps".to_string(),
+        ..Vocabulary::new(&page)
+    }
+}
 
 fn mistakes(text: &str) -> Vec<Mistake> {
-    let there = [Data.vocabularies(), vec![Vocabulary::new("lamps", "v0", LAMPS)]].concat();
+    let there = [Data.vocabularies(), vec![lamps()]].concat();
     check(&there, text).err().unwrap_or_default()
 }
 

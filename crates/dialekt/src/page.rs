@@ -1,0 +1,504 @@
+//! Reads the page in YAML that defines a language, and finds what is wrong with it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use yaml_serde::{Mapping, Value};
+
+use crate::value::{self, shown};
+use crate::vocabulary::{MARK, Part, is_identifier, is_property, topic, words};
+
+/// What is wrong with a page, or between a page and its code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrong {
+    UnreadablePage,
+    UnreadableName,
+    UnreadableSentence,
+    Missing,
+    UnknownKey,
+    UnknownType,
+    TakenName,
+    WrongArguments,
+    MissingFunction,
+    UnusedFunction,
+    WrongFunction,
+}
+
+impl std::fmt::Display for Wrong {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Wrong::UnreadablePage => "unreadable page",
+            Wrong::UnreadableName => "unreadable name",
+            Wrong::UnreadableSentence => "unreadable sentence",
+            Wrong::Missing => "missing",
+            Wrong::UnknownKey => "unknown key",
+            Wrong::UnknownType => "unknown type",
+            Wrong::TakenName => "taken name",
+            Wrong::WrongArguments => "wrong arguments",
+            Wrong::MissingFunction => "missing function",
+            Wrong::UnusedFunction => "unused function",
+            Wrong::WrongFunction => "wrong function",
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Flaw {
+    /// The value, the kind or the sentence on the page, or an empty text.
+    pub at: String,
+    pub word: String,
+    pub wrong: Wrong,
+    /// What a person has to know beside that, or an empty text.
+    pub why: String,
+}
+
+impl std::fmt::Display for Flaw {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let parts = [&self.at, &self.word, &self.wrong.to_string(), &self.why];
+        let parts: Vec<&str> = parts
+            .into_iter()
+            .map(String::as_str)
+            .filter(|p| !p.is_empty())
+            .collect();
+        f.write_str(&parts.join(": "))
+    }
+}
+
+/// What a function is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sort {
+    Introduces,
+    Reads,
+    Acts,
+    Gives,
+    Checks,
+    Finds,
+}
+
+/// A function in the code, and the names of its arguments in order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Call {
+    pub function: String,
+    pub args: Vec<String>,
+}
+
+#[derive(Debug)]
+pub struct Kind {
+    pub name: String,
+    /// The type or the kind of each property.
+    pub fields: BTreeMap<String, String>,
+    pub calls: Option<Call>,
+    pub reads: Option<Call>,
+}
+
+#[derive(Debug)]
+pub struct Sentence {
+    pub text: String,
+    pub says: Vec<Part>,
+    pub opposite: Option<Vec<Part>>,
+    /// The type or the kind of what it gives.
+    pub gives: Option<String>,
+    pub function: String,
+}
+
+#[derive(Debug, Default)]
+pub struct Page {
+    pub name: String,
+    pub version: String,
+    pub kinds: Vec<Kind>,
+    pub actions: Vec<Sentence>,
+    pub checks: Vec<Sentence>,
+    pub flaws: Vec<Flaw>,
+    /// Each function that the page calls, with where and what for.
+    pub called: Vec<(String, String, Sort)>,
+    /// The type behind each name under `values`.
+    values: BTreeMap<String, String>,
+    /// Each kind that the page uses, with where.
+    used: Vec<(String, String)>,
+}
+
+const SECTIONS: [&str; 7] = ["language", "version", "about", "values", "kinds", "actions", "checks"];
+
+pub fn read(text: &str) -> Page {
+    let mut page = Page::default();
+    let map = match value::parse(text) {
+        Ok(Value::Mapping(map)) => map,
+        Ok(_) => {
+            page.flaw("", "", Wrong::UnreadablePage, "it isn't a map");
+            return page;
+        }
+        Err(why) => {
+            page.flaw("", "", Wrong::UnreadablePage, &why);
+            return page;
+        }
+    };
+    page.keys("", &map, &SECTIONS);
+    page.name = page.text("", &map, "language");
+    page.version = page.text("", &map, "version");
+    page.text("", &map, "about");
+    if !page.name.is_empty() && !is_identifier(&page.name) {
+        let name = page.name.clone();
+        page.flaw("", &name, Wrong::UnreadableName, "");
+    }
+    for (name, of) in page.section(&map, "values", &["means", "type"]) {
+        page.value(name, &of);
+    }
+    for (name, of) in page.section(&map, "kinds", &["means", "fields", "calls", "reads"]) {
+        page.kind(name, &of);
+    }
+    for (text, of) in page.section(&map, "actions", &["means", "block", "gives", "calls"]) {
+        let sentence = page.sentence(&text, &of, false);
+        page.actions.extend(sentence);
+    }
+    for (text, of) in page.section(&map, "checks", &["means", "block", "calls"]) {
+        let sentence = page.sentence(&text, &of, true);
+        page.checks.extend(sentence);
+    }
+    page
+}
+
+impl Page {
+    /// All flaws, when nobody else brings a kind.
+    pub fn alone(&self) -> Vec<Flaw> {
+        let unknown = self
+            .used
+            .iter()
+            .filter(|(_, kind)| !self.kinds.iter().any(|k| k.name == *kind));
+        let unknown = unknown.map(|(at, kind)| Flaw {
+            at: at.clone(),
+            word: kind.clone(),
+            wrong: Wrong::UnknownType,
+            why: String::new(),
+        });
+        self.flaws.iter().cloned().chain(unknown).collect()
+    }
+
+    /// What doesn't agree with the functions that the code has. Not everybody knows what a function is for.
+    pub fn compare(&self, code: &[(String, Option<Sort>)]) -> Vec<Flaw> {
+        let flaw = |at: &str, word: &str, wrong, why: &str| Flaw {
+            at: at.to_string(),
+            word: word.to_string(),
+            wrong,
+            why: why.to_string(),
+        };
+        let mut flaws = Vec::new();
+        for (at, function, sort) in &self.called {
+            match code.iter().find(|(name, _)| name == function) {
+                None => flaws.push(flaw(at, function, Wrong::MissingFunction, "")),
+                Some((_, Some(is))) if is != sort => {
+                    let why = format!("the page uses it as {sort:?}, and the code has it as {is:?}");
+                    flaws.push(flaw(at, function, Wrong::WrongFunction, &why));
+                }
+                Some(_) => {}
+            }
+        }
+        let unused = code
+            .iter()
+            .filter(|(name, _)| !self.called.iter().any(|c| c.1 == *name));
+        flaws.extend(unused.map(|(name, _)| flaw("", name, Wrong::UnusedFunction, "")));
+        flaws
+    }
+
+    fn flaw(&mut self, at: &str, word: &str, wrong: Wrong, why: &str) {
+        self.flaws.push(Flaw {
+            at: at.to_string(),
+            word: word.to_string(),
+            wrong,
+            why: why.to_string(),
+        });
+    }
+
+    fn keys(&mut self, at: &str, map: &Mapping, known: &[&str]) {
+        for key in map.keys().map(shown).filter(|k| !known.contains(&k.as_str())) {
+            self.flaw(at, &key, Wrong::UnknownKey, "");
+        }
+    }
+
+    /// A text that has to be there.
+    fn text(&mut self, at: &str, map: &Mapping, key: &str) -> String {
+        let text = map.get(key).and_then(Value::as_str).unwrap_or_default().trim();
+        if text.is_empty() {
+            self.flaw(at, key, Wrong::Missing, "a text belongs here");
+        }
+        text.to_string()
+    }
+
+    /// The entries of a section, each with its keys.
+    fn section(&mut self, map: &Mapping, name: &str, known: &[&str]) -> Vec<(String, Mapping)> {
+        let entries = match map.get(name) {
+            None | Some(Value::Null) => return Vec::new(),
+            Some(Value::Mapping(entries)) => entries,
+            Some(_) => {
+                self.flaw("", name, Wrong::UnreadablePage, "a map belongs here");
+                return Vec::new();
+            }
+        };
+        let mut all = Vec::new();
+        for (at, of) in entries {
+            let (at, of) = (shown(at), of.as_mapping().cloned().unwrap_or_default());
+            self.keys(&at, &of, known);
+            self.text(&at, &of, "means");
+            all.push((at, of));
+        }
+        all
+    }
+
+    fn value(&mut self, name: String, of: &Mapping) {
+        self.name(&name);
+        let kind = self.text(&name, of, "type");
+        if !kind.is_empty() && !value::is_type(&kind) {
+            self.flaw(&name, &kind, Wrong::UnknownType, "one of YAML's types belongs here");
+        }
+        self.values.insert(name, kind);
+    }
+
+    /// Whether a value or a kind can have this name, so that it reads as plain words in a sentence.
+    fn name(&mut self, name: &str) {
+        if value::is_type(name) || self.values.contains_key(name) {
+            self.flaw(name, name, Wrong::TakenName, "");
+        } else if !name.split(' ').all(is_identifier) || name.starts_with("new ") {
+            self.flaw(name, name, Wrong::UnreadableName, "");
+        }
+    }
+
+    /// The type of YAML's that a name stands for, or the kind.
+    fn known(&mut self, at: &str, name: &str) -> String {
+        if let Some(kind) = self.values.get(name) {
+            return kind.clone();
+        }
+        if !value::is_type(name) {
+            self.used.push((at.to_string(), name.to_string()));
+        }
+        name.to_string()
+    }
+
+    fn kind(&mut self, name: String, of: &Mapping) {
+        self.name(&name);
+        let mut fields = BTreeMap::new();
+        match of.get("fields") {
+            None => {}
+            Some(Value::Mapping(all)) => {
+                for (field, kind) in all {
+                    let (field, kind) = (shown(field), shown(kind));
+                    if !is_property(&field) {
+                        self.flaw(
+                            &name,
+                            &field,
+                            Wrong::UnreadableName,
+                            "a field has letters, digits and _",
+                        );
+                    }
+                    let kind = self.known(&name, &kind);
+                    fields.insert(field, kind);
+                }
+            }
+            Some(_) => self.flaw(&name, "fields", Wrong::UnreadablePage, "a map belongs here"),
+        }
+        let names = fields.keys().cloned().collect();
+        let calls = of
+            .get("calls")
+            .and_then(|said| self.call(&name, said, names, Sort::Introduces));
+        let names = BTreeSet::from([name.clone(), "field".to_string()]);
+        let reads = of
+            .get("reads")
+            .and_then(|said| self.call(&name, said, names, Sort::Reads));
+        self.kinds.push(Kind {
+            name,
+            fields,
+            calls,
+            reads,
+        });
+    }
+
+    /// Reads such as `lend(thing, person)`, in which each name has to stand once.
+    fn call(&mut self, at: &str, said: &Value, names: BTreeSet<String>, sort: Sort) -> Option<Call> {
+        let said = shown(said);
+        let Some((function, args)) = said
+            .split_once('(')
+            .and_then(|(f, rest)| Some((f, rest.strip_suffix(')')?)))
+            .filter(|(f, _)| is_property(f))
+        else {
+            self.flaw(
+                at,
+                &said,
+                Wrong::WrongArguments,
+                "a call belongs here: name(first, second)",
+            );
+            return None;
+        };
+        self.called.push((at.to_string(), function.to_string(), sort));
+        let args: Vec<String> = args
+            .split(',')
+            .map(|a| a.trim().to_string())
+            .filter(|_| !args.trim().is_empty())
+            .collect();
+        let before = self.flaws.len();
+        for (i, arg) in args.iter().enumerate() {
+            if !names.contains(arg) {
+                self.flaw(at, arg, Wrong::WrongArguments, "nothing here has this name");
+            } else if args[..i].contains(arg) {
+                self.flaw(at, arg, Wrong::WrongArguments, "it is there twice");
+            }
+        }
+        for name in names.iter().filter(|n| !args.contains(n)) {
+            self.flaw(at, name, Wrong::WrongArguments, "the call leaves it out");
+        }
+        (self.flaws.len() == before).then(|| Call {
+            function: function.to_string(),
+            args,
+        })
+    }
+
+    fn sentence(&mut self, text: &str, of: &Mapping, checks: bool) -> Option<Sentence> {
+        let before = self.flaws.len();
+        let block = of.get("block").map(shown);
+        let gives = of.get("gives").map(shown).map(|g| self.known(text, &g));
+        let mut wordings = Vec::new();
+        match self.wordings(text, checks) {
+            Ok(all) => {
+                for wording in all {
+                    let wording = self.wording(text, &wording, block.as_deref())?;
+                    self.fits(text, &wording, gives.is_some(), checks);
+                    wordings.push(wording);
+                }
+            }
+            Err(why) => self.flaw(text, "", Wrong::UnreadableSentence, why),
+        }
+        if !of.contains_key("calls") {
+            self.flaw(text, "calls", Wrong::Missing, "");
+        }
+        if self.flaws.len() > before {
+            return None;
+        }
+        let mut wordings = wordings.into_iter();
+        let mut says = wordings.next()?;
+        let mut opposite = wordings.next();
+        let sort = match (checks, says.iter().any(|(_, p)| is_new(p))) {
+            (true, true) => Sort::Finds,
+            (true, false) => Sort::Checks,
+            (false, false) if gives.is_none() => Sort::Acts,
+            _ => Sort::Gives,
+        };
+        let names = |wording: &[(String, Part)]| -> BTreeSet<String> {
+            let places = wording.iter().filter(|(_, p)| matches!(p, Part::Place { .. }));
+            places.map(|(name, _)| name.clone()).collect()
+        };
+        let call = self.call(text, of.get("calls")?, names(&says), sort)?;
+        if let Some(other) = opposite.as_ref().filter(|o| names(o) != names(&says)) {
+            let differs = names(&says).symmetric_difference(&names(other)).next().cloned();
+            let why = "only one of the two wordings has it";
+            self.flaw(text, &differs.unwrap_or_default(), Wrong::WrongArguments, why);
+            return None;
+        }
+        for (name, part) in says.iter_mut().chain(opposite.iter_mut().flatten()) {
+            if let Part::Place { to, .. } = part {
+                *to = call.args.iter().position(|a| a == name)?;
+            }
+        }
+        let parts = |wording: Vec<(String, Part)>| wording.into_iter().map(|(_, part)| part).collect::<Vec<_>>();
+        let says = parts(says);
+        Some(Sentence {
+            text: text.to_string(),
+            gives: gives.or_else(|| {
+                says.iter().filter(|_| !checks).find_map(|p| match p {
+                    Part::Place { kind, new: true, .. } => Some(kind.clone()),
+                    _ => None,
+                })
+            }),
+            says,
+            opposite: opposite.map(parts),
+            function: call.function,
+        })
+    }
+
+    /// The sentence, or both that `[is | isn't]` makes of it.
+    fn wordings(&self, text: &str, checks: bool) -> Result<Vec<String>, &'static str> {
+        if topic(text).is_some() {
+            return Err("it begins as a step that names its vocabulary");
+        }
+        let Some((before, rest)) = text.split_once('[') else {
+            return Ok(vec![text.to_string()]);
+        };
+        let ((one, other), after) = rest
+            .split_once(']')
+            .and_then(|(w, after)| Some((w.split_once('|')?, after)))
+            .filter(|((_, other), _)| !other.contains(['|', '[']))
+            .ok_or("it has no [one wording | its opposite]")?;
+        if !checks {
+            return Err("an action has no opposite");
+        }
+        Ok([one, other].map(|w| format!("{before}{w}{after}")).to_vec())
+    }
+
+    /// The parts of one wording, and the name of each place.
+    fn wording(&mut self, at: &str, text: &str, block: Option<&str>) -> Option<Vec<(String, Part)>> {
+        let mut parts: Vec<(String, Part)> = Vec::new();
+        let block_place = block.map(|b| format!("<{b}>"));
+        let on_the_line = words(text).into_iter().map(|w| (w, false));
+        let under_it = block_place
+            .as_deref()
+            .into_iter()
+            .flat_map(|b| [(":", false), (b, true)]);
+        for (i, (word, block)) in on_the_line.chain(under_it).enumerate() {
+            let Some(place) = word.strip_prefix('<').and_then(|w| w.strip_suffix('>')) else {
+                let last = block_place.is_some() && i == words(text).len();
+                if word == ":" && !last
+                    || word.starts_with(MARK)
+                    || word.contains(['[', ']', '|', '{', '}'])
+                    || word == "->"
+                {
+                    self.flaw(at, word, Wrong::UnreadableSentence, "it can't stand in a sentence");
+                    return None;
+                }
+                parts.push((String::new(), Part::Word(word.to_string())));
+                continue;
+            };
+            let (place, new) = place.strip_prefix("new ").map_or((place, false), |place| (place, true));
+            let (name, kind) = place.split_once(':').unwrap_or((place, place));
+            let kind = self.known(at, kind);
+            if !name.split(' ').all(is_identifier) {
+                self.flaw(at, name, Wrong::UnreadableName, "");
+            }
+            let taken = |(n, p): &(String, Part)| n == name && matches!(p, Part::Place { .. });
+            if parts.iter().any(taken) {
+                let why = format!("name each place, as in <first:{kind}>");
+                self.flaw(at, name, Wrong::TakenName, &why);
+            }
+            if block && (new || !value::is_type(&kind)) {
+                self.flaw(at, name, Wrong::UnreadableSentence, "only a value stands in a block");
+            }
+            let part = Part::Place {
+                kind,
+                new,
+                block,
+                to: 0,
+            };
+            parts.push((name.to_string(), part));
+        }
+        Some(parts)
+    }
+
+    /// Whether what is new in a wording can be new there.
+    fn fits(&mut self, at: &str, wording: &[(String, Part)], gives: bool, checks: bool) {
+        let new: Vec<usize> = (0..wording.len()).filter(|i| is_new(&wording[*i].1)).collect();
+        let Some(first) = new.first() else {
+            return;
+        };
+        let value = |(_, p): &(String, Part)| matches!(p, Part::Place { kind, new: true, .. } if value::is_type(kind));
+        let why = if wording.iter().any(value) {
+            "only a thing is new, and a value is what an action gives"
+        } else if new.len() > 1 {
+            "it has more than one <new …>"
+        } else if gives {
+            "it gives something and introduces a thing"
+        } else if checks && first + 1 != wording.len() {
+            "a check finds a thing, and at its end"
+        } else {
+            return;
+        };
+        self.flaw(at, &wording[*first].0, Wrong::UnreadableSentence, why);
+    }
+}
+
+pub fn is_new(part: &Part) -> bool {
+    matches!(part, Part::Place { new: true, .. })
+}
