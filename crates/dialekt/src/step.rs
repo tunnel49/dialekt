@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use yaml_serde::Value;
 
+use crate::inside::{Misfit, Shape};
 use crate::map::{self, Given};
 use crate::value::{self, takes};
 use crate::vocabulary::{Language, MARK, Part, article, bare, forms, parts_of_path, words};
 use crate::{Cause, Mistake};
 
-/// The kind or the type of everything that has a name in a scenario.
-pub type Names = BTreeMap<String, String>;
+/// The kind or the type of everything that has a name in a scenario, and what is in it.
+pub type Names = BTreeMap<String, (String, Option<Shape>)>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Form {
@@ -37,6 +38,8 @@ pub struct Node {
     pub form: Form,
     /// The type or the kind of the result that a step leaves.
     pub gives: Option<String>,
+    /// What is in that result, or in the value that a place takes.
+    pub inside: Option<Shape>,
     /// The name that a step gives to what it gives or finds, or an empty text.
     pub named: String,
     /// What is wrong with the properties of a new thing.
@@ -59,6 +62,7 @@ impl Node {
         Node {
             form,
             gives: None,
+            inside: None,
             named: String::new(),
             wrong: None,
             vocabulary: 0,
@@ -196,7 +200,8 @@ impl Reader<'_> {
 
     /// A new thing with these properties, or with what is wrong with them.
     fn given(&self, mut thing: Node, map: Result<Vec<(String, Given)>, map::Unreadable>) -> Node {
-        let properties = &self.language.kinds[&thing.kind].properties;
+        let kind = &self.language.kinds[&thing.kind];
+        let properties = &kind.properties;
         let map = match map {
             Ok(map) => map,
             Err(m) => {
@@ -210,6 +215,7 @@ impl Reader<'_> {
                 thing.wrong = Some(Mistake::new(Cause::UnknownWord, &name, why));
                 return thing;
             };
+            let inside = kind.inside.get(&name).cloned();
             let value = match given {
                 Given::Name(name) => held(wanted, &name),
                 Given::Value(value) => Node {
@@ -217,7 +223,9 @@ impl Reader<'_> {
                     ..Node::new(Form::Value, wanted, "")
                 },
             };
-            thing.args.push(Node::new(Form::Property, "", &name).with(value));
+            thing
+                .args
+                .push(Node::new(Form::Property, "", &name).with(Node { inside, ..value }));
         }
         thing
     }
@@ -277,8 +285,14 @@ impl Reader<'_> {
                     Part::Place { kind, block: true, .. } => self.block(kind, at),
                     Part::Place { kind, .. } => self.place(kind, at),
                 };
-                let to = if let Part::Place { to, .. } = part { *to } else { 0 };
-                let filled = filled.into_iter().map(|(arg, after)| (Node { to, ..arg }, after));
+                let (to, inside) = match part {
+                    Part::Place { to, inside, .. } => (*to, inside.clone()),
+                    _ => (0, None),
+                };
+                let filled = filled.into_iter().map(|(arg, after)| {
+                    let inside = inside.clone();
+                    (Node { to, inside, ..arg }, after)
+                });
                 next.extend(filled.map(|(arg, after)| (node.clone().with(arg), after)));
             }
             ways = next;
@@ -293,6 +307,7 @@ impl Reader<'_> {
             let step = Node {
                 vocabulary: p.vocabulary,
                 gives: p.gives.clone(),
+                inside: p.inside.clone(),
                 ..Node::new(Form::Do, "", &p.function)
             };
             for says in forms(&p.says, p.gives.is_some()) {
@@ -323,6 +338,7 @@ impl Reader<'_> {
                 new: true,
                 block: false,
                 to: 0,
+                inside: None,
             };
             for says in forms(&[place], false) {
                 // The step is its only part.
@@ -381,21 +397,34 @@ pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Name
     }))
 }
 
-/// The type or the kind of what a part of a step stands for.
-fn type_of<'a>(language: &'a Language, node: &Node, names: &'a Names) -> Result<&'a str, Mistake> {
+type Type<'a> = (&'a str, Option<&'a Shape>);
+
+/// The type or the kind of what a part of a step stands for, and what is in it.
+fn type_of<'a>(language: &'a Language, node: &'a Node, names: &'a Names) -> Result<Type<'a>, Mistake> {
     let word = node.word();
     let named = |node: &Node| {
-        let (kind, word) = (names.get(&node.name).map(String::as_str), node.word());
+        let (kind, word) = (names.get(&node.name), node.word());
         kind.ok_or_else(|| Mistake::new(Cause::UnknownName, &word, format!("nobody gave the name {word}")))
     };
     match (&node.value, node.args.first()) {
-        (Some(value), _) => Ok(value::type_of(value)),
+        (Some(value), _) => Ok((value::type_of(value), None)),
         (None, Some(name)) => {
-            let mut kind = named(name)?;
+            let (kind, inside) = named(name)?;
+            let (mut kind, mut inside) = (kind.as_str(), inside.as_ref());
             for property in parts_of_path(&node.name) {
+                if let Some(shape) = inside {
+                    let next = shape
+                        .at(property)
+                        .map_err(|why| Mistake::new(Cause::WrongKind, &word, why))?;
+                    let Some(next) = next else {
+                        return Ok((LATER, None));
+                    };
+                    (kind, inside) = (&next.kind, Some(next));
+                    continue;
+                }
                 let fits = if property.starts_with('[') { "seq" } else { "map" };
                 if kind == fits || kind == LATER {
-                    return Ok(LATER);
+                    return Ok((LATER, None));
                 }
                 let of = language.seen.get(kind);
                 let known = of.and_then(|k| k.properties.get(property));
@@ -405,10 +434,11 @@ fn type_of<'a>(language: &'a Language, node: &Node, names: &'a Names) -> Result<
                     return Err(wrong(format!("nothing reads the {property} of a {}", bare(kind))));
                 }
                 kind = known;
+                inside = of.and_then(|k| k.inside.get(property));
             }
-            Ok(kind)
+            Ok((kind, inside))
         }
-        _ => named(node),
+        _ => named(node).map(|(kind, inside)| (kind.as_str(), inside.as_ref())),
     }
 }
 
@@ -428,7 +458,13 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
         ));
     }
     if [Form::Named, Form::Value, Form::Of].contains(&node.form) {
-        let given = type_of(language, node, names)?;
+        let (given, _) = type_of(language, node, names)?;
+        if let (Some(value), Some(shape)) = (&node.value, &node.inside)
+            && takes(&node.kind, given)
+        {
+            let misfit = |(cause, word, why): Misfit| Mistake::new(cause, &word, why);
+            return shape.check(value, "").map_err(misfit);
+        }
         if node.form == Form::Of && given == LATER && value::is_type(&node.kind) {
             return Ok(());
         }
@@ -448,10 +484,17 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
 
 /// Every `<value>` of a pattern takes the same type. An int and a float are one type here.
 fn one_type(language: &Language, step: &Node, names: &Names) -> Result<(), Mistake> {
-    let mut before = None;
+    let mut all = Vec::new();
     for value in step.args.iter().filter(|a| a.kind == "value" && a.form != Form::New) {
-        let given = type_of(language, value, names)?;
-        if given == LATER {
+        all.push((value, type_of(language, value, names)?));
+    }
+    let field = all
+        .iter()
+        .any(|(v, (_, inside))| v.form == Form::Of && inside.is_some());
+    let mut before = None;
+    for (value, (given, _)) in all {
+        // A field can be null, whatever its type is.
+        if given == LATER || given == "null" && field {
             continue;
         }
         let given = if takes("number", given) { "number" } else { given };

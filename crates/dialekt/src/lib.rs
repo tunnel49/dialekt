@@ -6,6 +6,7 @@
 mod clash;
 mod code;
 mod data;
+mod inside;
 mod map;
 mod openspec;
 mod page;

@@ -24,6 +24,20 @@ pub fn lamps() -> Code<Things> {
         .reads("read_rig", |all, args| all.read("rig", args))
         .acts("switch_on", Things::switch_on)
         .checks("is_lit", Things::is_lit)
+        .page(include_str!("bills.yaml"))
+        .gives("make_bill", |_, args| make_bill(args))
+        .gives("copy_bill", |_, args| Ok(args[0].clone()))
+}
+
+fn make_bill(args: &[Part]) -> Result<Part, String> {
+    let [Part::Value(lines)] = args else {
+        return Err("a list belongs here".to_string());
+    };
+    let prices = lines.as_sequence().into_iter().flatten();
+    let total: i64 = prices.filter_map(|line| line["price"].as_i64()).sum();
+    let bill = [("total", total.into()), ("lines", lines.clone()), ("paid", Value::Null)];
+    let bill = bill.into_iter().map(|(k, v)| (k.into(), v));
+    Ok(Part::Value(Value::Mapping(bill.collect())))
 }
 
 fn label() -> Part {

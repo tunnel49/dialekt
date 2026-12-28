@@ -45,6 +45,16 @@ checks:
 `<lamp>` is short for `<lamp:lamp>`, a name and its type. Two of a kind need names of their own, as in
 `<first:lamp> is brighter than <second:lamp>`.
 
+A page can also have `values`: types of YAML's under a name of their own. A map says its `fields` and a list its `items`,
+so a misspelled field, such as `$bill.totl`, is told before anything runs:
+
+```yaml
+values:
+  bill:
+    means: What all lamps cost together.
+    fields: {total: int, paid: str}
+```
+
 The code behind the page is a list of its functions. `Lamps` is what one scenario holds:
 
 ```rust
