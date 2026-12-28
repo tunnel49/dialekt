@@ -1,11 +1,10 @@
 ## Summary
 
 You can now reach into anything that has a name. Dollar trade, dot price, is the price of that trade. It works for a new
-thing, for a result, and for a map or a list inside of either. For a list, the position stands in brackets, and the first
-one is zero. This is a small part of a standard that others know already. It replaces the old wording, the
-price of dollar trade, so there is one way to say it. If a lamp
-has no such property, you are told before anything runs. If a map turns out not to have it, the query gives nothing. The step
-needs a value, so the scenario stops there and says so.
+thing, for a result, and for a map or a list inside of either. For a list, the position stands in brackets, and the
+first one is zero. This is a small part of a standard that others know already. It replaces the old wording, the price
+of dollar trade, so there is one way to say it. If a lamp has no such property, you are told before anything runs. If a
+map turns out not to have it, the query gives nothing. The step needs a value, so the scenario stops there and says so.
 
 ## Decisions
 
@@ -20,10 +19,12 @@ needs a value, so the scenario stops there and says so.
    standard, and work on a type of JSON values that dialekt doesn't use. The maintained one is `jsonpath-rust`.
 5. **A property's name has no spaces.** It has the form that the standard gives a name behind a dot, which has no hyphen
    either. A second spelling, such as `due_day` for `due day`, would have to be explained.
-6. **What a map or a list holds is known only in the run.** So a misspelled key is told later than any other misspelled word. A
-   vocabulary could list the keys of its maps, but it already has a way to do that, which is a kind.
-7. **A sentence that gives several values gives a thing of a kind, if its parts are known.** With
-   `trade: price <int>, buyer <person>` and `-> <trade>`, `$trade.prise` is told before anything runs. A map is for what
-   nobody can list beforehand, such as a manifest. Nothing unpacks a result into several names.
+6. **What a map or a list holds is known only in the run.** So a misspelled key is told later than any other misspelled
+   word.
+7. **A sentence that gives several values gives one YAML object.** Paths reach its fields, and nothing unpacks it into
+   several names. With this change it is a `<map>`, so a misspelled field is told in the run. That a vocabulary lists the
+   fields is a change of its own, [dialekt#20](https://github.com/tunnel49/dialekt/issues/20).
+8. **No sentence accepts a query that gives nothing.** One such as `$x[0] yields nothing` can be added later. That a list
+   is empty is a sentence about the list, and comes with [dialekt#19](https://github.com/tunnel49/dialekt/issues/19).
 
 This was tried before it was written: with it, both specifications run, with the scenarios of this change.

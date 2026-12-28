@@ -1,9 +1,9 @@
 ## Why
 
-A step often says something about one part of a thing or a value. Today that part is reached with words, as in
-`the watts of $A equals 40`. This works for a thing, and one step deep. It can't look into a map or a list,
-so a sentence that gives several values at once needs a sentence of its own for each of them. It can't stand in the braces of a new thing
-either: `{label: the label of $A}` has to be refused, since YAML would read it as a text.
+A step often says something about one part of a thing or a value. Today that part is reached with words, as in `the
+watts of $A equals 40`. This works for a thing, and one step deep. It can't look into a map or a list, so a sentence
+that gives several values at once needs a sentence of its own for each of them. It can't stand in the braces of a new
+thing either: `{label: the label of $A}` has to be refused, since YAML would read it as a text.
 
 One way to reach into anything replaces all of that: `$A.watts`, and `$loans[0].thing` in a list. There is a standard for
 such paths, JSONPath ([RFC 9535](https://datatracker.ietf.org/doc/html/rfc9535)). Its singular query, in section 2.3.5.1,
