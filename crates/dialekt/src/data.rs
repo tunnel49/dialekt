@@ -12,6 +12,7 @@ const TEXT: &str = "\
 Checks
   <value> [equals | doesn't equal] <value>
   <value> [equals | doesn't equal]: <value>
+  <seq> [is | isn't] empty
 ";
 
 impl Module for Data {
@@ -27,8 +28,9 @@ impl Module for Data {
 impl Scene for Data {
     fn check(&mut self, _: &str, _: &str, args: &[Part]) -> Result<bool, String> {
         match args {
+            [Part::Value(Value::Sequence(list))] => Ok(list.is_empty()),
             [Part::Value(a), Part::Value(b)] => equal(a, b),
-            _ => Err("two values are compared, and nothing else".to_string()),
+            _ => Err("data v0 has no such check".to_string()),
         }
     }
 }

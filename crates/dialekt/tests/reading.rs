@@ -72,8 +72,8 @@ fn why(step: &str) -> (String, String) {
 #[test]
 fn a_mistake_names_its_word_and_says_what_could_stand_there() {
     let told = |word: &str, why: &str| (word.to_string(), why.to_string());
-    assert_eq!(why("$A is litt"), told("litt", "after \"$A is\" expected lit"));
-    assert_eq!(why("$A isn't"), told("the end", "after \"$A isn't\" expected lit"));
+    assert_eq!(why("$A is litt"), told("litt", "after \"$A is\" expected empty or lit"));
+    assert_eq!(why("$A isn't"), told("the end", "after \"$A isn't\" expected empty or lit"));
     let anything = "after \"$A\" expected doesn't or equal or equals or gets or is or isn't";
     assert_eq!(why("$A was lit"), told("was", &anything.replace(" or equal or", " or")));
     assert_eq!(why("a lamp with {label: 40}").0, "40");

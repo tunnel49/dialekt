@@ -86,6 +86,7 @@ twice, or used and not brought, is refused.
     Checks
       <value> [equals | doesn't equal] <value>
       <value> [equals | doesn't equal]: <value>
+      <seq> [is | isn't] empty
   ````
 
 #### Scenario: The vocabulary that these scenarios are written in
@@ -1027,7 +1028,7 @@ steps around it change what a step means, but a step under Then that isn't a che
   | at                 | word | cause        |
   |--------------------|------|--------------|
   | $A isn't litt      | litt | unknown word |
-  | '"A" is lit'       | is   | unknown word |
+  | '"A" is lit'       | lit  | unknown word |
   | A is lit           | A    | unknown word |
   | $A.label equals $A | $A   | wrong kind   |
 
@@ -1737,3 +1738,91 @@ stops the scenario.
 - **THEN** $V isn't sound
 - **AND** $W isn't sound
 - **AND** $X is sound
+
+### Requirement: A list can be empty
+`data v0` SHALL bring the check `<seq> [is | isn't] empty`. A list is empty when it has no element. A null, a text and a
+map have no such answer.
+
+#### Scenario: Lists with and without elements
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Background:
+      Given a lamp with {timer: []} -> $A
+      And a lamp with {timer: [{at: 18:00, days: [], note: null}]} -> $B
+
+    Scenario: no element
+      Then $A.timer is empty
+
+    Scenario: no element, in the opposite wording
+      Then $A.timer isn't empty
+
+    Scenario: an element
+      Then $B.timer isn't empty
+      And $B.timer[0].days is empty
+
+    Scenario: an element that is null
+      Given a lamp with {timer: [null]} -> $C
+      Then $C.timer is empty
+
+    Scenario: a null
+      Then $B.timer[0].note is empty
+
+    Scenario: a text
+      Then $B.timer[0].at isn't empty
+  ````
+- **WHEN** $S is run
+- **THEN** $S.results equals:
+  | scenario                            | result                                                                     | at                           |
+  |-------------------------------------|----------------------------------------------------------------------------|------------------------------|
+  | no element                          | passes                                                                     |                              |
+  | no element, in the opposite wording | isn't so                                                                   | $A.timer isn't empty         |
+  | an element                          | passes                                                                     |                              |
+  | an element that is null             | isn't so                                                                   | $C.timer is empty            |
+  | a null                              | "couldn't be answered: $B.timer[0].note is a null, and a seq belongs here" | "$B.timer[0].note is empty"  |
+  | a text                              | "couldn't be answered: $B.timer[0].at is a str, and a seq belongs here"    | "$B.timer[0].at isn't empty" |
+
+#### Scenario: What can't be empty
+- **GIVEN** a specification -> $S:
+  ````
+  scenarios: |
+    Scenario: a thing and a text
+      Given a lamp -> $A
+      Then $A is empty
+      And $A.label is empty
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                | word     | cause      |
+  |-------------------|----------|------------|
+  | $A is empty       | $A       | wrong kind |
+  | $A.label is empty | $A.label | wrong kind |
+
+#### Scenario: A vocabulary with the same words
+- **GIVEN** a vocabulary -> $V:
+  ````
+  name: boxes
+  version: v0
+  text: |
+    Kinds
+      box:
+    Checks
+      <box> [is | isn't] empty
+  ````
+- **AND** a specification -> $S:
+  ````
+  text: |
+    Feature: boxes
+      Uses:
+        data v0
+        boxes v0
+
+      Scenario: a box
+        Given a box -> $B
+        Then $B is empty
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at      | word | cause |
+  |---------|------|-------|
+  | "Uses:" |      | clash |
