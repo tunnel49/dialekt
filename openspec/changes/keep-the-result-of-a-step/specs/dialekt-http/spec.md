@@ -7,7 +7,7 @@ step, or to the end of the scenario, and answers everything else as it should. A
 without them the testbed closes the connection and says nothing.
 
 #### Scenario: The vocabulary that these scenarios are written in
-- **WHEN** the vocabulary "testbeds v0" is read as $v
+- **WHEN** the vocabulary "testbeds v0" is read -> $v
 - **THEN** $v equals:
   ````
   |
@@ -26,7 +26,7 @@ given, or a new thing with its properties. A word of another module, such as `eq
 there.
 
 #### Scenario: The five questions
-- **GIVEN** a testbed $T
+- **GIVEN** a testbed -> $T
 - **WHEN** $T answers for:
   ````
   |
@@ -37,13 +37,13 @@ there.
         rooms v0
 
       Scenario: two lamps
-        Given a room $R
-        And a lamp $A with watts 40 and label "Desk"
+        Given a room -> $R
+        And a lamp with {watts: 40, label: Desk} -> $A
         When $A is switched on
-        And $R gets a lamp $B with watts 60
-        And the label of $A is read as $label
+        And $R gets a lamp with {watts: 60} -> $B
+        And the label of $A is read -> $label
         Then $A is lit
-        And $R has a lamp with watts 60
+        And $R has a lamp with {watts: 60}
         And the watts of $B equals 60
         And $label equals "Desk"
   ````
@@ -104,7 +104,7 @@ there.
   | two lamps | passes | null |
 
 #### Scenario: A value arrives as the specification has it
-- **GIVEN** a testbed $T
+- **GIVEN** a testbed -> $T
 - **WHEN** $T answers for:
   ````
   |
@@ -114,12 +114,14 @@ there.
         lamps v0
 
       Scenario: a timer
-        Given a lamp $A with label "40" and timer:
+        Given a lamp -> $A:
           ```
-          - 09:30
-          - 2026-12-26
-          - [40, 40.5, true, null]
-          - {on: "yes", off: 9007199254740993}
+          label: "40"
+          timer:
+            - 09:30
+            - 2026-12-26
+            - [40, 40.5, true, null]
+            - {on: "yes", off: 9007199254740993}
           ```
         Then the timer of $A equals:
           ```
@@ -140,7 +142,7 @@ scenario has ended, also when a step stopped it. An end that the testbed can't m
 had failed it already: what it left behind could change the next one.
 
 #### Scenario: One scenario stops, and the next one begins
-- **GIVEN** a testbed $T
+- **GIVEN** a testbed -> $T
 - **WHEN** $T answers for:
   ````
   |
@@ -149,12 +151,12 @@ had failed it already: what it left behind could change the next one.
         lamps v0
 
       Scenario: dark
-        Given a lamp $A
+        Given a lamp -> $A
         Then $A is lit
         And $A isn't lit
 
       Scenario: lost
-        Given a lamp $B
+        Given a lamp -> $B
         When $B gets lost
         Then $B isn't lit
   ````
@@ -206,6 +208,104 @@ had failed it already: what it left behind could change the next one.
   | dark     | "isn't so"                               | $A is lit    |
   | lost     | "couldn't be answered: the lamp is lost" | $B isn't lit |
 
+### Requirement: Only what was asked for is an answer
+An answer SHALL be a JSON object that holds what the question asks for and nothing beside it, with status 200. Anything
+else is an error, never a yes, a no or an empty list. An `error` is one whatever the status, and its text is shown.
+
+#### Scenario: Replies that are answers
+- **WHEN** each reply is tried -> $outcomes:
+  | to                     | status | text                           |
+  |------------------------|--------|--------------------------------|
+  | $A is lit              | 200    | '{"so": true}'                 |
+  | $A isn't lit           | 200    | '{"so": true}'                 |
+  | $A isn't lit           | 200    | '{"so": false}'                |
+  | $R has a lamp          | 200    | '{"things": ["1"]}'            |
+  | $R has a lamp          | 200    | '{"things": []}'               |
+  | $R doesn't have a lamp | 200    | '{"things": []}'               |
+  | $A is switched on      | 200    | '{"done": true}'               |
+  | $A isn't lit           | 200    | '{"error": "the wire is cut"}' |
+  | $A isn't lit           | 500    | '{"error": "the wire is cut"}' |
+  | $A is switched on      | 200    | '{"error": "the wire is cut"}' |
+  | the end                | 200    | '{"error": "the wire is cut"}' |
+- **THEN** $outcomes equals:
+  ````
+  - passes
+  - isn't so
+  - passes
+  - passes
+  - isn't so
+  - passes
+  - passes
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be done
+  - couldn't be done
+  ````
+
+#### Scenario: Replies that aren't
+- **WHEN** each reply is tried -> $outcomes:
+  | to                       | status | text                                 |
+  |--------------------------|--------|--------------------------------------|
+  | $A isn't lit             | null   | null                                 |
+  | $A isn't lit             | 200    | ""                                   |
+  | $A isn't lit             | 200    | '<html>'                             |
+  | $A isn't lit             | 200    | '{}'                                 |
+  | $A isn't lit             | 200    | 'false'                              |
+  | $A isn't lit             | 200    | '{"so": null}'                       |
+  | $A isn't lit             | 200    | '{"so": "false"}'                    |
+  | $A isn't lit             | 200    | '{"value": false}'                   |
+  | $A isn't lit             | 200    | '{"so": false, "warning": "is dim"}' |
+  | $A isn't lit             | 200    | '{"so": false, "error": ""}'         |
+  | $A isn't lit             | 500    | '{"so": false}'                      |
+  | $A isn't lit             | 404    | '{"so": false}'                      |
+  | $R doesn't have a lamp   | 200    | '{}'                                 |
+  | $R doesn't have a lamp   | 200    | '{"things": null}'                   |
+  | $R doesn't have a lamp   | 200    | '{"so": false}'                      |
+  | the watts of $A equals 1 | 200    | '{"value": "1"}'                     |
+  | the watts of $A equals 1 | 200    | '{"thing": "1"}'                     |
+- **THEN** $outcomes equals:
+  ````
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  - couldn't be answered
+  ````
+
+#### Scenario: Nothing is taken for done
+- **WHEN** each reply is tried -> $outcomes:
+  | to                | status | text              |
+  |-------------------|--------|-------------------|
+  | $A is switched on | 200    | ""                |
+  | $A is switched on | 200    | '{}'              |
+  | $A is switched on | 200    | '{"done": false}' |
+  | $A is switched on | 200    | '{"value": null}' |
+  | $A is switched on | 200    | '{"thing": "1"}'  |
+  | the end           | 200    | ""                |
+  | the end           | 204    | ""                |
+- **THEN** $outcomes equals:
+  ````
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  ````
+
 ### Requirement: The testbed has the words that were approved
 A vocabulary SHALL come from a text that dialekt is given, never from the testbed, so that a person can approve it.
 Before anything runs, dialekt asks the testbed which words it has: each kind, each property after its kind, and each
@@ -213,19 +313,20 @@ pattern. If a vocabulary that was given has other words there, nothing runs and 
 that only the testbed has is left alone.
 
 #### Scenario: A testbed with other words
-- **GIVEN** a testbed $T with words:
+- **GIVEN** a testbed -> $T:
   ````
-  lamps v0:
-    - lamp
-    - lamp watts
-    - lamp colour
-    - lamp timer
-    - <lamp> is switched on
-    - <lamp> gets lost
-    - the label of <lamp> is read -> <str>
-    - <lamp> is lit
-  stage v0:
-    - lamp
+  words:
+    lamps v0:
+      - lamp
+      - lamp watts
+      - lamp colour
+      - lamp timer
+      - <lamp> is switched on
+      - <lamp> gets lost
+      - the label of <lamp> is read -> <str>
+      - <lamp> is lit
+    stage v0:
+      - lamp
   ````
 - **WHEN** $T answers for:
   ````
@@ -235,7 +336,7 @@ that only the testbed has is left alone.
         lamps v0
 
       Scenario: dark
-        Given a lamp $A
+        Given a lamp -> $A
         Then $A isn't lit
   ````
 - **THEN** the differences of $T equals:
