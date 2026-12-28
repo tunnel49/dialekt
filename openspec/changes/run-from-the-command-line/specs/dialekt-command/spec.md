@@ -20,7 +20,7 @@ The scenarios of this specification SHALL use one vocabulary beside the one for 
 these arguments, as a shell would divide them.
 
 #### Scenario: The vocabulary that these scenarios are written in
-- **WHEN** the vocabulary "commands v0" is read as $v
+- **WHEN** the vocabulary "commands v0" is read -> $v
 - **THEN** $v equals:
   ````
   |
@@ -39,48 +39,50 @@ vocabulary, with its name and version in the file's name. The status is 0 only i
 line of the output says how many do.
 
 #### Scenario: Every scenario passes
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  lamps.feature: |
-    Feature: lamps
-      Uses:
-        lamps v0
+  files:
+    lamps.feature: |
+      Feature: lamps
+        Uses:
+          lamps v0
 
-      Scenario: lit
-        Given a lamp $A
-        When $A is switched on
-        Then $A is lit
+        Scenario: lit
+          Given a lamp -> $A
+          When $A is switched on
+          Then $A is lit
 
-      Scenario: dark
-        Given a lamp $A
-        Then $A isn't lit
-  specs/rooms.feature: |
-    Feature: rooms
-      Uses:
-        lamps v0
-        rooms v0
+        Scenario: dark
+          Given a lamp -> $A
+          Then $A isn't lit
+    specs/rooms.feature: |
+      Feature: rooms
+        Uses:
+          lamps v0
+          rooms v0
 
-      Scenario: empty
-        Given a room $R
-        Then $R doesn't have a lamp
+        Scenario: empty
+          Given a room -> $R
+          Then $R doesn't have a lamp
   ````
-- **WHEN** in $F dialekt is run with "lamps.feature specs/rooms.feature --vocabularies words -- sh testbed" as $r
+- **WHEN** in $F dialekt is run with "lamps.feature specs/rooms.feature --vocabularies words -- sh testbed" -> $r
 - **THEN** the status of $r equals 0
 - **AND** the output of $r equals "3 of 3 scenarios pass"
 - **AND** the errors of $r equals ""
 
 #### Scenario: A specification that needs no testbed
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  sums.feature: |
-    Feature: sums
-      Uses:
-        data v0
+  files:
+    sums.feature: |
+      Feature: sums
+        Uses:
+          data v0
 
-      Scenario: one
-        Then 1 equals 1.0
+        Scenario: one
+          Then 1 equals 1.0
   ````
-- **WHEN** in $F dialekt is run with "sums.feature" as $r
+- **WHEN** in $F dialekt is run with "sums.feature" -> $r
 - **THEN** the status of $r equals 0
 - **AND** the output of $r equals "1 of 1 scenarios pass"
 
@@ -90,28 +92,29 @@ scenario, the step and the reason, with the values in the step if it wasn't so. 
 status is 1.
 
 #### Scenario: Two of three are stopped
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  lamps.feature: |
-    Feature: lamps
-      Uses:
-        data v0
-        lamps v0
+  files:
+    lamps.feature: |
+      Feature: lamps
+        Uses:
+          data v0
+          lamps v0
 
-      Scenario: moved
-        Given a lamp $A with label "Desk"
-        Then the label of $A equals "Sofa"
+        Scenario: moved
+          Given a lamp with {label: Desk} -> $A
+          Then the label of $A equals "Sofa"
 
-      Scenario: lost
-        Given a lamp $A
-        When $A gets lost
-        Then $A isn't lit
+        Scenario: lost
+          Given a lamp -> $A
+          When $A gets lost
+          Then $A isn't lit
 
-      Scenario: dark
-        Given a lamp $A
-        Then $A isn't lit
+        Scenario: dark
+          Given a lamp -> $A
+          Then $A isn't lit
   ````
-- **WHEN** in $F dialekt is run with "lamps.feature --vocabularies words -- sh testbed" as $r
+- **WHEN** in $F dialekt is run with "lamps.feature --vocabularies words -- sh testbed" -> $r
 - **THEN** the status of $r equals 1
 - **AND** the output of $r equals:
   ````
@@ -129,34 +132,35 @@ read or has a mistake, or if the testbed doesn't have the words of the vocabular
 the errors have every reason, and there is no output.
 
 #### Scenario: Mistakes in two specifications
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  dark.feature: |
-    Feature: dark
-      Uses:
-        lamps v0
+  files:
+    dark.feature: |
+      Feature: dark
+        Uses:
+          lamps v0
 
-      Scenario: dark
-        Given a lamp $A
-        Then $A isn't lit
-  lit.feature: |
-    Feature: lit
-      Uses:
-        lamps v0
+        Scenario: dark
+          Given a lamp -> $A
+          Then $A isn't lit
+    lit.feature: |
+      Feature: lit
+        Uses:
+          lamps v0
 
-      Scenario: lit
-        Given a lamp $A
-        Then $A is litt
-        And $B is lit
-  old.feature: |
-    Feature: old
-      Uses:
-        lamps v9
+        Scenario: lit
+          Given a lamp -> $A
+          Then $A is litt
+          And $B is lit
+    old.feature: |
+      Feature: old
+        Uses:
+          lamps v9
 
-      Scenario: old
-        Then 1 equals 1
+        Scenario: old
+          Then 1 equals 1
   ````
-- **WHEN** in $F dialekt is run with "dark.feature lit.feature old.feature --vocabularies words -- sh testbed" as $r
+- **WHEN** in $F dialekt is run with "dark.feature lit.feature old.feature --vocabularies words -- sh testbed" -> $r
 - **THEN** the status of $r equals 2
 - **AND** the output of $r equals ""
 - **AND** the errors of $r equals:
@@ -168,20 +172,21 @@ the errors have every reason, and there is no output.
   ````
 
 #### Scenario: A testbed with other words
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  words/doors-v0.txt: |
-    Kinds
-      door:
-  sums.feature: |
-    Feature: sums
-      Uses:
-        data v0
+  files:
+    words/doors-v0.txt: |
+      Kinds
+        door:
+    sums.feature: |
+      Feature: sums
+        Uses:
+          data v0
 
-      Scenario: one
-        Then 1 equals 1
+        Scenario: one
+          Then 1 equals 1
   ````
-- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh testbed" as $r
+- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh testbed" -> $r
 - **THEN** the status of $r equals 2
 - **AND** the output of $r equals ""
 - **AND** the errors of $r equals:
@@ -198,20 +203,21 @@ has ended. If it ends before it gave an address, nothing runs. If it ends badly 
 scenario passes.
 
 #### Scenario: Testbeds that don't start
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  sums.feature: |
-    Feature: sums
-      Uses:
-        data v0
+  files:
+    sums.feature: |
+      Feature: sums
+        Uses:
+          data v0
 
-      Scenario: one
-        Then 1 equals 1
-  broken: |
-    exit 3
+        Scenario: one
+          Then 1 equals 1
+    broken: |
+      exit 3
   ````
-- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh broken" as $broken
-- **AND** in $F dialekt is run with "sums.feature --vocabularies words -- ./nothing" as $nothing
+- **WHEN** in $F dialekt is run with "sums.feature --vocabularies words -- sh broken" -> $broken
+- **AND** in $F dialekt is run with "sums.feature --vocabularies words -- ./nothing" -> $nothing
 - **THEN** the status of $broken equals 2
 - **AND** the output of $broken equals ""
 - **AND** the errors of $broken equals "the testbed ended before it gave its address: exit status: 3"
@@ -219,21 +225,22 @@ scenario passes.
 - **AND** the errors of $nothing equals "the testbed doesn't start: ./nothing: No such file or directory (os error 2)"
 
 #### Scenario: A testbed that ends badly
-- **GIVEN** a folder $F with files:
+- **GIVEN** a folder -> $F:
   ````
-  dark.feature: |
-    Feature: dark
-      Uses:
-        lamps v0
+  files:
+    dark.feature: |
+      Feature: dark
+        Uses:
+          lamps v0
 
-      Scenario: dark
-        Given a lamp $A
-        Then $A isn't lit
-  leaky: |
-    sh testbed
-    exit 3
+        Scenario: dark
+          Given a lamp -> $A
+          Then $A isn't lit
+    leaky: |
+      sh testbed
+      exit 3
   ````
-- **WHEN** in $F dialekt is run with "dark.feature --vocabularies words -- sh leaky" as $r
+- **WHEN** in $F dialekt is run with "dark.feature --vocabularies words -- sh leaky" -> $r
 - **THEN** the status of $r equals 1
 - **AND** the output of $r equals "1 of 1 scenarios pass"
 - **AND** the errors of $r equals "the testbed didn't end well: exit status: 3"
@@ -243,10 +250,10 @@ Without a specification, with a word that begins with a dash and isn't known, or
 the testbed, nothing SHALL run. The status is 2 and the errors show how the command is written.
 
 #### Scenario: Commands that aren't
-- **GIVEN** a folder $F
-- **WHEN** in $F dialekt is run with "" as $empty
-- **AND** in $F dialekt is run with "a.feature --fast" as $unknown
-- **AND** in $F dialekt is run with "a.feature --vocabularies words" as $half
+- **GIVEN** a folder -> $F
+- **WHEN** in $F dialekt is run with "" -> $empty
+- **AND** in $F dialekt is run with "a.feature --fast" -> $unknown
+- **AND** in $F dialekt is run with "a.feature --vocabularies words" -> $half
 - **THEN** the status of $empty equals 2
 - **AND** the status of $unknown equals 2
 - **AND** the status of $half equals 2
