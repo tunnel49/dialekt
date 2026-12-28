@@ -89,6 +89,10 @@ pub enum Part {
         new: bool,
         block: bool,
     },
+    /// The name that a step gives to its result.
+    Named,
+    /// The properties of the new thing, as a block under the step.
+    Properties,
 }
 
 #[derive(Debug)]
@@ -99,6 +103,8 @@ pub struct Pattern {
     pub text: String,
     pub says: Vec<Part>,
     pub opposite: Option<Vec<Part>>,
+    /// The type or the kind of the result that an action gives.
+    pub gives: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -152,6 +158,7 @@ pub fn words(text: &str) -> Vec<&str> {
         let whole = match first {
             '<' => rest.find('>').map(|i| i + 1),
             '"' => end_of_quotes(rest),
+            '{' => crate::map::end(rest),
             MARK => Some(
                 rest[1..]
                     .find(|c: char| !c.is_alphanumeric())
@@ -337,6 +344,26 @@ fn pattern(kinds: &Kinds, listed: &Listed, section: &str, entry: &str) -> Result
         return clash(format!("{entry:?} begins as a step that names its vocabulary"));
     }
     let read = |text: &str| parts(kinds, listed.listed_as, entry, text);
+    if let Some((says, gives)) = entry.split_once(" -> ") {
+        let gives = gives.strip_prefix('<').and_then(|g| g.strip_suffix('>'));
+        let Some(gives) = gives.filter(|_| section == "Actions" && !entry.contains(['[', ']'])) else {
+            return clash(format!(
+                "{entry:?}: an arrow stands only before the last <type> of an action"
+            ));
+        };
+        let gives = known(kinds, listed.listed_as, gives)?;
+        let says = read(says)?;
+        if says.iter().any(is_new) {
+            return clash(format!("{entry:?} gives a thing and introduces one"));
+        }
+        return Ok(Pattern {
+            vocabulary: listed.vocabulary,
+            text: entry.to_string(),
+            says,
+            opposite: None,
+            gives: Some(gives),
+        });
+    }
     let (says, opposite) = match entry.split_once('[') {
         None => (read(entry)?, None),
         Some((before, rest)) => {
@@ -356,6 +383,11 @@ fn pattern(kinds: &Kinds, listed: &Listed, section: &str, entry: &str) -> Result
         }
     };
     for wording in [Some(&says), opposite.as_ref()].into_iter().flatten() {
+        if wording.iter().any(is_new_value) {
+            return clash(format!(
+                "{entry:?}: only a thing is new, and a value is what an action gives: -> <type>"
+            ));
+        }
         let new: Vec<usize> = (0..wording.len()).filter(|i| is_new(&wording[*i])).collect();
         if new.len() > 1 {
             return clash(format!("{entry:?} has more than one <new …>"));
@@ -371,9 +403,33 @@ fn pattern(kinds: &Kinds, listed: &Listed, section: &str, entry: &str) -> Result
     Ok(Pattern {
         vocabulary: listed.vocabulary,
         text: entry.to_string(),
+        gives: says.iter().filter(|_| section == "Actions").find_map(|p| match p {
+            Part::Place { kind, new: true, .. } => Some(kind.clone()),
+            _ => None,
+        }),
         says,
         opposite,
     })
+}
+
+/// All that a step can add to a pattern: a name for what it gives, and the properties of a new thing as a block.
+pub fn forms(says: &[Part], gives: bool) -> Vec<Vec<Part>> {
+    let new = says.iter().any(is_new);
+    let colon = says.iter().any(|p| matches!(p, Part::Place { block: true, .. }));
+    let mut all = vec![says.to_vec()];
+    if gives || new {
+        let at = says.len() - if colon { 2 } else { 0 };
+        let mut named = says.to_vec();
+        named.splice(at..at, [Part::Word("->".to_string()), Part::Named]);
+        all.push(named);
+    }
+    if new && !colon {
+        for mut form in all.clone() {
+            form.extend([Part::Word(":".to_string()), Part::Properties]);
+            all.push(form);
+        }
+    }
+    all
 }
 
 fn is_new(part: &Part) -> bool {
@@ -393,7 +449,7 @@ fn parts(kinds: &Kinds, listed_as: &str, entry: &str, text: &str) -> Result<Vec<
             if *word == ":" && !(i + 2 == words.len() && words[i + 1].starts_with('<')) {
                 return clash(format!("{entry:?}: a colon stands only before a last <type>"));
             }
-            if word.starts_with(MARK) || word.contains(['[', ']', '|']) {
+            if word.starts_with(MARK) || word.contains(['[', ']', '|', '{', '}']) || *word == "->" {
                 return clash(format!("{entry:?}: {word:?} can't stand in a pattern"));
             }
             parts.push(Part::Word(word.to_string()));

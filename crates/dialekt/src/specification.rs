@@ -249,6 +249,9 @@ fn scenario<'a>(
                     });
                 }
                 unsure.extend(words(&s.text));
+                // It may have given a result.
+                unsure.push("$result");
+                names.remove(RESULT);
             }
         }
     }
@@ -262,6 +265,9 @@ fn scenario<'a>(
         steps: read,
     }
 }
+
+/// The name that the latest result has.
+pub const RESULT: &str = "result";
 
 fn does_something(step: &Node) -> bool {
     matches!(step.form, Form::New | Form::Do)
@@ -293,21 +299,25 @@ fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut N
             "a step under Then checks something, and this one does something",
         ));
     }
-    for new in node
-        .args
-        .iter()
-        .chain([&node])
-        .filter(|n| n.form == Form::New && !n.name.is_empty())
-    {
-        if names.contains_key(&new.name) {
-            let word = format!("{MARK}{}", new.name);
+    if !node.named.is_empty() {
+        let word = format!("{MARK}{}", node.named);
+        if node.named == RESULT || names.contains_key(&node.named) {
             return Err(Mistake::new(
                 Cause::TakenName,
                 &word,
                 format!("the name {word} is given already"),
             ));
         }
-        names.insert(new.name.clone(), new.kind.clone());
+        let found = node.args.last().filter(|_| node.form == Form::Find).map(|a| &a.kind);
+        names.extend(
+            node.gives
+                .as_ref()
+                .or(found)
+                .map(|kind| (node.named.clone(), kind.clone())),
+        );
+    }
+    if let Some(gives) = &node.gives {
+        names.insert(RESULT.to_string(), gives.clone());
     }
     Ok(node)
 }
