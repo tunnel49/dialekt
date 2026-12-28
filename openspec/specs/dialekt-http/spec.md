@@ -325,6 +325,22 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
   - couldn't be done
   ````
 
+#### Scenario: Another result than the vocabulary says
+- **WHEN** each reply is tried -> $outcomes:
+  | to                      | status | text              |
+  |-------------------------|--------|-------------------|
+  | the label of $A is read | 200    | '{"done": true}'  |
+  | the label of $A is read | 200    | '{"value": 40}'   |
+  | the label of $A is read | 200    | '{"value": null}' |
+  | the label of $A is read | 200    | '{"thing": "1"}'  |
+- **THEN** $outcomes equals:
+  ````
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  - couldn't be done
+  ````
+
 ### Requirement: The testbed has the words that were approved
 A vocabulary SHALL come from a text that dialekt is given, never from the testbed, so that a person can approve it.
 Before anything runs, dialekt asks the testbed which words it has: each kind, each property after its kind, and each

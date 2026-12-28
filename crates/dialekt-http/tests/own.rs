@@ -225,7 +225,7 @@ fn tried(row: &Value) -> Value {
     let to = row["to"].as_str().unwrap();
     let step = match to {
         "the end" => "Then $A isn't lit".to_string(),
-        "$A is switched on" => format!("When {to}\n    Then $A is lit"),
+        "$A is switched on" | "the label of $A is read" => format!("When {to}\n    Then $A is lit"),
         _ => format!("Then {to}"),
     };
     let text = format!("{USES}    Given a lamp -> $A\n    And a room -> $R\n    {step}\n");
