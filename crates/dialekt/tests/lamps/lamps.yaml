@@ -2,23 +2,23 @@ language: lamps
 version: v0
 about: Lamps that can be switched on.
 kinds:
-  lamp:
+  - name: lamp
     means: Something that shines when it is switched on.
     fields: {watts: number, label: str, timer: seq}
     calls: add_lamp(watts, label, timer)
     reads: read_lamp(lamp, field)
 actions:
-  <lamp> is switched on:
+  - sentence: <lamp> is switched on
     means: It is lit from then on.
     calls: switch_on(lamp)
-  <lamp> gets lost:
+  - sentence: <lamp> gets lost
     means: It can't be asked or switched on any more.
     calls: lose(lamp)
-  the label of <lamp> is read:
-    means: Gives the text on it.
+  - sentence: the label of <lamp> is read
     gives: str
+    means: Gives the text on it.
     calls: read_label(lamp)
 checks:
-  <lamp> [is | isn't] lit:
+  - sentence: <lamp> [is | isn't] lit
     means: It has been switched on.
     calls: is_lit(lamp)

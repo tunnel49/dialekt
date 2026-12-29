@@ -2,12 +2,12 @@ language: dialekt
 version: v0
 about: The language itself, and what it makes of a specification.
 kinds:
-  vocabulary:
+  - name: vocabulary
     means: A page in YAML, with the code behind it.
     fields: {text: str, entries: str, functions: seq, flaws: seq}
     calls: add_vocabulary(text, entries, functions, flaws)
     reads: read_vocabulary(vocabulary, field)
-  specification:
+  - name: specification
     means: A text that dialekt reads and runs.
     fields:
       text: str
@@ -20,31 +20,31 @@ kinds:
     calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
     reads: read_specification(specification, field)
 actions:
-  the vocabulary <str> is read:
-    means: Gives its page.
+  - sentence: the vocabulary <str> is read
     gives: map
+    means: Gives its page.
     calls: read_page(str)
-  each page is read:
-    means: Gives the first flaw of each.
-    block: seq
+  - sentence: each page is read
+    takes: seq
     gives: seq
+    means: Gives the first flaw of each.
     calls: read_pages(seq)
-  <specification> is read:
+  - sentence: <specification> is read
     means: Its mistakes are found, and nothing runs.
     calls: check(specification)
-  <specification> is run:
+  - sentence: <specification> is run
     means: Its scenarios run, if there is no mistake in it.
     calls: run(specification)
 checks:
-  <vocabulary> [is | isn't] sound:
+  - sentence: <vocabulary> [is | isn't] sound
     means: dialekt can use it.
     calls: is_sound(vocabulary)
-  <specification> [is | isn't] refused:
+  - sentence: <specification> [is | isn't] refused
     means: It has a mistake.
     calls: is_refused(specification)
-  <specification> [passes | doesn't pass]:
+  - sentence: <specification> [passes | doesn't pass]
     means: All its scenarios pass.
     calls: passes(specification)
-  <specification> runs <int> steps:
+  - sentence: <specification> runs <int> steps
     means: So many steps were run in all.
     calls: runs_steps(specification, int)

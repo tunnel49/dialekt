@@ -2,16 +2,16 @@ language: rooms
 version: v0
 about: Rooms and the lamps in them.
 kinds:
-  room:
+  - name: room
     means: A place that has the lamps it got.
     fields: {label: str}
     calls: add_room(label)
     reads: read_room(room, field)
 actions:
-  <room> gets <new lamp>:
+  - sentence: <room> gets <new lamp>
     means: The lamp is in the room from then on.
     calls: put_lamp(room, lamp)
 checks:
-  <room> [has | doesn't have] <new lamp>:
+  - sentence: <room> [has | doesn't have] <new lamp>
     means: The room got a lamp with these properties.
     calls: find_lamps(room, lamp)

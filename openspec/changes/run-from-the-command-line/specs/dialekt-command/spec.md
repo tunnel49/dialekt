@@ -27,23 +27,23 @@ these arguments, as a shell would divide them.
   version: v0
   about: Running dialekt from the command line.
   kinds:
-    folder:
+    - name: folder
       means: Some files, in a folder of their own.
       fields: {files: map}
       calls: add_folder(files)
       reads: read_folder(folder, field)
-    run:
+    - name: run
       means: What came of running dialekt once.
       fields: {status: int, output: str, errors: str}
       reads: read_run(run, field)
   actions:
-    the vocabulary <str> is read:
-      means: Gives its page.
+    - sentence: the vocabulary <str> is read
       gives: map
+      means: Gives its page.
       calls: read_page(str)
-    in <folder> dialekt is run with <str>:
-      means: Its arguments are divided as a shell would do it.
+    - sentence: in <folder> dialekt is run with <str>
       gives: run
+      means: Its arguments are divided as a shell would do it.
       calls: run_dialekt(folder, str)
   ````
 
@@ -195,7 +195,7 @@ the errors have every reason, and there is no output.
       version: v0
       about: Doors that open.
       kinds:
-        door:
+        - name: door
           means: Something to go through.
           calls: add_door()
     sums.feature: |

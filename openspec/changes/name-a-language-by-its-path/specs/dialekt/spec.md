@@ -1,10 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: A domain brings a vocabulary
-A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, `values`, `kinds`, `actions` and
-`checks`. A kind has `fields`, its properties. An action or a check is a sentence. In it, `<lamp>` points at a thing,
-`<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite. `block` says what stands under the
-step, and `gives` what an action gives. A kind that is brought twice, or used and not brought, is refused.
+A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, and lists of `values`, `kinds`,
+`actions` and `checks`. A value or a kind has a `name`, and a kind has `fields`. An action or a check has a `sentence`.
+In it, `<lamp>` points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite.
+`takes` says what stands under the step, and `gives` what an action gives. A kind that is brought twice, or used and not
+brought, is refused.
 
 #### Scenario: The vocabularies that the examples use
 - **WHEN** the vocabulary "lamps v0" is read -> $l
@@ -14,24 +15,24 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Lamps that can be switched on.
   kinds:
-    lamp:
+    - name: lamp
       means: Something that shines when it is switched on.
       fields: {watts: number, label: str, timer: seq}
       calls: add_lamp(watts, label, timer)
       reads: read_lamp(lamp, field)
   actions:
-    <lamp> is switched on:
+    - sentence: <lamp> is switched on
       means: It is lit from then on.
       calls: switch_on(lamp)
-    <lamp> gets lost:
+    - sentence: <lamp> gets lost
       means: It can't be asked or switched on any more.
       calls: lose(lamp)
-    the label of <lamp> is read:
-      means: Gives the text on it.
+    - sentence: the label of <lamp> is read
       gives: str
+      means: Gives the text on it.
       calls: read_label(lamp)
   checks:
-    <lamp> [is | isn't] lit:
+    - sentence: <lamp> [is | isn't] lit
       means: It has been switched on.
       calls: is_lit(lamp)
   ````
@@ -42,17 +43,17 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Rooms and the lamps in them.
   kinds:
-    room:
+    - name: room
       means: A place that has the lamps it got.
       fields: {label: str}
       calls: add_room(label)
       reads: read_room(room, field)
   actions:
-    <room> gets <new lamp>:
+    - sentence: <room> gets <new lamp>
       means: The lamp is in the room from then on.
       calls: put_lamp(room, lamp)
   checks:
-    <room> [has | doesn't have] <new lamp>:
+    - sentence: <room> [has | doesn't have] <new lamp>
       means: The room got a lamp with these properties.
       calls: find_lamps(room, lamp)
   ````
@@ -63,22 +64,22 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Coloured lamps on a stage.
   kinds:
-    lamp:
+    - name: lamp
       means: Something that shines when it is switched on.
       fields: {colour: str, spot: map}
       calls: add_lamp(colour, spot)
       reads: read_lamp(lamp, field)
-    rig:
+    - name: rig
       means: What a lamp hangs from.
       fields: {front: lamp}
       calls: add_rig(front)
       reads: read_rig(rig, field)
   actions:
-    <lamp> is switched on:
+    - sentence: <lamp> is switched on
       means: It is lit from then on.
       calls: switch_on(lamp)
   checks:
-    <lamp> [is | isn't] lit:
+    - sentence: <lamp> [is | isn't] lit
       means: It has been switched on.
       calls: is_lit(lamp)
   ````
@@ -89,14 +90,14 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Values, and how they compare.
   checks:
-    <one:value> [equals | doesn't equal] <other:value>:
+    - sentence: <one:value> [equals | doesn't equal] <other:value>
       means: Both are the same, piece by piece.
       calls: equals(one, other)
-    <one:value> [equals | doesn't equal]:
+    - sentence: <one:value> [equals | doesn't equal]
+      takes: other:value
       means: Both are the same, piece by piece.
-      block: other:value
       calls: equals(one, other)
-    <seq> [is | isn't] empty:
+    - sentence: <seq> [is | isn't] empty
       means: It has no element.
       calls: is_empty(seq)
   ````
@@ -109,16 +110,16 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: The language itself, and what it makes of a specification.
   values:
-    root:
+    - name: root
       means: The folder where paths begin, or the reason why there is none.
       fields: {path: str, reason: str}
   kinds:
-    vocabulary:
+    - name: vocabulary
       means: A page in YAML, with the code behind it.
       fields: {text: str, entries: str, functions: seq, flaws: seq}
       calls: add_vocabulary(text, entries, functions, flaws)
       reads: read_vocabulary(vocabulary, field)
-    specification:
+    - name: specification
       means: A text that dialekt reads and runs.
       fields:
         text: str
@@ -130,51 +131,51 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
         lines: seq
       calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
       reads: read_specification(specification, field)
-    folder:
+    - name: folder
       means: Files and links by their paths, in a folder of their own.
       fields: {files: map, links: map, root: str}
       calls: add_folder(files, links, root)
   actions:
-    the vocabulary <str> is read:
-      means: Gives its page.
+    - sentence: the vocabulary <str> is read
       gives: map
+      means: Gives its page.
       calls: read_page(str)
-    each page is read:
-      means: Gives the first flaw of each.
-      block: seq
+    - sentence: each page is read
+      takes: seq
       gives: seq
+      means: Gives the first flaw of each.
       calls: read_pages(seq)
-    <specification> is read:
+    - sentence: <specification> is read
       means: Its mistakes are found, and nothing runs.
       calls: check(specification)
-    <specification> is run:
+    - sentence: <specification> is run
       means: Its scenarios run, if there is no mistake in it.
       calls: run(specification)
-    <specification> is read in <folder>:
+    - sentence: <specification> is read in <folder>
       means: It is read, and paths begin at the root of the folder, or at the folder itself if it has none.
       calls: check_in(specification, folder)
-    <specification> is run in <folder>:
+    - sentence: <specification> is run in <folder>
       means: It is run, and paths begin in the same place.
       calls: run_in(specification, folder)
-    the root is looked for from <str> in <folder>:
+    - sentence: the root is looked for from <str> in <folder>
+      gives: root
       means: Nobody has given a root, and dialekt starts at this path.
-      gives: root
       calls: find_root(str, folder)
-    the root <given:str> is given at <str> in <folder>:
-      means: Somebody has given that root, and dialekt starts at this path.
+    - sentence: the root <given:str> is given at <str> in <folder>
       gives: root
+      means: Somebody has given that root, and dialekt starts at this path.
       calls: give_root(given, str, folder)
   checks:
-    <vocabulary> [is | isn't] sound:
+    - sentence: <vocabulary> [is | isn't] sound
       means: dialekt can use it.
       calls: is_sound(vocabulary)
-    <specification> [is | isn't] refused:
+    - sentence: <specification> [is | isn't] refused
       means: It has a mistake.
       calls: is_refused(specification)
-    <specification> [passes | doesn't pass]:
+    - sentence: <specification> [passes | doesn't pass]
       means: All its scenarios pass.
       calls: passes(specification)
-    <specification> runs <int> steps:
+    - sentence: <specification> runs <int> steps
       means: So many steps were run in all.
       calls: runs_steps(specification, int)
   ````
@@ -271,11 +272,11 @@ any step is read.
     version: v0
     about: Lights to carry.
     kinds:
-      torch:
+      - name: torch
         means: A light to carry.
         calls: add_torch()
     actions:
-      <torch> is switched on:
+      - sentence: <torch> is switched on
         means: It is lit from then on.
         calls: switch_on(torch)
   ````
@@ -341,15 +342,15 @@ page, as `data v0` is.
       language: torches
       about: Lights to carry.
       kinds:
-        torch:
+        - name: torch
           means: A light to carry.
           calls: add_torch()
       actions:
-        <torch> is lit up:
+        - sentence: <torch> is lit up
           means: It burns from then on.
           calls: light(torch)
       checks:
-        <torch> [burns | doesn't burn]:
+        - sentence: <torch> [burns | doesn't burn]
           means: It has been lit up.
           calls: burns(torch)
   ````
