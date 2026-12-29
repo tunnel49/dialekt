@@ -14,8 +14,8 @@ which body, and what was answered. A body or an answer is JSON, and is written h
 has results, as in dialekt's own specification.
 
 Uses:
-  /dialekt/data.yaml
-  /dialekt/testbeds.yaml
+  /dialekt/dsl/data.yaml
+  /dialekt/dsl/testbeds.yaml
 
 ## Requirements
 

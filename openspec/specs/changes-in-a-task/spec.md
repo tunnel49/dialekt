@@ -19,8 +19,8 @@ it is, and one of these causes:
 - stray line: a line that isn't what belongs in its place.
 
 Uses:
-  /dialekt/data.yaml
-  /dialekt/changes.yaml
+  /dialekt/dsl/data.yaml
+  /dialekt/dsl/changes.yaml
 
 ## Requirements
 

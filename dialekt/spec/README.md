@@ -8,7 +8,7 @@ that led to it. Its README says what the area is about.
 - [testbeds](testbeds/README.md): asking a program in any language
 - [gherkin](gherkin/README.md): reading Gherkin
 
-The languages that the features are written in are in the folder [dialekt](../dialekt), beside this one. An area can use
+The languages that the features are written in are in the folder [dsl](../dsl), beside this one. An area can use
 several of them, and a language can be used in several areas, and in other repositories.
 
 While `openspec/` is there, a comment above each scenario names the one that it came from, and both sides are run. A

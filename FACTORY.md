@@ -6,7 +6,7 @@ specification.
 
 - `crates/dialekt` is the language, and `crates/dialekt-http` asks modules in other languages for it.
   `crates/dialekt-command` is the command `dialekt`. `crates/gherkin` reads Gherkin, and knows nothing about dialekt.
-  `specs/` says what they do, in the languages in `dialekt/`.
+  `dialekt/spec/` says what they do, in the languages in `dialekt/dsl/`.
 - Rust. Run the tests with `cargo test --workspace`, and check with
   `cargo clippy --workspace --all-targets -- --deny warnings` and `cargo fmt --all --check`.
 - Keep the Rust plain and small, and add no package: the code is to be written again in another language one day. What

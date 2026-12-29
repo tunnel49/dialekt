@@ -1,4 +1,5 @@
-//! dialekt runs its own specification, the features in specs/dialekt. The code behind the words of `dialekt v0` is here.
+//! dialekt runs its own specification, the features in dialekt/spec/dialekt.
+//! The code behind the words of `dialekt v0` is here.
 //! What dialekt can't notice about itself is in outside.rs.
 
 use std::collections::BTreeMap;
@@ -14,7 +15,7 @@ use yaml_serde::{Mapping, Value};
 mod lamps;
 use lamps::lamps;
 
-const PAGE: &str = include_str!("../../../dialekt/dialekt.yaml");
+const PAGE: &str = include_str!("../../../dialekt/dsl/dialekt.yaml");
 
 /// The functions that `dialekt v0` calls: about specifications, vocabularies, mistakes and results.
 fn itself() -> Code<Desk> {
@@ -409,7 +410,7 @@ fn passes(path: &Path, scenario: &str) {
 
 #[test]
 fn it_runs_its_own_specification() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../specs/dialekt");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dialekt/spec/dialekt");
     let files = std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path());
     let features: Vec<PathBuf> = files
         .filter(|f| f.extension().is_some_and(|e| e == "feature"))

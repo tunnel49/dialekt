@@ -11,8 +11,8 @@ Feature: testbeds
   for has results, as in dialekt's own specification.
 
   Uses:
-    /dialekt/data.yaml
-    /dialekt/testbeds.yaml
+    /dialekt/dsl/data.yaml
+    /dialekt/dsl/testbeds.yaml
 
   Rule: The vocabulary of testbeds
     The scenarios of this specification SHALL use one vocabulary beside the one for data. "Answers for" runs a

@@ -1,11 +1,11 @@
-//! Runs specs/changes/changes.feature. The code behind the words of `changes v0` is here.
+//! Runs dialekt/spec/changes/changes.feature. The code behind the words of `changes v0` is here.
 
 use std::path::Path;
 
 use dialekt::{Code, Data, Module, Part, change, run_in, texts};
 use yaml_serde::{Mapping, Value};
 
-const PAGE: &str = include_str!("../../../dialekt/changes.yaml");
+const PAGE: &str = include_str!("../../../dialekt/dsl/changes.yaml");
 
 /// The functions that `changes v0` calls. A specification is known by its place in the list.
 fn changes() -> Code<Vec<String>> {
@@ -60,7 +60,7 @@ fn passes(path: &str, scenario: &str) {
 
 #[test]
 fn it_runs_the_specification_of_changes() {
-    passes("specs/changes/changes.feature", "    Scenario: ");
+    passes("dialekt/spec/changes/changes.feature", "    Scenario: ");
 }
 
 // Until openspec/ is gone, both are run.

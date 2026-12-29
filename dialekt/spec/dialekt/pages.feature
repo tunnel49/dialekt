@@ -2,8 +2,8 @@ Feature: pages
   Says what a language's page holds, and when it has a flaw. What all these features share is in [README.md](README.md).
 
   Uses:
-    /dialekt/data.yaml
-    /dialekt/dialekt.yaml
+    /dialekt/dsl/data.yaml
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A domain brings a vocabulary
     A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, and lists of `values`, `kinds`,

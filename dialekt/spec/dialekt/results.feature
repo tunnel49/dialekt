@@ -3,8 +3,8 @@ Feature: results
   is in [README.md](README.md).
 
   Uses:
-    /dialekt/data.yaml
-    /dialekt/dialekt.yaml
+    /dialekt/dsl/data.yaml
+    /dialekt/dsl/dialekt.yaml
 
   Rule: The latest result is $result
     An action that gives a result, and a step that introduces a thing, SHALL leave it under the name `$result`, which

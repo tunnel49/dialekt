@@ -1,4 +1,4 @@
-//! Nothing is lost on the way from openspec/specs to specs. This goes away with openspec/.
+//! Nothing is lost on the way from openspec/specs to dialekt/spec. This goes away with openspec/.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -31,15 +31,18 @@ fn every_scenario_in_openspec_has_a_successor() {
         old.extend(names.map(|name| format!("{spec} / {name}")));
     }
     let mut named = BTreeSet::new();
-    for (_, text) in texts("specs") {
+    for (_, text) in texts("dialekt/spec") {
         let comments = text.lines().filter_map(|l| l.trim().strip_prefix(FROM));
         named.extend(comments.map(str::to_string));
     }
     let lost: Vec<_> = old.difference(&named).collect();
-    assert!(lost.is_empty(), "no scenario in specs/ came from these: {lost:#?}");
+    assert!(
+        lost.is_empty(),
+        "no scenario in dialekt/spec/ came from these: {lost:#?}"
+    );
     let gone: Vec<_> = named.difference(&old).collect();
     assert!(
         gone.is_empty(),
-        "a comment in specs/ names these, and they aren't there: {gone:#?}"
+        "a comment in dialekt/spec/ names these, and they aren't there: {gone:#?}"
     );
 }

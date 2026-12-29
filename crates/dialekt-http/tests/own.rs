@@ -15,7 +15,7 @@ use yaml_serde::Value;
 #[path = "../../dialekt/tests/lamps/mod.rs"]
 mod lamps;
 
-const PAGE: &str = include_str!("../../../dialekt/testbeds.yaml");
+const PAGE: &str = include_str!("../../../dialekt/dsl/testbeds.yaml");
 
 const USES: &str = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n  Scenario: x\n";
 
@@ -279,7 +279,7 @@ impl Beds {
 }
 
 fn specification() -> String {
-    std::fs::read_to_string(root().join("specs/testbeds/testbeds.feature")).unwrap()
+    std::fs::read_to_string(root().join("dialekt/spec/testbeds/testbeds.feature")).unwrap()
 }
 
 /// Where the paths under its `Uses:` begin.

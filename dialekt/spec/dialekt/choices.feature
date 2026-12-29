@@ -3,8 +3,8 @@ Feature: choices
   [README.md](README.md).
 
   Uses:
-    /dialekt/data.yaml
-    /dialekt/dialekt.yaml
+    /dialekt/dsl/data.yaml
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A choice is one of some words
     A `choice` under `values` SHALL list the words that can stand at its place, each with the value that the function

@@ -3,8 +3,8 @@ Feature: runs
   [README.md](README.md).
 
   Uses:
-    /dialekt/data.yaml
-    /dialekt/dialekt.yaml
+    /dialekt/dsl/data.yaml
+    /dialekt/dsl/dialekt.yaml
 
   Rule: Every scenario runs on its own
     Every scenario SHALL run in a domain made for it, with no thing or name from another scenario. The steps of the

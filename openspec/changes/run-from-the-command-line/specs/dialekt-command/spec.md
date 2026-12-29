@@ -10,8 +10,8 @@ A run has an exit status, an output, and errors, which are what it writes to sta
 line isn't part of either.
 
 Uses:
-  /dialekt/data.yaml
-  /dialekt/commands.yaml
+  /dialekt/dsl/data.yaml
+  /dialekt/dsl/commands.yaml
 
 ## ADDED Requirements
 
