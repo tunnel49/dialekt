@@ -25,6 +25,7 @@ Feature: changes
     at.
 
     # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
+    @task_29
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "changes v0" is read -> $v
       Then $v equals:
@@ -60,6 +61,7 @@ Feature: changes
     own marks. A rule that goes away takes its scenarios with it.
 
     # From OpenSpec: changes-in-a-task / One of each
+    @task_29
     Scenario: One of each
       Given a specification: -> $S
         ```
@@ -130,6 +132,7 @@ Feature: changes
         ```
 
     # From OpenSpec: changes-in-a-task / One rule goes away, and another gets a new text
+    @task_29
     Scenario: One rule goes away, and another gets a new text
       Given a specification: -> $S
         ```
@@ -180,6 +183,7 @@ Feature: changes
     change is indented.
 
     # From OpenSpec: changes-in-a-task / Comments, spaces and another indentation
+    @task_29
     Scenario: Comments, spaces and another indentation
       Given a specification: -> $S
         ```
@@ -289,6 +293,7 @@ Feature: changes
     the scenarios, such as the list of vocabularies, can be repeated from the specification, but not changed.
 
     # From OpenSpec: changes-in-a-task / Marks that don't fit
+    @task_29
     Scenario: Marks that don't fit
       Given a specification: -> $S
         ```
@@ -350,6 +355,7 @@ Feature: changes
         ```
 
     # From OpenSpec: changes-in-a-task / Lines that a change can't hold
+    @task_29
     Scenario: Lines that a change can't hold
       Given a specification: -> $S
         ```
@@ -385,6 +391,7 @@ Feature: changes
         | "Given a lamp with {label: hall} -> $A"   | stray line |
 
     # From OpenSpec: changes-in-a-task / Another specification
+    @task_29
     Scenario: Another specification
       Given a specification: -> $S
         ```

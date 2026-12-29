@@ -14,6 +14,7 @@ Feature: uses
     is told before any step is read.
 
     # From OpenSpec: dialekt / Two vocabularies in one specification
+    @task_3
     Scenario: Two vocabularies in one specification
       Given a specification: -> $S
         ```
@@ -36,6 +37,7 @@ Feature: uses
       Then $S passes
 
     # From OpenSpec: dialekt / A sentence from a vocabulary that isn't listed
+    @task_3
     Scenario: A sentence from a vocabulary that isn't listed
       Given a specification: -> $S
         ```
@@ -56,6 +58,7 @@ Feature: uses
         | a room -> $R | room | unknown word |
 
     # From OpenSpec: dialekt / Lines that don't belong on the list
+    @task_3
     Scenario: Lines that don't belong on the list
       Given a specification: -> $S
         ```
@@ -94,6 +97,7 @@ Feature: uses
         ```
 
     # From OpenSpec: dialekt / Two vocabularies with the same sentence
+    @task_24
     Scenario: Two vocabularies with the same sentence
       Given a vocabulary: -> $V
         ```
@@ -138,6 +142,7 @@ Feature: uses
       Then $T isn't refused
 
     # From OpenSpec: dialekt / A kind from a vocabulary that isn't listed
+    @task_3
     Scenario: A kind from a vocabulary that isn't listed
       Given a specification: -> $S
         ```
@@ -164,6 +169,7 @@ Feature: uses
     theatre:`.
 
     # From OpenSpec: dialekt / Two kinds of lamp in one specification
+    @task_3
     Scenario: Two kinds of lamp in one specification
       Given a specification: -> $S
         ```
@@ -188,6 +194,7 @@ Feature: uses
       Then $S passes
 
     # From OpenSpec: dialekt / Sentences in the wrong vocabulary
+    @task_15
     Scenario: Sentences in the wrong vocabulary
       Given a specification: -> $S
         ```
@@ -218,6 +225,7 @@ Feature: uses
         | "on stage: $B is switched on"               | stage | unknown vocabulary |
 
     # From OpenSpec: dialekt / A kind that only a named vocabulary brings
+    @task_3
     Scenario: A kind that only a named vocabulary brings
       Given a specification: -> $S
         ```
@@ -245,6 +253,7 @@ Feature: uses
     over with its page, as `data v0` is.
 
     # From OpenSpec: dialekt / A file in the repository, also under another name
+    @task_26
     Scenario: A file in the repository, also under another name
       Given a folder: -> $F
         ```
@@ -301,6 +310,7 @@ Feature: uses
       And $N passes
 
     # From OpenSpec: dialekt / Lines that lead to no page
+    @task_26
     Scenario: Lines that lead to no page
       Given a folder: -> $F
         ```
@@ -355,6 +365,7 @@ Feature: uses
         | data                        |                       | stray line         |
 
     # From OpenSpec: dialekt / Two pages with the same name
+    @task_26
     Scenario: Two pages with the same name
       Given a folder: -> $F
         ```
@@ -392,6 +403,7 @@ Feature: uses
     specification without a path needs no root.
 
     # From OpenSpec: dialekt / Where paths begin
+    @task_26
     Scenario: Where paths begin
       Given a folder: -> $F
         ```

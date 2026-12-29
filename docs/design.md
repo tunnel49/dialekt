@@ -70,8 +70,8 @@ no area, since several can use it.
 ## Tags
 
 A scenario names the Task that last changed what it says, such as `@task_55`, so whoever reads it can find the
-reasoning. A Task that only rewrites the form keeps the tag that is there. Not every scenario has a tag yet. `@slow`
-marks a scenario that takes long. dialekt itself gives no tag a meaning.
+reasoning. A Task that only rewrites the form keeps the tag that is there. `@slow` marks a scenario that takes long.
+dialekt itself gives no tag a meaning.
 
 ## One test for each scenario
 
