@@ -140,14 +140,11 @@ fn without_file(text: &str) -> Result<(String, Option<String>), String> {
     Ok((format!("{sentence}{}", &text[offset(path) + path.len()..]), Some(file)))
 }
 
-/// What a file holds: the value in it if it is YAML by its name, and else its text.
+/// The text of a file, without the line break at its end, which a block doesn't have either.
 fn from_file(files: &Files, path: &str) -> Result<Value, String> {
     let text = files(path)?;
-    if path.ends_with(".yaml") {
-        value::parse(&text).map_err(|why| format!("{path}: {why}"))
-    } else {
-        Ok(text.into())
-    }
+    let text = text.strip_suffix('\n').unwrap_or(&text);
+    Ok(text.strip_suffix('\r').unwrap_or(text).into())
 }
 
 fn as_gherkin(text: &str) -> Result<String, Vec<Error>> {

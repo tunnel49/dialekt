@@ -340,67 +340,76 @@ Feature: values
         | $A shows "Open" | Open | unknown word |
         | "$A says:"      | ":"  | unknown word |
 
-  Rule: A block can come from a file
-    `<-` with a path behind the colon of a step SHALL bring in the file as the step's block. The path stands in quotes
-    and begins at the root of the repository, and a name for the result stands behind it. A file whose name ends in
-    `.yaml` is read as a block is. Any other file is a text, just as it is. A file that can't be read is told before
-    anything runs.
+  Rule: A text can come from a file
+    `<-` with a path behind the colon of a step SHALL bring in the text of that file, in the place of a block. It is
+    always a text, whatever the file is called, without the line break at its very end. The path stands in quotes and
+    begins at the root of the repository, and a name for the result stands behind it. A file that can't be read is told
+    before anything runs.
 
     @task_100
-    Scenario: A text and a map from files
+    Scenario: The same text in a file and in a block
       Given a folder: -> $F
         ```
         files:
-          snippets/hall.txt: Hall
-          snippets/lamp.yaml: "{label: Hall, watts: 40}"
+          snippets/labels.txt: |
+            Hall
+              Desk
+          snippets/lamp.yaml: |
+            watts: 40
         ```
       And a specification: -> $S
-        ```
+        """
         scenarios: |
-          Scenario: the label
-            Given a lamp: <- "/snippets/lamp.yaml" -> $A
+          Scenario: two lines
+            Given a lamp: -> $A
+              ```
+              label: |
+                Hall
+                  Desk
+              ```
+            Then $A.label equals: <- "/snippets/labels.txt"
+
+          Scenario: YAML is a text too
+            Given a lamp with {label: "watts: 40"} -> $A
             When the label of $A is read
-            Then $result equals: <- "/snippets/hall.txt"
-            And $A.watts equals 40
-        ```
+            Then $result equals: <- "/snippets/lamp.yaml"
+        """
       When $S is run in $F
       Then $S.errors is empty
       And $S passes
 
     @task_100
-    Scenario: Files that can't be a block
+    Scenario: Files that can't be brought in
       Given a folder: -> $F
         ```
         files:
           snippets/hall.txt: Hall
-          snippets/broken.yaml: "{label: Hall"
         ```
       And a specification: -> $S
         """
         scenarios: |
           Scenario: a file for each step
-            Given a lamp: <- "/snippets/none.yaml"
-            And a lamp: <- "/snippets/broken.yaml"
-            And a lamp: <- "/snippets/hall.txt"
-            And a lamp: <- "/../hall.txt"
-            And a lamp <- "/snippets/hall.txt"
-            And a lamp: -> $A <- "/snippets/hall.txt"
-            And a lamp: <- "/snippets/hall.txt"
+            Given a lamp with {label: Hall} -> $A
+            Then $A.label equals: <- "/snippets/none.txt"
+            And $A.label equals: <- "/../hall.txt"
+            And $A.label equals <- "/snippets/hall.txt"
+            And $A.label equals: <- "/snippets/hall.txt"
               ```
-              label: Hall
+              Hall
               ```
+            When a lamp: <- "/snippets/hall.txt"
+            And a lamp: -> $B <- "/snippets/hall.txt"
         """
       When $S is read in $F
       Then $S.errors equals:
-        | at                                          | word                   | cause            |
-        |---------------------------------------------|------------------------|------------------|
-        | 'a lamp: <- "/snippets/none.yaml"'          | /snippets/none.yaml    | unreadable block |
-        | 'a lamp: <- "/snippets/broken.yaml"'        | /snippets/broken.yaml  | unreadable block |
-        | 'a lamp: <- "/snippets/hall.txt"'           |                        | wrong kind       |
-        | 'a lamp: <- "/../hall.txt"'                 | <-                     | unreadable block |
-        | a lamp <- "/snippets/hall.txt"              | <-                     | unreadable block |
-        | 'a lamp: -> $A <- "/snippets/hall.txt"'     | <-                     | unreadable block |
-        | 'a lamp: <- "/snippets/hall.txt"'           |                        | unreadable block |
+        | at                                            | word               | cause            |
+        |-----------------------------------------------|--------------------|------------------|
+        | '$A.label equals: <- "/snippets/none.txt"'    | /snippets/none.txt | unreadable block |
+        | '$A.label equals: <- "/../hall.txt"'          | <-                 | unreadable block |
+        | '$A.label equals <- "/snippets/hall.txt"'     | <-                 | unreadable block |
+        | '$A.label equals: <- "/snippets/hall.txt"'    |                    | unreadable block |
+        | 'a lamp: <- "/snippets/hall.txt"'             |                    | wrong kind       |
+        | 'a lamp: -> $B <- "/snippets/hall.txt"'       | <-                 | unreadable block |
 
   Rule: A table under a step is a list
     Rows between `|` directly under a step SHALL be read as the YAML list that they stand for, and that list is the last

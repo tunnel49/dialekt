@@ -87,7 +87,7 @@ func TestWhatStopsAScenario(t *testing.T) {
 			languages := lamps(t)()
 			languages["lamps v0"]["check_lit"] = func([]any) (Answer, error) { return c.answer, c.err }
 			err := m.run(root, all[1], languages)
-			if err == nil || !strings.Contains(err.Error(), "lamps.feature:18: ") || !strings.Contains(err.Error(), c.why) {
+			if err == nil || !strings.Contains(err.Error(), "lamps.feature:22: ") || !strings.Contains(err.Error(), c.why) {
 				t.Errorf("got %v, and not %q", err, c.why)
 			}
 		})

@@ -11,7 +11,11 @@ Feature: lamps
     And $A isn't lit
     And $A has a lamp with {watts: 60} -> $C
     And $C.watts equals 60
-    And $A.more equals: <- "/dialekt/snippets/more.yaml"
+    And $A.label equals: <- "/dialekt/snippets/desk.txt"
+    And $A.more equals:
+      ```
+      [1, 1.5, null]
+      ```
 
   Scenario: Nothing is left from another scenario
     Given a lamp -> $A
