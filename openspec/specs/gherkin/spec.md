@@ -111,22 +111,8 @@ end, and where something else stands before the feature, since nothing after tha
 
 ### Requirement: What isn't covered is refused by name
 The parser SHALL refuse the parts of Gherkin that it doesn't cover, wherever they stand, also in free text. The mistake
-says which part it is. Those parts are tags, scenario outlines and their examples, steps that begin with `*`, other
-words for Feature and Scenario, a media type on a block, and every language but English.
-
-#### Scenario: A tag, an outline and another language
-- **WHEN** this text is read:
-  ```gherkin
-  # language: no
-  Feature: lamps
-    @slow
-    Scenario Outline: some lamps
-      * a lamp of <watts> watts
-      Examples:
-        | watts |
-  ```
-- **THEN** there are mistakes on the lines 1, 3, 4, 5 and 6 that name the language, the tag, the outline, the `*` and
-  the examples
+says which part it is. Those parts are scenario outlines and their examples, steps that begin with `*`, other words
+for Feature and Scenario, a media type on a block, and every language but English.
 
 #### Scenario: English is named
 - **WHEN** a feature begins with the line `# language: en`

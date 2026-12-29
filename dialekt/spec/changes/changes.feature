@@ -172,9 +172,10 @@ Feature: changes
                 Then $A.label equals "hall"
         ```
 
+  @task_55
   Rule: What a change doesn't mention stays as it was
-    A change SHALL leave everything that it doesn't mention as it was, down to the spaces and the comments. A comment
-    right above a rule or a scenario belongs to it. A new scenario comes last in its rule, and a new rule last in the
+    A change SHALL leave everything that it doesn't mention as it was, down to the spaces and the comments. Comments and
+    tags right above a rule or a scenario belong to it. A new scenario comes last in its rule, and a new rule last in the
     specification, with one empty line above it. What is new or replaced is indented like the specification, however the
     change is indented.
 
@@ -240,6 +241,46 @@ Feature: changes
                   Scenario: the price it was given
                       Given a lamp with {price: 9} -> $A
                       Then $A.price equals 9
+        ```
+
+    @task_55
+    Scenario: A tag goes with its scenario
+      Given a specification: -> $S
+        ```
+        text: |
+          Feature: lamps
+
+            Scenario: a new lamp
+              Given a lamp -> $A
+              Then $A isn't lit
+
+            @slow
+            Scenario: two lamps
+              Given a lamp -> $A
+              And a lamp -> $B
+              Then $B isn't lit
+        ```
+      When $S is changed by: -> $new
+        ```
+        |
+          Feature: lamps
+
+            @task_7
+            ~ Scenario: a new lamp
+              Given a lamp with {watts: 40} -> $A
+              Then $A isn't lit
+
+            x Scenario: two lamps
+        ```
+      Then $new.text equals:
+        ```
+        |
+          Feature: lamps
+
+            @task_7
+            Scenario: a new lamp
+              Given a lamp with {watts: 40} -> $A
+              Then $A isn't lit
         ```
 
   Rule: A change that doesn't fit changes nothing

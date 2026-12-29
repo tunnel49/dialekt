@@ -253,3 +253,37 @@ Feature: runs
         | "##### Scenario: one mark too many"          |      | stray line |
         | "#### scenario: a small letter"              |      | stray line |
         | "### requirement: a small letter too"        |      | stray line |
+
+  @task_55
+  Rule: A tag doesn't change what a scenario means
+    A specification with tags SHALL be read and run as it is without them. Tags are there to pick scenarios by.
+
+    @task_55
+    Scenario: Tags on a feature, a rule and a scenario
+      Given a specification: -> $S
+        ```
+        text: |
+          @home
+          Feature: lamps
+            Uses:
+              lamps v0
+
+            @new
+            Rule: A lamp is lit once it has been switched on
+
+              @task_7 @slow
+              Scenario: switched on
+                Given a lamp -> $A
+                When $A is switched on
+                Then $A is lit
+
+              Scenario: said to be lit
+                Given a lamp -> $A
+                Then $A is lit
+        ```
+      When $S is run
+      Then $S.results equals:
+        | scenario       | result   | at        |
+        |----------------|----------|-----------|
+        | switched on    | passes   |           |
+        | said to be lit | isn't so | $A is lit |

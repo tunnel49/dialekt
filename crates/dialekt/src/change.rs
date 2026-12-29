@@ -278,13 +278,13 @@ fn groups(text: &str, marked: bool) -> Result<Vec<Group>, Vec<Mistake>> {
         }
         if let Some(&kind @ ("Rule:" | "Scenario:")) = heading {
             let last = pieces.last_mut().expect("there is one");
-            let comments = last
+            let above = last
                 .lines
                 .iter()
                 .rev()
-                .take_while(|l| l.trim().starts_with('#'))
+                .take_while(|l| l.trim().starts_with(['#', '@']))
                 .count();
-            let lines = last.lines.split_off(last.lines.len() - comments);
+            let lines = last.lines.split_off(last.lines.len() - above);
             pieces.push(Piece {
                 mark,
                 line: i + 1,

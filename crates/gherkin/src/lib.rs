@@ -1,8 +1,8 @@
 //! Reads the part of Gherkin that dialekt uses, and refuses the rest. It knows nothing about dialekt.
 //!
-//! It reads a feature with its rules, backgrounds and scenarios, and steps with a block or a table. Tags, outlines with
+//! It reads a feature with its rules, backgrounds, scenarios and tags, and steps with a block or a table. Outlines with
 //! examples, steps that begin with `*`, other words for Feature and Scenario, media types, and languages other than
-//! English are mistakes that say so. What comes out is plain data: what a step means is up to the caller.
+//! English are mistakes that say so. What comes out is plain data: what a step or a tag means is up to the caller.
 //!
 //! ```
 //! let feature = gherkin::parse(
@@ -39,6 +39,8 @@ pub struct Step {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scenario {
+    /// Those of the feature, of the rule and its own, in that order and without their @.
+    pub tags: Vec<String>,
     pub line: usize,
     pub name: String,
     pub steps: Vec<Step>,
@@ -72,6 +74,7 @@ pub struct Mistake {
 pub fn parse(text: &str) -> Result<Feature, Vec<Mistake>> {
     let mut parser = Parser {
         lines: text.lines().collect(),
+        tags: Tags::default(),
         at: 0,
         place: Place::Nowhere,
         mistakes: Vec::new(),
@@ -83,6 +86,7 @@ pub fn parse(text: &str) -> Result<Feature, Vec<Mistake>> {
             break;
         }
     }
+    parser.no_tags_here();
     if feature.line == 0 && parser.mistakes.is_empty() {
         parser.at = 1;
         parser.mistake("there is no feature");
@@ -103,8 +107,18 @@ enum Place {
     Scenario,
 }
 
+#[derive(Default)]
+struct Tags {
+    feature: Vec<String>,
+    rule: Vec<String>,
+    /// Those that wait for the heading below them, and the line of the last of them.
+    next: Vec<String>,
+    line: usize,
+}
+
 struct Parser<'a> {
     lines: Vec<&'a str>,
+    tags: Tags,
     /// The number of the line that is read.
     at: usize,
     place: Place,
@@ -124,14 +138,24 @@ impl Parser<'_> {
         let line = self.lines[self.at - 1].trim();
         if let Some(part) = not_covered(line) {
             self.mistake(&format!("{part} isn't covered by this parser"));
+            self.tags.next.clear();
             return Some(());
         }
         if line.is_empty() || line.starts_with('#') {
             return Some(());
         }
+        if line.starts_with('@') {
+            match tags(line) {
+                Some(tags) => self.tags.next.extend(tags),
+                None => self.mistake("a tag is @ and a word, without spaces"),
+            }
+            self.tags.line = self.at;
+            return Some(());
+        }
         if let Some((heading, name)) = heading(line) {
             return self.heading(heading, name, feature);
         }
+        self.no_tags_here();
         let group = feature.rules.last_mut().unwrap_or(&mut feature.outside);
         let steps = match self.place {
             Place::FreeText => return Some(()),
@@ -161,12 +185,27 @@ impl Parser<'_> {
         Some(())
     }
 
+    /// Tells the tags above this line, if there are any: they belong to nothing.
+    fn no_tags_here(&mut self) {
+        if !std::mem::take(&mut self.tags.next).is_empty() {
+            self.mistakes.push(Mistake {
+                line: self.tags.line,
+                why: "a tag stands above a feature, a rule or a scenario".to_string(),
+            });
+        }
+    }
+
     fn heading(&mut self, heading: Heading, name: &str, feature: &mut Feature) -> Option<()> {
+        if heading == Heading::Background {
+            self.no_tags_here();
+        }
+        let tags = std::mem::take(&mut self.tags.next);
         if heading == Heading::Feature {
             if feature.line > 0 {
                 self.mistake("this is a second feature");
             } else {
                 feature.line = self.at;
+                self.tags.feature = tags;
                 self.place = Place::FreeText;
             }
             return Some(());
@@ -178,12 +217,14 @@ impl Parser<'_> {
         feature.first.get_or_insert(self.at);
         if heading == Heading::Rule {
             feature.rules.push(Group::default());
+            self.tags.rule = tags;
             self.place = Place::FreeText;
             return Some(());
         }
         let group = feature.rules.last_mut().unwrap_or(&mut feature.outside);
         if heading == Heading::Scenario {
             group.scenarios.push(Scenario {
+                tags: [&self.tags.feature[..], &self.tags.rule, &tags].concat(),
                 line: self.at,
                 name: name.to_string(),
                 steps: Vec::new(),
@@ -291,9 +332,6 @@ fn not_covered(line: &str) -> Option<&'static str> {
             .strip_prefix(':')?;
         return (language.trim() != "en").then_some("a language other than English");
     }
-    if line.starts_with('@') {
-        return Some("a tag");
-    }
     if line.starts_with("* ") {
         return Some("a step that begins with *");
     }
@@ -304,6 +342,14 @@ fn not_covered(line: &str) -> Option<&'static str> {
         "Ability" | "Business Need" => Some("another word for Feature"),
         _ => None,
     }
+}
+
+/// The tags on a line, without their @. None if one of them is empty or has a space in it. A comment can follow them.
+fn tags(line: &str) -> Option<Vec<String>> {
+    let comment = line.find(" #").or(line.find("\t#"));
+    let all = line[..comment.unwrap_or(line.len())].split('@').skip(1).map(str::trim);
+    all.map(|t| (!t.is_empty() && !t.contains(char::is_whitespace)).then(|| t.to_string()))
+        .collect()
 }
 
 fn step(line: &str, above: Option<&Step>) -> Option<(Keyword, String)> {
