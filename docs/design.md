@@ -11,7 +11,7 @@ in the [decision records](decisions/README.md).
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
 specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
-file inside.
+file inside, and `release/` releases it. `crates/dialekt-command` is empty: there is no command to start yet.
 
 ## From a specification to a result
 
@@ -19,6 +19,40 @@ A specification names its languages. A language is a file in YAML that gives eac
 first checks every step against those files, and runs nothing if one doesn't fit. Then it runs each scenario from an
 empty start, and asks the code behind the language one question for each step that needs an answer. A step that fails
 stops its scenario, and the result says where and why.
+
+## How a repository runs its specifications
+
+The repository's own test command does it, such as `cargo test` or `go test`, and nothing is set up before.
+dialekt is one of its test packages, with its version where the repository names all others. One test file starts
+dialekt and gives it the code behind the sentences. From there it goes like this:
+
+1. The features are found, and each scenario becomes a test of its own.
+2. dialekt checks a scenario's steps against the language files.
+3. It asks a question for each step, and the code behind the language answers.
+4. The scenario's test passes, or fails with the line of the step and why.
+
+dialekt decides what a sentence means and whether an answer will do, so 2 and the verdict in 4 are the same in every
+language. The rest differs:
+
+| | Rust | Go | Another language |
+|---|---|---|---|
+| dialekt is | the crate itself | the package in `go/`, with the WebAssembly file inside | the WebAssembly file, as there is no package yet |
+| The features are found by | the repository's test file | the package | the repository's test file |
+| A path in a specification begins at | the git root, or a root that the test file gives | the nearest folder with `dialekt/spec/` | what the test file makes of it |
+
+So in Rust and Go, a path means the same only when `dialekt/` is in the git root.
+
+## Where the code answers
+
+**Inside the test**, when the test is in the same language as the code. The test file gives dialekt a function for each
+one that the language file calls. It is the ordinary way, since nothing has to be started.
+
+**Over HTTP**, when the code is in another language than the test, or is a system that already runs. A program beside
+that code, a testbed, answers the questions. Only a test in Rust can ask one, with `dialekt-http` and the testbed's
+address, and starting it is up to that test. In Go, a function that the test file gives can call the system instead.
+
+The questions are the same both ways, and [the specification of testbeds](../dialekt/spec/testbeds/testbeds.feature) has
+them. A testbed never brings its own language files: those that a person approved are in the repository.
 
 ## The folders
 
@@ -50,12 +84,6 @@ run of nothing never passes. A feature that no test would run is an error too. T
 
 A Task holds what changes, written like the specification, with the marks `+`, `~` and `x`. `dialekt::change` works out
 the new text, or says what doesn't fit.
-
-## Code in another language
-
-It gets the same questions as code in Rust, in one of two ways. Over HTTP, it answers as a program of its own beside
-the code, which is for a system that already runs. Or dialekt is inside the program that runs the tests, and the code
-answers in that same process.
 
 ## dialekt inside another program
 
