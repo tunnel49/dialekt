@@ -9,6 +9,8 @@ context: |
 
 rules:
   proposal:
+    - Before choosing anything, read the list in docs/decisions/README.md and open the records whose line fits the
+      Change. Write what follows from them into the proposal, so that the agent building it needs no record
     - Keep the Change small - one intent, said in a sentence. One Task, one Change, built and archived by one PR
     - Give the whole reason in the Why, since the Task can change after the approval
     - The factory's agent gets the proposal, the specs and the tasks, and neither the design nor the Task.
