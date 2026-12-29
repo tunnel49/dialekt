@@ -172,6 +172,7 @@ Feature: changes
                 Then $A.label equals "hall"
         ```
 
+  @task-55
   Rule: What a change doesn't mention stays as it was
     A change SHALL leave everything that it doesn't mention as it was, down to the spaces and the comments. Comments and
     tags right above a rule or a scenario belong to it. A new scenario comes last in its rule, and a new rule last in the
@@ -242,6 +243,7 @@ Feature: changes
                       Then $A.price equals 9
         ```
 
+    @task-55
     Scenario: A tag goes with its scenario
       Given a specification: -> $S
         ```

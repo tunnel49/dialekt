@@ -110,6 +110,7 @@ Feature: gherkin
       When an empty text is read, and one with only a comment
       Then each has one mistake, on line 1
 
+  @task-55
   Rule: What isn't covered is refused by name
     The parser SHALL refuse the parts of Gherkin that it doesn't cover, wherever they stand, also in free text. The
     mistake says which part it is. Those parts are scenario outlines and their examples, steps that begin with `*`,
@@ -120,6 +121,7 @@ Feature: gherkin
       When a feature begins with the line `# language: en`
       Then it is read as it is without that line
 
+    @task-55
     Scenario: An outline and another language
       When this text is read:
         ```
@@ -149,11 +151,13 @@ Feature: gherkin
       When each file in Cucumber's folder `bad` is read
       Then every one is refused
 
+  @task-55
   Rule: A tag counts for everything under it
     The parser SHALL read tags above a feature, a rule or a scenario, on one line or several. A tag is `@` and a word. A
     scenario has the tags of its feature and its rule, and its own. What a tag means is up to the caller. A tag with a
     space in it is a mistake, and so is one above anything else.
 
+    @task-55
     Scenario: Tags on a feature, a rule and a scenario
       When this text is read:
         ```
@@ -179,6 +183,7 @@ Feature: gherkin
       And the scenario "a lit lamp" has the tags home and new
       And the scenario "a lamp that is lit for a year" has the tags home, new and slow
 
+    @task-55
     Scenario: Tags that can't be read
       When features are read that each have one of these mistakes
       Then each has one mistake, on the line of the tag:

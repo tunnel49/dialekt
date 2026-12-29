@@ -254,9 +254,11 @@ Feature: runs
         | "#### scenario: a small letter"              |      | stray line |
         | "### requirement: a small letter too"        |      | stray line |
 
+  @task-55
   Rule: A tag doesn't change what a scenario means
     A specification with tags SHALL be read and run as it is without them. Tags are there to pick scenarios by.
 
+    @task-55
     Scenario: Tags on a feature, a rule and a scenario
       Given a specification: -> $S
         ```
