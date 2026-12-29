@@ -143,17 +143,17 @@ pub fn read(text: &str) -> Page {
         let name = page.name.clone();
         page.flaw("", &name, Wrong::UnreadableName, "");
     }
-    for (name, of) in page.section(&map, "values", &["means", "type", "fields", "items"]) {
+    for (name, of) in page.section(&map, "values", &["name", "means", "type", "fields", "items"]) {
         page.value(name, &of);
     }
-    for (name, of) in page.section(&map, "kinds", &["means", "fields", "calls", "reads"]) {
+    for (name, of) in page.section(&map, "kinds", &["name", "means", "fields", "calls", "reads"]) {
         page.kind(name, &of);
     }
-    for (text, of) in page.section(&map, "actions", &["means", "block", "gives", "calls"]) {
+    for (text, of) in page.section(&map, "actions", &["sentence", "takes", "gives", "means", "calls"]) {
         let sentence = page.sentence(&text, &of, false);
         page.actions.extend(sentence);
     }
-    for (text, of) in page.section(&map, "checks", &["means", "block", "calls"]) {
+    for (text, of) in page.section(&map, "checks", &["sentence", "takes", "means", "calls"]) {
         let sentence = page.sentence(&text, &of, true);
         page.checks.extend(sentence);
     }
@@ -226,19 +226,28 @@ impl Page {
         text.to_string()
     }
 
-    /// The entries of a section, each with its keys.
-    fn section(&mut self, map: &Mapping, name: &str, known: &[&str]) -> Vec<(String, Mapping)> {
-        let entries = match map.get(name) {
+    /// The entries of a section, each with its keys. The first of those is what the entry is known by.
+    fn section(&mut self, map: &Mapping, section: &str, known: &[&str]) -> Vec<(String, Mapping)> {
+        let entries = match map.get(section) {
             None | Some(Value::Null) => return Vec::new(),
-            Some(Value::Mapping(entries)) => entries,
+            Some(Value::Sequence(entries)) => entries,
             Some(_) => {
-                self.flaw("", name, Wrong::UnreadablePage, "a map belongs here");
+                let why = format!("a list belongs here, in which each entry has a {}", known[0]);
+                self.flaw("", section, Wrong::UnreadablePage, &why);
                 return Vec::new();
             }
         };
-        let mut all = Vec::new();
-        for (at, of) in entries {
-            let (at, of) = (shown(at), of.as_mapping().cloned().unwrap_or_default());
+        let mut all: Vec<(String, Mapping)> = Vec::new();
+        for of in entries {
+            let of = of.as_mapping().cloned().unwrap_or_default();
+            let at = self.text("", &of, known[0]);
+            if at.is_empty() {
+                continue;
+            }
+            if all.iter().any(|(other, _)| *other == at) {
+                self.flaw(&at, &at, Wrong::TakenName, "it is there twice");
+                continue;
+            }
             self.keys(&at, &of, known);
             self.text(&at, &of, "means");
             all.push((at, of));
@@ -403,7 +412,7 @@ impl Page {
 
     fn sentence(&mut self, text: &str, of: &Mapping, checks: bool) -> Option<Sentence> {
         let before = self.flaws.len();
-        let block = of.get("block").map(shown);
+        let block = of.get("takes").map(shown);
         let gives = of.get("gives").map(shown);
         let inside = gives.as_ref().and_then(|g| self.values.get(g)).cloned();
         let gives = gives.map(|g| self.known(text, &g));

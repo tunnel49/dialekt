@@ -26,39 +26,39 @@ language: lamps
 version: v0
 about: Lamps in rooms.
 kinds:
-  lamp:
+  - name: lamp
     means: Something that shines when it is switched on.
     fields: {watts: number, height: float, label: str, room: room}
     calls: add_lamp(watts, height, label, room)
     reads: read_lamp(lamp, field)
-  room:
+  - name: room
     means: A place for lamps.
     calls: add_room()
 actions:
-  <lamp> is switched on:
+  - sentence: <lamp> is switched on
     means: It is lit from then on.
     calls: switch_on(lamp)
-  <lamp> gets <number> watts:
+  - sentence: <lamp> gets <number> watts
     means: It needs that much from then on.
     calls: set_watts(lamp, number)
-  <lamp> is measured:
-    means: Gives its height.
+  - sentence: <lamp> is measured
     gives: float
+    means: Gives its height.
     calls: measure(lamp)
-  <lamp> is put in <new room>:
+  - sentence: <lamp> is put in <new room>
     means: It is there from then on.
     calls: put(lamp, room)
 checks:
-  <lamp> [is | isn't] lit:
+  - sentence: <lamp> [is | isn't] lit
     means: It has been switched on.
     calls: is_lit(lamp)
-  <lamp> [has | doesn't have] <new room>:
+  - sentence: <lamp> [has | doesn't have] <new room>
     means: It is in a room.
     calls: find_rooms(lamp, room)
-  <lamp> [burns | doesn't burn] <number> hours:
+  - sentence: <lamp> [burns | doesn't burn] <number> hours
     means: It lasts that long.
     calls: burns(lamp, number)
-  <value> [fits | doesn't fit] <lamp>:
+  - sentence: <value> [fits | doesn't fit] <lamp>
     means: It has to do with the lamp.
     calls: fits(value, lamp)
 ";
@@ -242,13 +242,13 @@ language: lamps
 version: v0
 about: Lamps on a stage.
 kinds:
-  lamp:
+  - name: lamp
     means: Something that shines when it is switched on.
     fields: {spot: map, twin: lamp}
     calls: add_lamp(twin, spot)
     reads: read_lamp(field, lamp)
 checks:
-  <lamp> [is | isn't] lit:
+  - sentence: <lamp> [is | isn't] lit
     means: It has been switched on.
     calls: is_lit(lamp)
 ",
@@ -413,17 +413,17 @@ language: spots
 version: v0
 about: Lamps with a spot.
 values:
-  spot:
+  - name: spot
     means: The part that gives the light.
     fields: {size: float, colour: str}
 kinds:
-  lamp:
+  - name: lamp
     means: Something that shines when it is switched on.
     fields: {spot: spot, spare: map}
     calls: add_lamp(spot, spare)
     reads: read_lamp(lamp, field)
 actions:
-  <lamp> gets <spot>:
+  - sentence: <lamp> gets <spot>
     means: It has that one from then on.
     calls: put(lamp, spot)
 ";
@@ -591,28 +591,63 @@ fn a_vocabulary_without_a_clash_is_fine() {
 #[test]
 fn a_page_with_a_flaw_tells_where() {
     let head = "language: x\nversion: v0\nabout: x\n";
-    let lamp = "kinds: {lamp: {means: x}}\n";
-    let check = |text: &str, more: &str| format!("{head}{lamp}checks:\n  {text}: {{means: x, {more}}}");
-    let action = |text: &str, more: &str| format!("{head}{lamp}actions:\n  {text}: {{means: x, {more}}}");
+    let lamp = "kinds: [{name: lamp, means: x}]\n";
+    let quoted = |text: &str| format!("\"{}\"", text.trim_matches('\''));
+    let check = |text: &str, more: &str| {
+        format!(
+            "{head}{lamp}checks:\n- {{sentence: {}, means: x, {more}}}",
+            quoted(text)
+        )
+    };
+    let action = |text: &str, more: &str| {
+        format!(
+            "{head}{lamp}actions:\n- {{sentence: {}, means: x, {more}}}",
+            quoted(text)
+        )
+    };
     for (page, word, wrong) in [
         ("version: v0\nabout: x".to_string(), "language", Wrong::Missing),
         ("language: x\nabout: x".to_string(), "version", Wrong::Missing),
         ("language: x\nversion: v0".to_string(), "about", Wrong::Missing),
         (format!("{head}colours: {{}}"), "colours", Wrong::UnknownKey),
-        (format!("{head}kinds: [lamp]"), "kinds", Wrong::UnreadablePage),
-        (format!("{head}kinds: {{str: {{means: x}}}}"), "str", Wrong::TakenName),
         (
-            format!("{head}kinds: {{lamp/x: {{means: x}}}}"),
+            format!("{head}kinds: {{lamp: {{means: x}}}}"),
+            "kinds",
+            Wrong::UnreadablePage,
+        ),
+        (
+            format!("{head}{lamp}checks: {{<lamp> is lit: {{means: x, calls: f(lamp)}}}}"),
+            "checks",
+            Wrong::UnreadablePage,
+        ),
+        (
+            format!("{head}{lamp}checks: [{{means: x, calls: f(lamp)}}]"),
+            "sentence",
+            Wrong::Missing,
+        ),
+        (format!("{head}kinds: [lamp]"), "name", Wrong::Missing),
+        (
+            check("<str> has", "block: int, takes: int, calls: 'f(str, int)'"),
+            "block",
+            Wrong::UnknownKey,
+        ),
+        (
+            format!("{head}kinds: [{{name: str, means: x}}]"),
+            "str",
+            Wrong::TakenName,
+        ),
+        (
+            format!("{head}kinds: [{{name: lamp/x, means: x}}]"),
             "lamp/x",
             Wrong::UnreadableName,
         ),
         (
-            format!("{head}kinds: {{lamp: {{means: x, fields: {{watts: int}}, calls: add()}}}}"),
+            format!("{head}kinds: [{{name: lamp, means: x, fields: {{watts: int}}, calls: add()}}]"),
             "watts",
             Wrong::WrongArguments,
         ),
         (
-            format!("{head}kinds: {{lamp: {{means: x, reads: read(lamp)}}}}"),
+            format!("{head}kinds: [{{name: lamp, means: x, reads: read(lamp)}}]"),
             "field",
             Wrong::WrongArguments,
         ),
@@ -643,7 +678,7 @@ fn a_page_with_a_flaw_tells_where() {
             Wrong::UnreadableSentence,
         ),
         (
-            check("<str> has", "block: lamp, calls: 'f(str, lamp)'"),
+            check("<str> has", "takes: lamp, calls: 'f(str, lamp)'"),
             "lamp",
             Wrong::UnreadableSentence,
         ),
@@ -719,8 +754,8 @@ fn a_page_with_a_flaw_tells_where() {
 
 #[test]
 fn two_places_with_one_name_are_told_how_to_name_them() {
-    let page = "language: x\nversion: v0\nabout: x\nkinds: {thing: {means: x}}\nchecks:\n  \
-                join <thing> with <thing>: {means: x, calls: 'join(thing, thing)'}";
+    let page = "language: x\nversion: v0\nabout: x\nkinds: [{name: thing, means: x}]\nchecks:\n\
+                - {sentence: join <thing> with <thing>, means: x, calls: 'join(thing, thing)'}";
     let told = Vocabulary::new(page).check().unwrap_err();
     assert!(told.contains("<first:thing>"), "{told}");
 }
@@ -741,14 +776,14 @@ language: joins
 version: v0
 about: Things that can be joined.
 kinds:
-  thing:
+  - name: thing
     means: Something with a name.
     fields: {name: str}
     calls: add_thing(name)
 actions:
-  join <first:thing> with <second:thing>:
-    means: Gives both names, the second one first.
+  - sentence: join <first:thing> with <second:thing>
     gives: str
+    means: Gives both names, the second one first.
     calls: join(second, first)
 ";
 

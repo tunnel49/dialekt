@@ -39,10 +39,11 @@ Uses:
 ## Requirements
 
 ### Requirement: A domain brings a vocabulary
-A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, `values`, `kinds`, `actions` and
-`checks`. A kind has `fields`, its properties. An action or a check is a sentence. In it, `<lamp>` points at a thing,
-`<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite. `block` says what stands under the
-step, and `gives` what an action gives. A kind that is brought twice, or used and not brought, is refused.
+A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, and lists of `values`, `kinds`,
+`actions` and `checks`. A value or a kind has a `name`, and a kind has `fields`. An action or a check has a `sentence`.
+In it, `<lamp>` points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite.
+`takes` says what stands under the step, and `gives` what an action gives. A kind that is brought twice, or used and not
+brought, is refused.
 
 #### Scenario: The vocabularies that the examples use
 - **WHEN** the vocabulary "lamps v0" is read -> $l
@@ -52,24 +53,24 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Lamps that can be switched on.
   kinds:
-    lamp:
+    - name: lamp
       means: Something that shines when it is switched on.
       fields: {watts: number, label: str, timer: seq}
       calls: add_lamp(watts, label, timer)
       reads: read_lamp(lamp, field)
   actions:
-    <lamp> is switched on:
+    - sentence: <lamp> is switched on
       means: It is lit from then on.
       calls: switch_on(lamp)
-    <lamp> gets lost:
+    - sentence: <lamp> gets lost
       means: It can't be asked or switched on any more.
       calls: lose(lamp)
-    the label of <lamp> is read:
-      means: Gives the text on it.
+    - sentence: the label of <lamp> is read
       gives: str
+      means: Gives the text on it.
       calls: read_label(lamp)
   checks:
-    <lamp> [is | isn't] lit:
+    - sentence: <lamp> [is | isn't] lit
       means: It has been switched on.
       calls: is_lit(lamp)
   ````
@@ -80,17 +81,17 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Rooms and the lamps in them.
   kinds:
-    room:
+    - name: room
       means: A place that has the lamps it got.
       fields: {label: str}
       calls: add_room(label)
       reads: read_room(room, field)
   actions:
-    <room> gets <new lamp>:
+    - sentence: <room> gets <new lamp>
       means: The lamp is in the room from then on.
       calls: put_lamp(room, lamp)
   checks:
-    <room> [has | doesn't have] <new lamp>:
+    - sentence: <room> [has | doesn't have] <new lamp>
       means: The room got a lamp with these properties.
       calls: find_lamps(room, lamp)
   ````
@@ -101,22 +102,22 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Coloured lamps on a stage.
   kinds:
-    lamp:
+    - name: lamp
       means: Something that shines when it is switched on.
       fields: {colour: str, spot: map}
       calls: add_lamp(colour, spot)
       reads: read_lamp(lamp, field)
-    rig:
+    - name: rig
       means: What a lamp hangs from.
       fields: {front: lamp}
       calls: add_rig(front)
       reads: read_rig(rig, field)
   actions:
-    <lamp> is switched on:
+    - sentence: <lamp> is switched on
       means: It is lit from then on.
       calls: switch_on(lamp)
   checks:
-    <lamp> [is | isn't] lit:
+    - sentence: <lamp> [is | isn't] lit
       means: It has been switched on.
       calls: is_lit(lamp)
   ````
@@ -127,14 +128,14 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: Values, and how they compare.
   checks:
-    <one:value> [equals | doesn't equal] <other:value>:
+    - sentence: <one:value> [equals | doesn't equal] <other:value>
       means: Both are the same, piece by piece.
       calls: equals(one, other)
-    <one:value> [equals | doesn't equal]:
+    - sentence: <one:value> [equals | doesn't equal]
+      takes: other:value
       means: Both are the same, piece by piece.
-      block: other:value
       calls: equals(one, other)
-    <seq> [is | isn't] empty:
+    - sentence: <seq> [is | isn't] empty
       means: It has no element.
       calls: is_empty(seq)
   ````
@@ -147,12 +148,12 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
   version: v0
   about: The language itself, and what it makes of a specification.
   kinds:
-    vocabulary:
+    - name: vocabulary
       means: A page in YAML, with the code behind it.
       fields: {text: str, entries: str, functions: seq, flaws: seq}
       calls: add_vocabulary(text, entries, functions, flaws)
       reads: read_vocabulary(vocabulary, field)
-    specification:
+    - name: specification
       means: A text that dialekt reads and runs.
       fields:
         text: str
@@ -165,32 +166,32 @@ step, and `gives` what an action gives. A kind that is brought twice, or used an
       calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
       reads: read_specification(specification, field)
   actions:
-    the vocabulary <str> is read:
-      means: Gives its page.
+    - sentence: the vocabulary <str> is read
       gives: map
+      means: Gives its page.
       calls: read_page(str)
-    each page is read:
-      means: Gives the first flaw of each.
-      block: seq
+    - sentence: each page is read
+      takes: seq
       gives: seq
+      means: Gives the first flaw of each.
       calls: read_pages(seq)
-    <specification> is read:
+    - sentence: <specification> is read
       means: Its mistakes are found, and nothing runs.
       calls: check(specification)
-    <specification> is run:
+    - sentence: <specification> is run
       means: Its scenarios run, if there is no mistake in it.
       calls: run(specification)
   checks:
-    <vocabulary> [is | isn't] sound:
+    - sentence: <vocabulary> [is | isn't] sound
       means: dialekt can use it.
       calls: is_sound(vocabulary)
-    <specification> [is | isn't] refused:
+    - sentence: <specification> [is | isn't] refused
       means: It has a mistake.
       calls: is_refused(specification)
-    <specification> [passes | doesn't pass]:
+    - sentence: <specification> [passes | doesn't pass]
       means: All its scenarios pass.
       calls: passes(specification)
-    <specification> runs <int> steps:
+    - sentence: <specification> runs <int> steps
       means: So many steps were run in all.
       calls: runs_steps(specification, int)
   ````
@@ -286,11 +287,11 @@ can use a kind that another one on the list brings. A mistake in the list is tol
     version: v0
     about: Lights to carry.
     kinds:
-      torch:
+      - name: torch
         means: A light to carry.
         calls: add_torch()
     actions:
-      <torch> is switched on:
+      - sentence: <torch> is switched on
         means: It is lit from then on.
         calls: switch_on(torch)
   ````
@@ -492,13 +493,13 @@ that doesn't fit there, is refused before anything runs.
     version: v0
     about: Places to work in.
     kinds:
-      office:
+      - name: office
         means: A place to work in.
         fields: {floor: int, label: str}
         calls: add_office(floor, label)
         reads: read_office(office, field)
     checks:
-      <office> [is | isn't] open:
+      - sentence: <office> [is | isn't] open
         means: Somebody can go in.
         calls: is_open(office)
   ````
@@ -914,16 +915,16 @@ its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is ref
     version: v0
     about: Texts on a wall.
     kinds:
-      sign:
+      - name: sign
         means: Something with a text on it.
         calls: add_sign()
     checks:
-      <sign> says <str>:
+      - sentence: <sign> says <str>
         means: The text on it is this one.
         calls: says(sign, str)
-      <sign> shows:
+      - sentence: <sign> shows
+        takes: str
         means: The text on it is this one.
-        block: str
         calls: shows(sign, str)
   ````
 - **AND** a specification -> $S:
@@ -1082,19 +1083,19 @@ steps around it change what a step means, but a step under Then that isn't a che
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         fields: {watts: int}
         calls: add_lamp(watts)
         reads: read_lamp(lamp, field)
-      room:
+      - name: room
         means: A place that has the lamps it got.
         calls: add_room()
     actions:
-      <room> gets <new lamp>:
+      - sentence: <room> gets <new lamp>
         means: The lamp is in the room from then on.
         calls: put_lamp(room, lamp)
-      <room> gets a lamp:
+      - sentence: <room> gets a lamp
         means: It gets any lamp.
         calls: put_any_lamp(room)
   ````
@@ -1102,17 +1103,17 @@ steps around it change what a step means, but a step under Then that isn't a che
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
-      room:
+      - name: room
         means: A place that has the lamps it got.
         calls: add_room()
     checks:
-      <lamp> is ready:
+      - sentence: <lamp> is ready
         means: It can be switched on.
         calls: is_ready(lamp)
-      <room> is ready:
+      - sentence: <room> is ready
         means: It has a lamp.
         calls: has_lamp(room)
   ````
@@ -1120,10 +1121,10 @@ steps around it change what a step means, but a step under Then that isn't a che
   ````
   entries: |
     checks:
-      <str> is long:
+      - sentence: <str> is long
         means: It has many letters.
         calls: is_long(str)
-      <int> is long:
+      - sentence: <int> is long
         means: It has many digits.
         calls: is_large(int)
   ````
@@ -1131,7 +1132,7 @@ steps around it change what a step means, but a step under Then that isn't a che
   ````
   entries: |
     checks:
-      <value> is long:
+      - sentence: <value> is long
         means: It has many parts.
         calls: is_long(value)
   ````
@@ -1608,10 +1609,10 @@ gives nothing.
     version: v0
     about: Putting things in order.
     actions:
-      the labels are sorted:
-        means: Gives them from A to Z.
-        block: seq
+      - sentence: the labels are sorted
+        takes: seq
         gives: seq
+        means: Gives them from A to Z.
         calls: sort_labels(seq)
   ````
 - **AND** a specification -> $S:
@@ -1668,11 +1669,11 @@ gives nothing.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
     actions:
-      the label of <lamp> is read as <new str>:
+      - sentence: the label of <lamp> is read as <new str>
         means: Gives the text on it.
         calls: read_label(lamp, str)
   ````
@@ -1680,29 +1681,29 @@ gives nothing.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
-      room:
+      - name: room
         means: A place that has the lamps it got.
         calls: add_room()
     actions:
-      <room> gets <new lamp>:
-        means: The lamp is in the room from then on.
+      - sentence: <room> gets <new lamp>
         gives: str
+        means: The lamp is in the room from then on.
         calls: put_lamp(room, lamp)
   ````
 - **AND** a vocabulary -> $X:
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
     checks:
-      <lamp> is bright:
-        means: It has many watts.
+      - sentence: <lamp> is bright
         gives: int
+        means: It has many watts.
         calls: is_bright(lamp)
   ````
 - **THEN** $V isn't sound
@@ -1873,7 +1874,7 @@ stops the scenario.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         fields: {max watts: int}
         calls: add_lamp(max watts)
@@ -1883,7 +1884,7 @@ stops the scenario.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         fields: {max-watts: int}
         calls: add_lamp(max-watts)
@@ -1893,7 +1894,7 @@ stops the scenario.
   ````
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         fields: {max_watts: int}
         calls: add_lamp(max_watts)
@@ -1970,11 +1971,11 @@ map have no such answer.
     version: v0
     about: Things to put things in.
     kinds:
-      box:
+      - name: box
         means: Something to put things in.
         calls: add_box()
     checks:
-      <box> [is | isn't] empty:
+      - sentence: <box> [is | isn't] empty
         means: Nothing is in it.
         calls: is_empty(box)
   ````
@@ -2010,19 +2011,19 @@ What is unknown, missing or there twice on a page is a flaw, and a vocabulary wi
     version: v0
     about: Lamps that shine more or less.
     values:
-      share:
+      - name: share
         means: How much of the full light, from 0 to 1.
         type: number
     kinds:
-      dimmer:
+      - name: dimmer
         means: A lamp that can be turned up and down.
         calls: add_dimmer()
     actions:
-      <dimmer> is turned to <share>:
+      - sentence: <dimmer> is turned to <share>
         means: It shines that much from then on.
         calls: turn(dimmer, share)
     checks:
-      <dimmer> is brighter than <other:dimmer>:
+      - sentence: <dimmer> is brighter than <other:dimmer>
         means: It is turned to a larger share.
         calls: is_brighter(dimmer, other)
   ````
@@ -2051,37 +2052,37 @@ What is unknown, missing or there twice on a page is a flaw, and a vocabulary wi
 
 #### Scenario: Pages with a flaw
 - **WHEN** each page is read -> $flaws:
-  | entries                                                                                                          |
-  |------------------------------------------------------------------------------------------------------------------|
-  | '{kinds: {lamp: {calls: add_lamp()}}}'                                                                           |
-  | '{kinds: {lamp: {means: "", calls: add_lamp()}}}'                                                                |
-  | '{kinds: {lamp: {means: It shines., colour: red}}}'                                                              |
-  | '{kinds: {lamp: {means: It shines., fields: {watts: inte}}}}'                                                    |
-  | '{values: {day: {means: A day., type: date}}}'                                                                   |
-  | '{values: {lamp: {means: A name., type: str}}, kinds: {lamp: {means: It shines.}}}'                              |
-  | '{checks: {<str> is above <str>: {means: It comes first., calls: "is_above(str, str)"}}}'                        |
-  | '{checks: {<day> is over: {means: It is past., calls: is_over(day)}}}'                                           |
-  | '{actions: {it rains: {means: Rain falls.}}}'                                                                    |
-  | '{actions: {it rains: {means: Rain falls., calls: rain()}, it rains: {means: It pours., calls: pour()}}}'        |
-  | '{actions: {it rains on <day>: {means: Rain falls., calls: rain()}}, values: {day: {means: A day., type: str}}}' |
-  | '{checks: {<int> is large: {means: It is large., calls: is_larger(10)}}}'                                        |
-  | 'lamps shine'                                                                                                    |
+  | entries                                                                                                                          |
+  |----------------------------------------------------------------------------------------------------------------------------------|
+  | '{kinds: [{name: lamp, calls: add_lamp()}]}'                                                                                     |
+  | '{kinds: [{name: lamp, means: "", calls: add_lamp()}]}'                                                                          |
+  | '{kinds: [{name: lamp, means: It shines., colour: red}]}'                                                                        |
+  | '{kinds: [{name: lamp, means: It shines., fields: {watts: inte}}]}'                                                              |
+  | '{values: [{name: day, means: A day., type: date}]}'                                                                             |
+  | '{values: [{name: lamp, means: A name., type: str}], kinds: [{name: lamp, means: It shines.}]}'                                  |
+  | '{checks: [{sentence: <str> is above <str>, means: It comes first., calls: "is_above(str, str)"}]}'                              |
+  | '{checks: [{sentence: <day> is over, means: It is past., calls: is_over(day)}]}'                                                 |
+  | '{actions: [{sentence: it rains, means: Rain falls.}]}'                                                                          |
+  | '{actions: [{sentence: it rains, means: Rain falls., calls: rain()}, {sentence: it rains, means: It pours., calls: pour()}]}'    |
+  | '{actions: [{sentence: it rains on <day>, means: Rain falls., calls: rain()}], values: [{name: day, means: A day., type: str}]}' |
+  | '{checks: [{sentence: <int> is large, means: It is large., calls: is_larger(10)}]}'                                              |
+  | 'lamps shine'                                                                                                                    |
 - **THEN** $flaws equals:
-  | at                   | word   | flaw            |
-  |----------------------|--------|-----------------|
-  | lamp                 | means  | missing         |
-  | lamp                 | means  | missing         |
-  | lamp                 | colour | unknown key     |
-  | lamp                 | inte   | unknown type    |
-  | day                  | date   | unknown type    |
-  | lamp                 | lamp   | taken name      |
-  | <str> is above <str> | str    | taken name      |
-  | <day> is over        | day    | unknown type    |
-  | it rains             | calls  | missing         |
-  |                      |        | unreadable page |
-  | it rains on <day>    | day    | wrong arguments |
-  | <int> is large       | "10"   | wrong arguments |
-  |                      |        | unreadable page |
+  | at                   | word     | flaw            |
+  |----------------------|----------|-----------------|
+  | lamp                 | means    | missing         |
+  | lamp                 | means    | missing         |
+  | lamp                 | colour   | unknown key     |
+  | lamp                 | inte     | unknown type    |
+  | day                  | date     | unknown type    |
+  | lamp                 | lamp     | taken name      |
+  | <str> is above <str> | str      | taken name      |
+  | <day> is over        | day      | unknown type    |
+  | it rains             | calls    | missing         |
+  | it rains             | it rains | taken name      |
+  | it rains on <day>    | day      | wrong arguments |
+  | <int> is large       | "10"     | wrong arguments |
+  |                      |          | unreadable page |
 
 ### Requirement: A page points at its code
 Each action and check SHALL say with `calls` which function answers for it, and in which order that gets what stands in
@@ -2095,11 +2096,11 @@ itself is named where the vocabulary is handed over. A function that is missing,
   functions: [add_lamp, lose]
   entries: |
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         calls: add_lamp()
     actions:
-      <lamp> is switched on:
+      - sentence: <lamp> is switched on
         means: It is lit from then on.
         calls: switch_on(lamp)
   ````
@@ -2118,18 +2119,18 @@ itself is named where the vocabulary is handed over. A function that is missing,
     version: v0
     about: Lamps that say something.
     kinds:
-      lamp:
+      - name: lamp
         means: Something that shines when it is switched on.
         fields: {watts: int}
         calls: add_lamp(watts)
-      signal:
+      - name: signal
         means: What a lamp says by blinking.
         fields: {colour: str}
         reads: read_signal(signal, field)
     actions:
-      <lamp> blinks:
-        means: Gives what it says.
+      - sentence: <lamp> blinks
         gives: signal
+        means: Gives what it says.
         calls: blink(lamp)
   ````
 - **AND** a specification -> $S:
@@ -2168,25 +2169,25 @@ or a block is told before anything runs, and one in what a step gives when the s
   version: v0
   about: What lamps cost to burn.
   values:
-    line:
+    - name: line
       means: What one lamp costs.
       fields: {lamp: str, price: int, hours: float}
-    lines:
+    - name: lines
       means: A line for each lamp.
       items: line
-    bill:
+    - name: bill
       means: What all lamps cost together, and the day it was paid.
       fields: {total: int, lines: lines, paid: str}
   actions:
-    the lamps are billed for:
+    - sentence: the lamps are billed for
+      takes: lines
+      gives: bill
       means: Gives a bill that isn't paid, with the prices added up.
-      block: lines
-      gives: bill
       calls: make_bill(lines)
-    a bill is copied from:
-      means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
-      block: map
+    - sentence: a bill is copied from
+      takes: map
       gives: bill
+      means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
       calls: copy_bill(map)
   ````
 
@@ -2326,15 +2327,15 @@ or a block is told before anything runs, and one in what a step gives when the s
 
 #### Scenario: Fields and items with a flaw
 - **WHEN** each page is read -> $flaws:
-  | entries                                                                               |
-  |---------------------------------------------------------------------------------------|
-  | '{kinds: {lamp: {means: x}}, values: {bill: {means: x, fields: {lamp: lamp}}}}'       |
-  | '{values: {bill: {means: x, fields: {lines: lines}}, lines: {means: x, items: str}}}' |
-  | '{values: {bill: {means: x, items: bill}}}'                                           |
-  | '{values: {bill: {means: x, fields: {due day: str}}}}'                                |
-  | '{values: {bill: {means: x, type: map, fields: {total: int}}}}'                       |
-  | '{values: {bill: {means: x, fields: {total: int}, items: str}}}'                      |
-  | '{values: {bill: {means: x}}}'                                                        |
+  | entries                                                                                           |
+  |---------------------------------------------------------------------------------------------------|
+  | '{kinds: [{name: lamp, means: x}], values: [{name: bill, means: x, fields: {lamp: lamp}}]}'       |
+  | '{values: [{name: bill, means: x, fields: {lines: lines}}, {name: lines, means: x, items: str}]}' |
+  | '{values: [{name: bill, means: x, items: bill}]}'                                                 |
+  | '{values: [{name: bill, means: x, fields: {due day: str}}]}'                                      |
+  | '{values: [{name: bill, means: x, type: map, fields: {total: int}}]}'                             |
+  | '{values: [{name: bill, means: x, fields: {total: int}, items: str}]}'                            |
+  | '{values: [{name: bill, means: x}]}'                                                              |
 - **THEN** $flaws equals:
   | at   | word    | flaw            |
   |------|---------|-----------------|

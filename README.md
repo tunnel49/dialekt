@@ -27,17 +27,17 @@ language: lamps
 version: v0
 about: Lamps that can be switched on.
 kinds:
-  lamp:
+  - name: lamp
     means: Something that shines when it is switched on.
     fields: {watts: number}
     calls: add_lamp(watts)
     reads: read_lamp(lamp, field)
 actions:
-  <lamp> is switched on:
+  - sentence: <lamp> is switched on
     means: It is lit from then on.
     calls: switch_on(lamp)
 checks:
-  <lamp> [is | isn't] lit:
+  - sentence: <lamp> [is | isn't] lit
     means: It has been switched on.
     calls: is_lit(lamp)
 ```
@@ -50,7 +50,7 @@ so a misspelled field, such as `$bill.totl`, is told before anything runs:
 
 ```yaml
 values:
-  bill:
+  - name: bill
     means: What all lamps cost together.
     fields: {total: int, paid: str}
 ```

@@ -13,13 +13,13 @@ language: lamps
 version: v0
 about: Lamps that can be switched on.
 kinds:
-  lamp:
+  - name: lamp
     means: Something that shines when it is switched on.
     fields: {watts: number}
     calls: add_lamp(watts)
     reads: read_lamp(lamp, field)
 checks:
-  <lamp> [is | isn't] lit:
+  - sentence: <lamp> [is | isn't] lit
     means: It has been switched on.
     calls: is_lit(lamp)
 ";

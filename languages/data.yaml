@@ -2,13 +2,13 @@ language: data
 version: v0
 about: Values, and how they compare.
 checks:
-  <one:value> [equals | doesn't equal] <other:value>:
+  - sentence: <one:value> [equals | doesn't equal] <other:value>
     means: Both are the same, piece by piece.
     calls: equals(one, other)
-  <one:value> [equals | doesn't equal]:
+  - sentence: <one:value> [equals | doesn't equal]
+    takes: other:value
     means: Both are the same, piece by piece.
-    block: other:value
     calls: equals(one, other)
-  <seq> [is | isn't] empty:
+  - sentence: <seq> [is | isn't] empty
     means: It has no element.
     calls: is_empty(seq)

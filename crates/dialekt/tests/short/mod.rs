@@ -17,6 +17,7 @@ pub fn page(kinds: &[&str], actions: &[&str], checks: &[&str]) -> String {
         let fields: Vec<(&str, &str)> = fields.collect();
         let names: Vec<&str> = fields.iter().map(|(field, _)| *field).collect();
         let entry = [
+            ("name".to_string(), name.into()),
             ("means".to_string(), "x".into()),
             (
                 "fields".to_string(),
@@ -25,25 +26,25 @@ pub fn page(kinds: &[&str], actions: &[&str], checks: &[&str]) -> String {
             ("calls".to_string(), format!("add({})", names.join(", ")).into()),
             ("reads".to_string(), format!("read({name}, field)").into()),
         ];
-        (name.to_string(), map(entry))
+        map(entry)
     });
     let mut page = vec![
         ("language".to_string(), "x".into()),
         ("version".to_string(), "v0".into()),
         ("about".to_string(), "x".into()),
-        ("kinds".to_string(), map(kinds)),
+        ("kinds".to_string(), Value::Sequence(kinds.collect())),
     ];
     for (section, sentences) in [("actions", actions), ("checks", checks)] {
         let all = sentences
             .iter()
             .enumerate()
             .map(|(n, text)| sentence(&format!("{section}{n}"), text));
-        page.push((section.to_string(), map(all)));
+        page.push((section.to_string(), Value::Sequence(all.collect())));
     }
     yaml_serde::to_string(&map(page)).unwrap()
 }
 
-fn sentence(function: &str, text: &str) -> (String, Value) {
+fn sentence(function: &str, text: &str) -> Value {
     let (text, gives) = text.split_once(" -> ").map_or((text, None), |(t, g)| (t, Some(g)));
     let (text, block) = text.split_once(": ").map_or((text, None), |(t, b)| (t, Some(b)));
     let mut names = Vec::new();
@@ -64,9 +65,9 @@ fn sentence(function: &str, text: &str) -> (String, Value) {
     };
     let bare = |place: &str| place.trim_matches(['<', '>']).to_string();
     let text = named(text);
-    let mut entry = vec![("means".to_string(), "x".into())];
-    entry.extend(block.map(|b| ("block".to_string(), bare(&named(b)).into())));
+    let mut entry = vec![("sentence".to_string(), text.into()), ("means".to_string(), "x".into())];
+    entry.extend(block.map(|b| ("takes".to_string(), bare(&named(b)).into())));
     entry.extend(gives.map(|g| ("gives".to_string(), bare(g).into())));
     entry.push(("calls".to_string(), format!("{function}({})", names.join(", ")).into()));
-    (text, map(entry))
+    map(entry)
 }
