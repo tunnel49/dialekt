@@ -11,7 +11,7 @@ pub fn lamps() -> Code<Things> {
         .acts("switch_on", Things::switch_on)
         .acts("lose", |all, args| all.get(&args[0]).map(|lamp| lamp.lost = true))
         .gives("read_label", |all, args| all.read("lamp", &[args[0].clone(), label()]))
-        .checks("is_lit", Things::is_lit)
+        .checks("check_lit", Things::check_lit)
         .page(include_str!("rooms.yaml"))
         .introduces("add_room", |all, args| all.add(&["label"], args))
         .reads("read_room", |all, args| all.read("room", args))
@@ -23,7 +23,22 @@ pub fn lamps() -> Code<Things> {
         .introduces("add_rig", |all, args| all.add(&["front"], args))
         .reads("read_rig", |all, args| all.read("rig", args))
         .acts("switch_on", Things::switch_on)
-        .checks("is_lit", Things::is_lit)
+        .checks("check_lit", Things::check_lit)
+        .page(include_str!("beacons.yaml"))
+        .introduces("add_beacon", |all, args| all.add(&["colour"], args))
+        .reads("read_beacon", |all, args| all.read("beacon", args))
+        .acts("turn", |all, args| {
+            all.get(&args[0])?.lit = args[1].so()?;
+            Ok(())
+        })
+        .acts("show", |all, args| all.show(&args[0], &args[1]))
+        .checks("check_lit", |all, args| {
+            Ok((all.get(&args[0])?.lit == args[2].so()?) == args[1].so()?)
+        })
+        .checks("check_colour", |all, args| {
+            let shown = all.get(&args[0])?.with.get("colour") == Some(&args[1]);
+            Ok(shown == args[2].so()?)
+        })
         .page(include_str!("bills.yaml"))
         .gives("make_bill", |_, args| make_bill(args))
         .gives("copy_bill", |_, args| Ok(args[0].clone()))
@@ -92,8 +107,14 @@ impl Things {
         self.get(&args[0]).map(|lamp| lamp.lit = true)
     }
 
-    fn is_lit(&mut self, args: &[Part]) -> Result<bool, String> {
-        self.get(&args[0]).map(|lamp| lamp.lit)
+    fn show(&mut self, beacon: &Part, colour: &Part) -> Result<(), String> {
+        let with = &mut self.get(beacon)?.with;
+        with.insert("colour".to_string(), colour.clone());
+        Ok(())
+    }
+
+    fn check_lit(&mut self, args: &[Part]) -> Result<bool, String> {
+        Ok(self.get(&args[0])?.lit == args[1].so()?)
     }
 
     fn put(&mut self, args: &[Part]) -> Result<Part, String> {

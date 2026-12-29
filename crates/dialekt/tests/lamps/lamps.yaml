@@ -1,6 +1,10 @@
 language: lamps
 version: v0
 about: Lamps that can be switched on.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
@@ -19,6 +23,6 @@ actions:
     means: Gives the text on it.
     calls: read_label(lamp)
 checks:
-  - sentence: <lamp> [is | isn't] lit
+  - sentence: <lamp> <is> lit
     means: It has been switched on.
-    calls: is_lit(lamp)
+    calls: check_lit(lamp, is)

@@ -7,7 +7,8 @@ fn map(entries: impl IntoIterator<Item = (String, Value)>) -> Value {
 }
 
 /// `lamp: watts <int>` stands for a kind with its fields, and `<lamp> is weighed: <map> -> <int>` for a sentence with a
-/// block and a result. The places get names of their own, and each sentence a function. A `<seq>` can hold anything.
+/// block and a result. The places get names of their own, and each sentence a function. A `<seq>` can hold anything,
+/// and `[is | isn't]` stands for a choice of true and false.
 pub fn page(kinds: &[&str], actions: &[&str], checks: &[&str]) -> String {
     let full = |text: &str| text.replace("<seq>", "<seq(any)>").replace("<map>", "<map(any)>");
     let kinds = kinds.iter().map(|kind| {
@@ -36,17 +37,32 @@ pub fn page(kinds: &[&str], actions: &[&str], checks: &[&str]) -> String {
         ("about".to_string(), "x".into()),
         ("kinds".to_string(), Value::Sequence(kinds.collect())),
     ];
+    let mut choices = Vec::new();
     for (section, sentences) in [("actions", actions), ("checks", checks)] {
         let all = sentences
             .iter()
             .enumerate()
-            .map(|(n, text)| sentence(&format!("{section}{n}"), &full(text)));
+            .map(|(n, text)| sentence(&format!("{section}{n}"), &full(text), &mut choices));
         page.push((section.to_string(), Value::Sequence(all.collect())));
     }
+    page.push(("values".to_string(), Value::Sequence(choices)));
     yaml_serde::to_string(&map(page)).unwrap()
 }
 
-fn sentence(function: &str, text: &str) -> Value {
+fn sentence(function: &str, text: &str, choices: &mut Vec<Value>) -> Value {
+    let chosen = text.split_once('[').map(|(before, rest)| {
+        let (words, after) = rest.split_once(']').unwrap();
+        let words = words.split(" | ").map(Value::from).collect();
+        let name = format!("choice{}", choices.len());
+        let entry = [
+            ("name", name.clone().into()),
+            ("means", "x".into()),
+            ("choice", Value::Sequence(words)),
+        ];
+        choices.push(map(entry.map(|(k, v)| (k.to_string(), v))));
+        format!("{before}<{name}>{after}")
+    });
+    let text = chosen.as_deref().unwrap_or(text);
     let (text, gives) = text.split_once(" -> ").map_or((text, None), |(t, g)| (t, Some(g)));
     let (text, block) = text.split_once(": ").map_or((text, None), |(t, b)| (t, Some(b)));
     let mut names = Vec::new();

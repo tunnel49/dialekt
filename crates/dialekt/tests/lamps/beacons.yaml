@@ -1,0 +1,33 @@
+language: beacons
+version: v0
+about: Lamps on a coast.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
+  - name: lit
+    means: Whether it shines.
+    choice: {on: true, off: false, lit: true, unlit: false}
+  - name: colour
+    means: What it shows to a ship.
+    choice: [red, green]
+kinds:
+  - name: beacon
+    means: A lamp that shows a colour. A new one is dark.
+    fields: {colour: str}
+    calls: add_beacon(colour)
+    reads: read_beacon(beacon, field)
+actions:
+  - sentence: <beacon> is turned <lit>
+    means: It shines from then on, or doesn't.
+    calls: turn(beacon, lit)
+  - sentence: <beacon> is turned to <colour>
+    means: It shows that colour from then on.
+    calls: show(beacon, colour)
+checks:
+  - sentence: <beacon> <is> <lit>
+    means: It shines, or doesn't.
+    calls: check_lit(beacon, is, lit)
+  - sentence: <beacon> <is> <colour>
+    means: It shows that colour.
+    calls: check_colour(beacon, colour, is)

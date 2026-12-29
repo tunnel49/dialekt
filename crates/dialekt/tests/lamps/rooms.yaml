@@ -1,6 +1,10 @@
 language: rooms
 version: v0
 about: Rooms and the lamps in them.
+values:
+  - name: has
+    means: Whether it is there.
+    choice: {has: true, doesn't have: false}
 kinds:
   - name: room
     means: A place that has the lamps it got.
@@ -12,6 +16,6 @@ actions:
     means: The lamp is in the room from then on.
     calls: put_lamp(room, lamp)
 checks:
-  - sentence: <room> [has | doesn't have] <new lamp>
+  - sentence: <room> <has> <new lamp>
     means: The room got a lamp with these properties.
     calls: find_lamps(room, lamp)

@@ -29,6 +29,14 @@ impl Part {
             other => Err(format!("a text belongs here, and not {other:?}")),
         }
     }
+
+    /// The true or false that a choice such as `{is: true, isn't: false}` stands for.
+    pub fn so(&self) -> Result<bool, String> {
+        match self {
+            Part::Value(Value::Bool(so)) => Ok(*so),
+            other => Err(format!("true or false belongs here, and not {other:?}")),
+        }
+    }
 }
 
 /// The properties that a step gives. Those that it leaves out aren't here.
@@ -272,7 +280,7 @@ impl Running<'_> {
         let answer = self.call(step.vocabulary, &step.name, &args)?;
         let (Form::Find | Form::FindNot, Some(new)) = (step.form, step.args.last()) else {
             return match answer {
-                Answer::So(so) => Ok(so == (step.form == Form::Is)),
+                Answer::So(so) => Ok(so),
                 other => Err(format!("the module gave {other:?}, and neither yes nor no")),
             };
         };

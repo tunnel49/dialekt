@@ -38,14 +38,15 @@ fn itself() -> Code<Desk> {
         .gives("read_pages", |_, args| read_pages(args))
         .acts("check", |desk, args| desk.open(&args[0], false))
         .acts("run", |desk, args| desk.open(&args[0], true))
-        .checks("is_sound", |desk, args| {
-            Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok())
+        .checks("check_sound", |desk, args| {
+            Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok() == args[1].so()?)
         })
-        .checks("is_refused", |desk, args| {
-            Ok(!desk.paper(&args[0])?.mistakes()?.is_empty())
+        .checks("check_refused", |desk, args| {
+            Ok(desk.paper(&args[0])?.mistakes()?.is_empty() != args[1].so()?)
         })
-        .checks("passes", |desk, args| {
-            Ok(desk.paper(&args[0])?.outcomes()?.iter().all(|o| o.stopped.is_none()))
+        .checks("check_passing", |desk, args| {
+            let outcomes = desk.paper(&args[0])?.outcomes()?;
+            Ok(outcomes.iter().all(|o| o.stopped.is_none()) == args[1].so()?)
         })
         .checks("runs_steps", Desk::runs_steps)
 }

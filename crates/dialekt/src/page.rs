@@ -97,7 +97,6 @@ pub struct Kind {
 pub struct Sentence {
     pub text: String,
     pub says: Vec<Part>,
-    pub opposite: Option<Vec<Part>>,
     /// The type or the kind of what it gives.
     pub gives: Option<String>,
     pub inside: Option<Shape>,
@@ -116,6 +115,8 @@ pub struct Page {
     pub called: Vec<(String, String, Sort)>,
     /// What each name under `values` stands for.
     values: BTreeMap<String, Shape>,
+    /// The words of each choice under `values`, with what the function gets for them.
+    choices: BTreeMap<String, Vec<(String, Value)>>,
     /// Each kind that the page uses, with where.
     used: Vec<(String, String)>,
 }
@@ -143,7 +144,7 @@ pub fn read(text: &str) -> Page {
         let name = page.name.clone();
         page.flaw("", &name, Wrong::UnreadableName, "");
     }
-    for (name, of) in page.section(&map, "values", &["name", "means", "type", "fields"]) {
+    for (name, of) in page.section(&map, "values", &["name", "means", "type", "fields", "choice"]) {
         page.value(name, &of);
     }
     for (name, of) in page.section(&map, "kinds", &["name", "means", "fields", "calls", "reads"]) {
@@ -257,6 +258,14 @@ impl Page {
 
     fn value(&mut self, name: String, of: &Mapping) {
         self.name(&name);
+        if let Some(choice) = of.get("choice") {
+            for key in ["type", "fields"].into_iter().filter(|k| of.contains_key(k)) {
+                self.flaw(&name, key, Wrong::UnknownKey, "the choice says it already");
+            }
+            let words = self.words(&name, choice);
+            self.choices.insert(name, words);
+            return;
+        }
         let shape = match of.get("fields") {
             Some(Value::Mapping(all)) => {
                 let mut fields = BTreeMap::new();
@@ -297,6 +306,42 @@ impl Page {
             }
         };
         self.values.insert(name, shape);
+    }
+
+    /// The words of a choice. One without a value stands for itself.
+    fn words(&mut self, at: &str, choice: &Value) -> Vec<(String, Value)> {
+        let all: Vec<(String, Value)> = match choice {
+            Value::Null => Vec::new(),
+            Value::Sequence(all) => all.iter().map(|word| (shown(word), word.clone())).collect(),
+            Value::Mapping(all) => {
+                let value = |word: &Value, value: &Value| if value.is_null() { word.clone() } else { value.clone() };
+                all.iter().map(|(word, v)| (shown(word), value(word, v))).collect()
+            }
+            _ => {
+                self.flaw(
+                    at,
+                    "choice",
+                    Wrong::UnreadablePage,
+                    "a list or a map of words belongs here",
+                );
+                return Vec::new();
+            }
+        };
+        if all.is_empty() {
+            self.flaw(at, "choice", Wrong::Missing, "it has no words");
+        }
+        for (i, (word, _)) in all.iter().enumerate() {
+            if words(word).is_empty()
+                || words(word)
+                    .into_iter()
+                    .any(|w| w.starts_with(['<', '"', ':']) || !plain(w))
+            {
+                self.flaw(at, word, Wrong::UnreadableName, "plain words belong here");
+            } else if all[..i].iter().any(|(other, _)| other == word) {
+                self.flaw(at, word, Wrong::TakenName, "it is there twice");
+            }
+        }
+        all
     }
 
     /// What a type stands for: one of YAML's, or a value that stands further up. So none is inside itself. Nothing at
@@ -356,7 +401,7 @@ impl Page {
 
     /// Whether a value or a kind can have this name, so that it reads as plain words in a sentence.
     fn name(&mut self, name: &str) {
-        if value::is_type(name) || name == "any" || self.values.contains_key(name) {
+        if value::is_type(name) || name == "any" || self.values.contains_key(name) || self.choices.contains_key(name) {
             self.flaw(name, name, Wrong::TakenName, "");
         } else if !name.split(' ').all(is_identifier) || name.starts_with("new ") {
             self.flaw(name, name, Wrong::UnreadableName, "");
@@ -451,50 +496,41 @@ impl Page {
         let gives = of.get("gives").map(shown);
         let (gives, inside) = gives.map(|g| self.known(text, &g)).unzip();
         let inside = inside.flatten();
-        let mut wordings = Vec::new();
-        match self.wordings(text, checks) {
-            Ok(all) => {
-                for wording in all {
-                    let wording = self.wording(text, &wording, block.as_deref())?;
-                    self.fits(text, &wording, gives.is_some(), checks);
-                    wordings.push(wording);
-                }
-            }
-            Err(why) => self.flaw(text, "", Wrong::UnreadableSentence, why),
+        if topic(text).is_some() {
+            let why = "it begins as a step that names its vocabulary";
+            self.flaw(text, "", Wrong::UnreadableSentence, why);
+            return None;
         }
+        let mut says = self.wording(text, text, block.as_deref())?;
+        self.fits(text, &says, gives.is_some(), checks);
         if !of.contains_key("calls") {
             self.flaw(text, "calls", Wrong::Missing, "");
         }
         if self.flaws.len() > before {
             return None;
         }
-        let mut wordings = wordings.into_iter();
-        let mut says = wordings.next()?;
-        let mut opposite = wordings.next();
         let sort = match (checks, says.iter().any(|(_, p)| is_new(p))) {
             (true, true) => Sort::Finds,
             (true, false) => Sort::Checks,
             (false, false) if gives.is_none() => Sort::Acts,
             _ => Sort::Gives,
         };
-        let names = |wording: &[(String, Part)]| -> BTreeSet<String> {
-            let places = wording.iter().filter(|(_, p)| matches!(p, Part::Place { .. }));
-            places.map(|(name, _)| name.clone()).collect()
-        };
-        let call = self.call(text, of.get("calls")?, names(&says), sort)?;
-        if let Some(other) = opposite.as_ref().filter(|o| names(o) != names(&says)) {
-            let differs = names(&says).symmetric_difference(&names(other)).next().cloned();
-            let why = "only one of the two wordings has it";
-            self.flaw(text, &differs.unwrap_or_default(), Wrong::WrongArguments, why);
-            return None;
-        }
-        for (name, part) in says.iter_mut().chain(opposite.iter_mut().flatten()) {
-            if let Part::Place { to, .. } = part {
-                *to = call.args.iter().position(|a| a == name)?;
+        // Such a function gives all that it finds, so whether that is wanted isn't its matter.
+        let not_passed = |part: &Part| sort == Sort::Finds && is_so(part);
+        let passed = says
+            .iter()
+            .filter(|(_, p)| matches!(p, Part::Place { .. } | Part::Choice { .. }) && !not_passed(p));
+        let names = passed.map(|(name, _)| name.clone()).collect();
+        let call = self.call(text, of.get("calls")?, names, sort)?;
+        for (name, part) in &mut says {
+            let at = call.args.iter().position(|a| a == name);
+            match part {
+                Part::Place { to, .. } => *to = at?,
+                Part::Choice { to, .. } => *to = at,
+                _ => {}
             }
         }
-        let parts = |wording: Vec<(String, Part)>| wording.into_iter().map(|(_, part)| part).collect::<Vec<_>>();
-        let says = parts(says);
+        let says: Vec<Part> = says.into_iter().map(|(_, part)| part).collect();
         Some(Sentence {
             text: text.to_string(),
             gives: gives.or_else(|| {
@@ -505,31 +541,11 @@ impl Page {
             }),
             inside,
             says,
-            opposite: opposite.map(parts),
             function: call.function,
         })
     }
 
-    /// The sentence, or both that `[is | isn't]` makes of it.
-    fn wordings(&self, text: &str, checks: bool) -> Result<Vec<String>, &'static str> {
-        if topic(text).is_some() {
-            return Err("it begins as a step that names its vocabulary");
-        }
-        let Some((before, rest)) = text.split_once('[') else {
-            return Ok(vec![text.to_string()]);
-        };
-        let ((one, other), after) = rest
-            .split_once(']')
-            .and_then(|(w, after)| Some((w.split_once('|')?, after)))
-            .filter(|((_, other), _)| !other.contains(['|', '[']))
-            .ok_or("it has no [one wording | its opposite]")?;
-        if !checks {
-            return Err("an action has no opposite");
-        }
-        Ok([one, other].map(|w| format!("{before}{w}{after}")).to_vec())
-    }
-
-    /// The parts of one wording, and the name of each place.
+    /// The parts of a sentence, and the name of each place.
     fn wording(&mut self, at: &str, text: &str, block: Option<&str>) -> Option<Vec<(String, Part)>> {
         let mut parts: Vec<(String, Part)> = Vec::new();
         let block_place = block.map(|b| format!("<{b}>"));
@@ -541,11 +557,7 @@ impl Page {
         for (i, (word, block)) in on_the_line.chain(under_it).enumerate() {
             let Some(place) = word.strip_prefix('<').and_then(|w| w.strip_suffix('>')) else {
                 let last = block_place.is_some() && i == words(text).len();
-                if word == ":" && !last
-                    || word.starts_with(MARK)
-                    || word.contains(['[', ']', '|', '{', '}'])
-                    || word == "->"
-                {
+                if word == ":" && !last || word != ":" && !plain(word) {
                     self.flaw(at, word, Wrong::UnreadableSentence, "it can't stand in a sentence");
                     return None;
                 }
@@ -562,11 +574,23 @@ impl Page {
                     "a place has a name, as in <list:seq(any)>",
                 );
             }
-            let (kind, inside) = self.known(at, kind);
-            let taken = |(n, p): &(String, Part)| n == name && matches!(p, Part::Place { .. });
+            let options = self.choices.get(kind).cloned();
+            let (kind, inside) = match options {
+                Some(_) => (kind.to_string(), None),
+                None => self.known(at, kind),
+            };
+            let taken = |(n, p): &(String, Part)| n == name && !matches!(p, Part::Word(_));
             if parts.iter().any(taken) {
                 let why = format!("name each place, as in <first:{kind}>");
                 self.flaw(at, name, Wrong::TakenName, &why);
+            }
+            if let Some(options) = options {
+                if block || new {
+                    let why = "a choice stands in the sentence, and none is new";
+                    self.flaw(at, name, Wrong::UnreadableSentence, why);
+                }
+                parts.push((name.to_string(), Part::Choice { to: None, options }));
+                continue;
             }
             if block && (new || !value::is_type(&kind)) {
                 self.flaw(at, name, Wrong::UnreadableSentence, "only a value stands in a block");
@@ -583,7 +607,7 @@ impl Page {
         Some(parts)
     }
 
-    /// Whether what is new in a wording can be new there.
+    /// Whether what is new in a sentence can be new there.
     fn fits(&mut self, at: &str, wording: &[(String, Part)], gives: bool, checks: bool) {
         let new: Vec<usize> = (0..wording.len()).filter(|i| is_new(&wording[*i].1)).collect();
         let Some(first) = new.first() else {
@@ -598,6 +622,8 @@ impl Page {
             "it gives something and introduces a thing"
         } else if checks && first + 1 != wording.len() {
             "a check finds a thing, and at its end"
+        } else if checks && wording.iter().filter(|(_, p)| is_so(p)).count() > 1 {
+            "a check that finds a thing has one choice of true and false"
         } else {
             return;
         };
@@ -607,4 +633,14 @@ impl Page {
 
 pub fn is_new(part: &Part) -> bool {
     matches!(part, Part::Place { new: true, .. })
+}
+
+/// Whether it is a choice of true and false, and of nothing else.
+fn is_so(part: &Part) -> bool {
+    matches!(part, Part::Choice { options, .. } if options.iter().all(|(_, value)| value.is_bool()))
+}
+
+/// Whether a word can stand in a sentence as it is.
+fn plain(word: &str) -> bool {
+    !word.starts_with(MARK) && !word.contains(['[', ']', '|', '{', '}']) && word != "->"
 }

@@ -21,13 +21,14 @@ pub enum Form {
     Named,
     /// A value that is written out.
     Value,
+    /// A word of a choice, with what the function gets for it.
+    Chosen,
     /// What the dots behind a name lead to. The name is the only argument.
     Of,
     /// A property that is given to a new thing, with its value as the only argument.
     Property,
     Do,
     Is,
-    IsNot,
     Find,
     FindNot,
 }
@@ -96,6 +97,24 @@ fn held(kind: &str, path: &str) -> Node {
         Some((name, rest)) => Node::new(Form::Of, kind, rest).with(Node::new(Form::Named, "", name)),
         None => Node::new(Form::Named, kind, path),
     }
+}
+
+/// The step with a word of a choice. If the function doesn't get that, it says whether a thing is looked for or not.
+fn chosen(step: Node, to: Option<usize>, word: &str, value: &Value) -> Node {
+    let Some(to) = to else {
+        let form = if value.as_bool() == Some(false) {
+            Form::FindNot
+        } else {
+            step.form
+        };
+        return Node { form, ..step };
+    };
+    // A new thing stands last in a check, so the word doesn't.
+    step.with(Node {
+        to,
+        value: Some(value.clone()),
+        ..Node::new(Form::Chosen, word, "")
+    })
 }
 
 /// Every way to read a part of the step, with the number of the word behind it.
@@ -270,6 +289,13 @@ impl Reader<'_> {
                         next.extend(self.says(at, word).map(|after| (node, after)));
                         continue;
                     }
+                    Part::Chosen { to, word, value } => {
+                        if let Some(after) = self.says(at, word) {
+                            next.push((chosen(node, *to, word, value), after));
+                        }
+                        continue;
+                    }
+                    Part::Choice { .. } => continue,
                     Part::Named => {
                         match self.name(at).filter(|n| !n.contains(['.', '['])) {
                             Some(name) => next.push((Node { named: name, ..node }, at + 1)),
@@ -316,19 +342,12 @@ impl Reader<'_> {
         }
         for p in &language.checks {
             let finds = matches!(p.says.last(), Some(Part::Place { new: true, .. }));
-            let (form, opposite) = if finds {
-                (Form::Find, Form::FindNot)
-            } else {
-                (Form::Is, Form::IsNot)
+            let step = Node {
+                vocabulary: p.vocabulary,
+                ..Node::new(if finds { Form::Find } else { Form::Is }, "", &p.function)
             };
-            for (form, says) in [(form, Some(&p.says)), (opposite, p.opposite.as_ref())] {
-                let step = Node {
-                    vocabulary: p.vocabulary,
-                    ..Node::new(form, "", &p.function)
-                };
-                for says in says.into_iter().flat_map(|says| forms(says, false)) {
-                    ways.extend(self.pattern(step.clone(), &says));
-                }
+            for says in forms(&p.says, false) {
+                ways.extend(self.pattern(step.clone(), &says));
             }
         }
         for kind in &language.own {

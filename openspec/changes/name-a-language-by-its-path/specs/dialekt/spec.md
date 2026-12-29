@@ -3,9 +3,9 @@
 ### Requirement: A domain brings a vocabulary
 A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, and lists of `values`, `kinds`,
 `actions` and `checks`. A value or a kind has a `name`, and a kind has `fields`. An action or a check has a `sentence`.
-In it, `<lamp>` points at a thing, `<new lamp>` introduces one, and `[is | isn't]` holds a wording and its opposite.
-`takes` says what stands under the step, and `gives` what an action gives. A kind that is brought twice, or used and not
-brought, is refused.
+In it, `<lamp>` points at a thing, `<new lamp>` introduces one, and `<is>` can stand for "is" and "isn't". `takes` says
+what stands under the step, and `gives` what an action gives. A kind that is brought twice, or used and not brought, is
+refused.
 
 #### Scenario: The vocabularies that the examples use
 - **WHEN** the vocabulary "lamps v0" is read -> $l
@@ -14,6 +14,10 @@ brought, is refused.
   language: lamps
   version: v0
   about: Lamps that can be switched on.
+  values:
+    - name: is
+      means: Whether it is so.
+      choice: {is: true, isn't: false}
   kinds:
     - name: lamp
       means: Something that shines when it is switched on.
@@ -32,9 +36,9 @@ brought, is refused.
       means: Gives the text on it.
       calls: read_label(lamp)
   checks:
-    - sentence: <lamp> [is | isn't] lit
+    - sentence: <lamp> <is> lit
       means: It has been switched on.
-      calls: is_lit(lamp)
+      calls: check_lit(lamp, is)
   ````
 - **WHEN** the vocabulary "rooms v0" is read -> $r
 - **THEN** $r equals:
@@ -42,6 +46,10 @@ brought, is refused.
   language: rooms
   version: v0
   about: Rooms and the lamps in them.
+  values:
+    - name: has
+      means: Whether it is there.
+      choice: {has: true, doesn't have: false}
   kinds:
     - name: room
       means: A place that has the lamps it got.
@@ -53,7 +61,7 @@ brought, is refused.
       means: The lamp is in the room from then on.
       calls: put_lamp(room, lamp)
   checks:
-    - sentence: <room> [has | doesn't have] <new lamp>
+    - sentence: <room> <has> <new lamp>
       means: The room got a lamp with these properties.
       calls: find_lamps(room, lamp)
   ````
@@ -63,6 +71,10 @@ brought, is refused.
   language: stage
   version: v0
   about: Coloured lamps on a stage.
+  values:
+    - name: is
+      means: Whether it is so.
+      choice: {is: true, isn't: false}
   kinds:
     - name: lamp
       means: Something that shines when it is switched on.
@@ -79,9 +91,9 @@ brought, is refused.
       means: It is lit from then on.
       calls: switch_on(lamp)
   checks:
-    - sentence: <lamp> [is | isn't] lit
+    - sentence: <lamp> <is> lit
       means: It has been switched on.
-      calls: is_lit(lamp)
+      calls: check_lit(lamp, is)
   ````
 - **WHEN** the vocabulary "data v0" is read -> $d
 - **THEN** $d equals:
@@ -89,17 +101,24 @@ brought, is refused.
   language: data
   version: v0
   about: Values, and how they compare.
+  values:
+    - name: equals
+      means: Whether they are the same.
+      choice: {equals: true, doesn't equal: false}
+    - name: is
+      means: Whether it is so.
+      choice: {is: true, isn't: false}
   checks:
-    - sentence: <one:value> [equals | doesn't equal] <other:value>
+    - sentence: <one:value> <equals> <other:value>
       means: Both are the same, piece by piece.
-      calls: equals(one, other)
-    - sentence: <one:value> [equals | doesn't equal]
+      calls: compare(one, other, equals)
+    - sentence: <one:value> <equals>
       takes: other:value
       means: Both are the same, piece by piece.
-      calls: equals(one, other)
-    - sentence: <list:seq(any)> [is | isn't] empty
+      calls: compare(one, other, equals)
+    - sentence: <list:seq(any)> <is> empty
       means: It has no element.
-      calls: is_empty(list)
+      calls: check_empty(list, is)
   ````
 
 #### Scenario: The vocabulary that these scenarios are written in
@@ -113,6 +132,12 @@ brought, is refused.
     - name: root
       means: The folder where paths begin, or the reason why there is none.
       fields: {path: str, reason: str}
+    - name: is
+      means: Whether it is so.
+      choice: {is: true, isn't: false}
+    - name: passes
+      means: Whether it passes.
+      choice: {passes: true, doesn't pass: false}
   kinds:
     - name: vocabulary
       means: A page in YAML, with the code behind it.
@@ -166,15 +191,15 @@ brought, is refused.
       means: Somebody has given that root, and dialekt starts at this path.
       calls: give_root(given, str, folder)
   checks:
-    - sentence: <vocabulary> [is | isn't] sound
+    - sentence: <vocabulary> <is> sound
       means: dialekt can use it.
-      calls: is_sound(vocabulary)
-    - sentence: <specification> [is | isn't] refused
+      calls: check_sound(vocabulary, is)
+    - sentence: <specification> <is> refused
       means: It has a mistake.
-      calls: is_refused(specification)
-    - sentence: <specification> [passes | doesn't pass]
+      calls: check_refused(specification, is)
+    - sentence: <specification> <passes>
       means: All its scenarios pass.
-      calls: passes(specification)
+      calls: check_passing(specification, passes)
     - sentence: <specification> runs <int> steps
       means: So many steps were run in all.
       calls: runs_steps(specification, int)
@@ -341,6 +366,10 @@ page, as `data v0` is.
     words/torches.yaml: |
       language: torches
       about: Lights to carry.
+      values:
+        - name: burns
+          means: Whether it burns.
+          choice: {burns: true, doesn't burn: false}
       kinds:
         - name: torch
           means: A light to carry.
@@ -350,9 +379,9 @@ page, as `data v0` is.
           means: It burns from then on.
           calls: light(torch)
       checks:
-        - sentence: <torch> [burns | doesn't burn]
+        - sentence: <torch> <burns>
           means: It has been lit up.
-          calls: burns(torch)
+          calls: check_burning(torch, burns)
   ````
 - **AND** a specification: -> $S
   ````

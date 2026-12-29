@@ -58,7 +58,7 @@ lamp is lit. A reply has a status and a text, and without them the testbed close
 dialekt SHALL ask the testbed once for each step that needs an answer. The question names the vocabulary and the
 function that its page calls, never the sentence. Its arguments stand in the order that the page gives: a value, a thing
 that the testbed has given, or a new thing with its properties. A word of another module, such as `equals`, is never
-asked for there.
+asked for there. A check is answered with whether it holds as it is written.
 
 #### Scenario: The five questions
 - **GIVEN** a testbed -> $T
@@ -86,7 +86,7 @@ asked for there.
   ````
   - asked: GET /
     answer:
-      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_lit]
+      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, check_lit]
       rooms v0: [add_room, read_room, put_lamp, find_lamps]
   - asked: POST /scenario
     answer: {scenario: "1"}
@@ -106,7 +106,7 @@ asked for there.
     body: {vocabulary: lamps v0, call: read_label, args: [{thing: "1"}]}
     answer: {value: Desk}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, call: is_lit, args: [{thing: "1"}]}
+    body: {vocabulary: lamps v0, call: check_lit, args: [{thing: "1"}, {value: true}]}
     answer: {so: true}
   - asked: POST /scenario/1
     body: {vocabulary: rooms v0, call: find_lamps, args: [{thing: "0"}, {new: {watts: {value: 60}}}]}
@@ -183,7 +183,7 @@ had failed it already: what it left behind could change the next one.
   ````
   - asked: GET /
     answer:
-      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_lit]
+      lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, check_lit]
       rooms v0: [add_room, read_room, put_lamp, find_lamps]
   - asked: POST /scenario
     answer: {scenario: "1"}
@@ -191,7 +191,7 @@ had failed it already: what it left behind could change the next one.
     body: {vocabulary: lamps v0, call: add_lamp, args: [{value: null}, {value: null}, {value: null}]}
     answer: {thing: "0"}
   - asked: POST /scenario/1
-    body: {vocabulary: lamps v0, call: is_lit, args: [{thing: "0"}]}
+    body: {vocabulary: lamps v0, call: check_lit, args: [{thing: "0"}, {value: true}]}
     answer: {so: false}
   - asked: DELETE /scenario/1
     answer: {done: true}
@@ -204,7 +204,7 @@ had failed it already: what it left behind could change the next one.
     body: {vocabulary: lamps v0, call: lose, args: [{thing: "0"}]}
     answer: {done: true}
   - asked: POST /scenario/2
-    body: {vocabulary: lamps v0, call: is_lit, args: [{thing: "0"}]}
+    body: {vocabulary: lamps v0, call: check_lit, args: [{thing: "0"}, {value: false}]}
     answer: {error: the lamp is lost}
   - asked: DELETE /scenario/2
     answer: {done: true}
@@ -237,8 +237,8 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
 - **THEN** $outcomes equals:
   ````
   - passes
-  - isn't so
   - passes
+  - isn't so
   - passes
   - isn't so
   - passes
@@ -356,7 +356,7 @@ the testbed has is left alone.
 - **THEN** $T.differences equals:
   | vocabulary | function   | only in     |
   |------------|------------|-------------|
-  | lamps v0   | is_lit     | the page    |
+  | lamps v0   | check_lit  | the page    |
   | lamps v0   | is_bright  | the testbed |
   | rooms v0   | add_room   | the page    |
   | rooms v0   | read_room  | the page    |

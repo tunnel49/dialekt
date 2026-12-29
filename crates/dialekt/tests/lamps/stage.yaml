@@ -1,6 +1,10 @@
 language: stage
 version: v0
 about: Coloured lamps on a stage.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
@@ -17,6 +21,6 @@ actions:
     means: It is lit from then on.
     calls: switch_on(lamp)
 checks:
-  - sentence: <lamp> [is | isn't] lit
+  - sentence: <lamp> <is> lit
     means: It has been switched on.
-    calls: is_lit(lamp)
+    calls: check_lit(lamp, is)

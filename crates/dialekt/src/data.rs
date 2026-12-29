@@ -10,8 +10,8 @@ pub struct Data;
 
 fn code() -> Code<()> {
     Code::new(include_str!("../../../languages/data.yaml"), || ())
-        .checks("equals", equals)
-        .checks("is_empty", is_empty)
+        .checks("compare", compare)
+        .checks("check_empty", check_empty)
 }
 
 impl Module for Data {
@@ -24,16 +24,16 @@ impl Module for Data {
     }
 }
 
-fn equals((): &mut (), args: &[Part]) -> Result<bool, String> {
+fn compare((): &mut (), args: &[Part]) -> Result<bool, String> {
     match args {
-        [Part::Value(a), Part::Value(b)] => equal(a, b),
+        [Part::Value(a), Part::Value(b), equals] => Ok(equal(a, b)? == equals.so()?),
         _ => Err("two values are compared, and nothing else".to_string()),
     }
 }
 
-fn is_empty((): &mut (), args: &[Part]) -> Result<bool, String> {
+fn check_empty((): &mut (), args: &[Part]) -> Result<bool, String> {
     match args {
-        [Part::Value(Value::Sequence(list))] => Ok(list.is_empty()),
+        [Part::Value(Value::Sequence(list)), is] => Ok(list.is_empty() == is.so()?),
         _ => Err("only a list can be empty".to_string()),
     }
 }

@@ -26,6 +26,10 @@ can be asked about them. Each names the function in the code that answers for it
 language: lamps
 version: v0
 about: Lamps that can be switched on.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
@@ -37,9 +41,9 @@ actions:
     means: It is lit from then on.
     calls: switch_on(lamp)
 checks:
-  - sentence: <lamp> [is | isn't] lit
+  - sentence: <lamp> <is> lit
     means: It has been switched on.
-    calls: is_lit(lamp)
+    calls: check_lit(lamp, is)
 ```
 
 `<lamp>` is short for `<lamp:lamp>`, a name and its type. Two of a kind need names of their own, as in
@@ -62,7 +66,7 @@ Code::new(include_str!("lamps.yaml"), Lamps::default)
     .introduces("add_lamp", Lamps::add)
     .reads("read_lamp", Lamps::read)
     .acts("switch_on", Lamps::switch_on)
-    .checks("is_lit", Lamps::is_lit)
+    .checks("check_lit", Lamps::check_lit)
 ```
 
 If the page calls a function that isn't there, or the other way round, nothing runs.
@@ -83,7 +87,7 @@ program stands beside the code that the specification is about. It gets one ques
 
 ```
 POST /scenario/1
-{"vocabulary": "lamps v0", "call": "is_lit", "args": [{"thing": "0"}]}
+{"vocabulary": "lamps v0", "call": "check_lit", "args": [{"thing": "0"}, {"value": true}]}
 
 {"so": true}
 ```
