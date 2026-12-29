@@ -126,10 +126,8 @@ fn graph(language: &Language) -> Graph {
         };
         (vec![place], true, format!("a new {}", bare(kind)))
     });
-    let patterns = language.actions.iter().chain(&language.checks).flat_map(|p| {
-        let wordings = [Some(&p.says), p.opposite.as_ref()].into_iter().flatten();
-        wordings.map(|w| (w.clone(), p.gives.is_some(), p.text.clone()))
-    });
+    let patterns = language.actions.iter().chain(&language.checks);
+    let patterns = patterns.map(|p| (p.says.clone(), p.gives.is_some(), p.text.clone()));
     for (says, gives, text) in introduced.chain(patterns) {
         for wording in &forms(&says, gives) {
             let mut at = graph.point();
@@ -147,11 +145,13 @@ fn graph(language: &Language) -> Graph {
                         graph.path(at, next, [label]);
                         next
                     }
-                    Part::Word(word) => {
+                    Part::Word(word) | Part::Chosen { word, .. } => {
                         let next = graph.point();
-                        graph.path(at, next, [Label::Word(word.clone())]);
+                        graph.path(at, next, said(word));
                         next
                     }
+                    // Its words are in the forms.
+                    Part::Choice { .. } => at,
                 };
             }
             graph.ends.insert(at, text.clone());

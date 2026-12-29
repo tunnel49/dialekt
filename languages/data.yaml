@@ -1,14 +1,21 @@
 language: data
 version: v0
 about: Values, and how they compare.
+values:
+  - name: equals
+    means: Whether they are the same.
+    choice: {equals: true, doesn't equal: false}
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
 checks:
-  - sentence: <one:value> [equals | doesn't equal] <other:value>
+  - sentence: <one:value> <equals> <other:value>
     means: Both are the same, piece by piece.
-    calls: equals(one, other)
-  - sentence: <one:value> [equals | doesn't equal]
+    calls: compare(one, other, equals)
+  - sentence: <one:value> <equals>
     takes: other:value
     means: Both are the same, piece by piece.
-    calls: equals(one, other)
-  - sentence: <list:seq(any)> [is | isn't] empty
+    calls: compare(one, other, equals)
+  - sentence: <list:seq(any)> <is> empty
     means: It has no element.
-    calls: is_empty(list)
+    calls: check_empty(list, is)

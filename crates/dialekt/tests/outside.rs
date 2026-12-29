@@ -25,6 +25,19 @@ const LAMPS: &str = "\
 language: lamps
 version: v0
 about: Lamps in rooms.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
+  - name: has
+    means: Whether it is there.
+    choice: {has: true, doesn't have: false}
+  - name: burns
+    means: Whether it burns that long.
+    choice: {burns: true, doesn't burn: false}
+  - name: fits
+    means: Whether it fits.
+    choice: {fits: true, doesn't fit: false}
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
@@ -49,18 +62,18 @@ actions:
     means: It is there from then on.
     calls: put(lamp, room)
 checks:
-  - sentence: <lamp> [is | isn't] lit
+  - sentence: <lamp> <is> lit
     means: It has been switched on.
-    calls: is_lit(lamp)
-  - sentence: <lamp> [has | doesn't have] <new room>
+    calls: check_lit(lamp, is)
+  - sentence: <lamp> <has> <new room>
     means: It is in a room.
     calls: find_rooms(lamp, room)
-  - sentence: <lamp> [burns | doesn't burn] <number> hours
+  - sentence: <lamp> <burns> <number> hours
     means: It lasts that long.
-    calls: burns(lamp, number)
-  - sentence: <value> [fits | doesn't fit] <lamp>
+    calls: check_hours(lamp, number, burns)
+  - sentence: <value> <fits> <lamp>
     means: It has to do with the lamp.
-    calls: fits(value, lamp)
+    calls: check_fit(value, lamp, fits)
 ";
 
 fn told() -> Told {
@@ -105,7 +118,11 @@ impl Scene for Told {
             "add_lamp" | "add_room" => Ok(Answer::Given(Part::Thing("0".to_string()))),
             "read_lamp" => self.read.clone().map(Answer::Given),
             "find_rooms" => self.found.clone().map(Answer::Things),
-            "is_lit" | "burns" | "fits" => self.so.clone().map(Answer::So),
+            // The last argument says whether the sentence says that it is so.
+            "check_lit" | "check_hours" | "check_fit" => {
+                let so = args.last().unwrap().so();
+                self.so.clone().and_then(|is| Ok(Answer::So(is == so?)))
+            }
             _ => self.done.clone(),
         }
     }
@@ -201,14 +218,14 @@ fn no_step_runs_after_the_first_failure() {
         all.iter().map(|o| (o.steps, o.stopped.is_some())).collect::<Vec<_>>(),
         [(2, true), (2, false)]
     );
-    let lit = "lamps v0: is_lit [Thing(\"0\")]";
-    let scenario = [
+    let begin = [
         "begin",
         "lamps v0: add_lamp [Value(Null), Value(Null), Value(Null), Value(Null)]",
-        lit,
-        "end",
     ];
-    assert_eq!(module.asked(), [scenario, scenario].concat());
+    let lit = "lamps v0: check_lit [Thing(\"0\"), Value(Bool(true))]";
+    let not_lit = "lamps v0: check_lit [Thing(\"0\"), Value(Bool(false))]";
+    let all = [&begin[..], &[lit, "end"], &begin, &[not_lit, "end"]].concat();
+    assert_eq!(module.asked(), all);
 }
 
 #[test]
@@ -241,6 +258,10 @@ fn with_spot() -> Told {
 language: lamps
 version: v0
 about: Lamps on a stage.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
@@ -248,9 +269,9 @@ kinds:
     calls: add_lamp(twin, spot)
     reads: read_lamp(field, lamp)
 checks:
-  - sentence: <lamp> [is | isn't] lit
+  - sentence: <lamp> <is> lit
     means: It has been switched on.
-    calls: is_lit(lamp)
+    calls: check_lit(lamp, is)
 ",
         read: Ok(Part::Value(yaml_serde::from_str(spot).unwrap())),
         ..told()
@@ -336,8 +357,8 @@ fn a_function_gets_the_type_that_its_pattern_names() {
     let asked = module.asked();
     let has = |line: &str| assert!(asked.iter().any(|a| a == line), "{line} isn't in {asked:#?}");
     has("lamps v0: set_watts [Thing(\"0\"), Value(Number(40.0))]");
-    has("lamps v0: burns [Thing(\"0\"), Value(Number(40.0))]");
-    has("lamps v0: fits [Value(Number(40)), Thing(\"0\")]");
+    has("lamps v0: check_hours [Thing(\"0\"), Value(Number(40.0)), Value(Bool(true))]");
+    has("lamps v0: check_fit [Value(Number(40)), Thing(\"0\"), Value(Bool(true))]");
 }
 
 #[test]
@@ -527,7 +548,6 @@ fn a_vocabulary_that_can_be_read_in_two_ways_is_refused() {
         &["<str> equals <str>", "<int> equals <int>"],
         &["<box> has <int>", "<box> has <lamp>"],
         &["<box> has <bool>", "<box> has <value>"],
-        &["<box> [is | is] ready"],
         &["<box> [is ready | is open]", "<box> is <str>", "<lamp> is open"],
         // a check and an action
         &["Actions <person> drops <lamp>", "<person> drops <lamp>"],
@@ -601,6 +621,11 @@ fn a_page_with_a_flaw_tells_where() {
             quoted(text)
         )
     };
+    let choice = |words: &str, calls: &str| {
+        let is = format!("values: [{{name: is, means: x, choice: {words}}}]");
+        let sentence = check("<lamp> <is> lit", &format!("calls: {calls}"));
+        format!("{is}\n{sentence}")
+    };
     let action = |text: &str, more: &str| {
         format!(
             "{head}{lamp}actions:\n- {{sentence: {}, means: x, {more}}}",
@@ -664,11 +689,13 @@ fn a_page_with_a_flaw_tells_where() {
             "lamp",
             Wrong::WrongArguments,
         ),
-        (
-            check("<a:lamp> [is | isn't <b:lamp> or] lit", "calls: f(a)"),
-            "b",
-            Wrong::WrongArguments,
-        ),
+        (choice("[is, isn't]", "f(lamp)"), "is", Wrong::WrongArguments),
+        (choice("[]", "'f(lamp, is)'"), "choice", Wrong::Missing),
+        (choice("so", "'f(lamp, is)'"), "choice", Wrong::UnreadablePage),
+        (choice("[is, is]", "'f(lamp, is)'"), "is", Wrong::TakenName),
+        (choice("[is, 'is: ']", "'f(lamp, is)'"), "is: ", Wrong::UnreadableName),
+        (choice("[is, <lamp>]", "'f(lamp, is)'"), "<lamp>", Wrong::UnreadableName),
+        (choice("[is], type: str", "'f(lamp, is)'"), "type", Wrong::UnknownKey),
         (
             check("<lamp> is lit", "gives: int, calls: f(lamp)"),
             "gives",
@@ -689,20 +716,9 @@ fn a_page_with_a_flaw_tells_where() {
             "",
             Wrong::UnreadableSentence,
         ),
-        (check("<str> [is] long", "calls: f(str)"), "", Wrong::UnreadableSentence),
         (
-            check("<str> [is | isn't | was] long", "calls: f(str)"),
-            "",
-            Wrong::UnreadableSentence,
-        ),
-        (
-            check("<str> [is | isn't long", "calls: f(str)"),
-            "",
-            Wrong::UnreadableSentence,
-        ),
-        (
-            action("<str> [is | isn't] written", "calls: f(str)"),
-            "",
+            check("<str> [is | isn't] long", "calls: f(str)"),
+            "[is",
             Wrong::UnreadableSentence,
         ),
         (check("$A is long", "calls: f()"), "$A", Wrong::UnreadableSentence),
@@ -751,6 +767,28 @@ fn a_page_with_a_flaw_tells_where() {
         let flaws: Vec<_> = vocabulary.flaws().into_iter().map(|f| (f.word, f.wrong)).collect();
         assert_eq!(flaws, [(word.to_string(), wrong)], "{page}");
         assert!(vocabulary.check().is_err(), "{page}");
+    }
+}
+
+#[test]
+fn a_word_without_a_value_stands_for_itself() {
+    for (choice, steps) in [
+        ("{yes: true, no: false}", [("yes", "true"), ("no", "false")]),
+        ("{cat: , dog: }", [("cat", "\"cat\""), ("dog", "\"dog\"")]),
+        ("[cat, dog]", [("cat", "\"cat\""), ("dog", "\"dog\"")]),
+        ("[yes, 2]", [("yes", "\"yes\""), ("2", "2")]),
+    ] {
+        let page = format!(
+            "language: x\nversion: v0\nabout: x\nvalues:\n- {{name: said, means: x, choice: {choice}}}\n\
+             actions:\n- {{sentence: it says <said>, gives: value, means: x, calls: say(said)}}"
+        );
+        let code = Code::new(page.leak(), || ()).gives("say", |(), args| Ok(args[0].clone()));
+        let steps = steps.map(|(word, gives)| format!("When it says {word}\nThen $result equals {gives}\n"));
+        let text = format!(
+            "Feature: x\n  Uses:\n    data v0\n    x v0\n\nScenario: y\n{}",
+            steps.concat()
+        );
+        assert_eq!(run(&[&code, &Data], &text).unwrap()[0].stopped, None, "{choice}");
     }
 }
 

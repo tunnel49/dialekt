@@ -1,6 +1,13 @@
 language: dialekt
 version: v0
 about: The language itself, and what it makes of a specification.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
+  - name: passes
+    means: Whether it passes.
+    choice: {passes: true, doesn't pass: false}
 kinds:
   - name: vocabulary
     means: A page in YAML, with the code behind it.
@@ -36,15 +43,15 @@ actions:
     means: Its scenarios run, if there is no mistake in it.
     calls: run(specification)
 checks:
-  - sentence: <vocabulary> [is | isn't] sound
+  - sentence: <vocabulary> <is> sound
     means: dialekt can use it.
-    calls: is_sound(vocabulary)
-  - sentence: <specification> [is | isn't] refused
+    calls: check_sound(vocabulary, is)
+  - sentence: <specification> <is> refused
     means: It has a mistake.
-    calls: is_refused(specification)
-  - sentence: <specification> [passes | doesn't pass]
+    calls: check_refused(specification, is)
+  - sentence: <specification> <passes>
     means: All its scenarios pass.
-    calls: passes(specification)
+    calls: check_passing(specification, passes)
   - sentence: <specification> runs <int> steps
     means: So many steps were run in all.
     calls: runs_steps(specification, int)

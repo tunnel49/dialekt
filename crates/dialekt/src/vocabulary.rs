@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use yaml_serde::Value;
+
 use crate::inside::Shape;
 use crate::page::{self, Call, Flaw, Page, Sentence, Sort, is_new};
 use crate::value;
@@ -114,6 +116,18 @@ pub enum Part {
         /// What the page says about the value.
         inside: Option<Shape>,
     },
+    /// A place for one of some words, each with what the function gets for it. A check that finds a thing doesn't pass a
+    /// choice of true and false on: `to` is empty then.
+    Choice {
+        to: Option<usize>,
+        options: Vec<(String, Value)>,
+    },
+    /// One of those words.
+    Chosen {
+        to: Option<usize>,
+        word: String,
+        value: Value,
+    },
     /// The name that a step gives to its result.
     Named,
     /// The properties of the new thing, as a block under the step.
@@ -129,7 +143,6 @@ pub struct Pattern {
     /// What answers for it.
     pub function: String,
     pub says: Vec<Part>,
-    pub opposite: Option<Vec<Part>>,
     /// The type or the kind of the result that an action gives.
     pub gives: Option<String>,
     /// What is in that.
@@ -368,7 +381,6 @@ fn pattern(kinds: &Kinds, listed: &Listed, sentence: Sentence) -> Result<Pattern
         function: sentence.function,
         inside: sentence.inside,
         says: whole(sentence.says)?,
-        opposite: sentence.opposite.map(whole).transpose()?,
         gives: sentence.gives.map(|g| known(kinds, listed.listed_as, &g)).transpose()?,
     })
 }
@@ -393,8 +405,37 @@ fn known(kinds: &Kinds, listed_as: &str, name: &str) -> Result<String, Refused> 
     }
 }
 
-/// All that a step can add to a pattern: a name for what it gives, and the properties of a new thing as a block.
+/// The pattern with each word of its choices.
+fn chosen(says: &[Part]) -> Vec<Vec<Part>> {
+    let mut all = vec![Vec::new()];
+    for part in says {
+        let parts = match part {
+            Part::Choice { to, options } => options
+                .iter()
+                .map(|(word, value)| Part::Chosen {
+                    to: *to,
+                    word: word.clone(),
+                    value: value.clone(),
+                })
+                .collect(),
+            part => vec![part.clone()],
+        };
+        let longer = |way: Vec<Part>| {
+            let with = parts.iter().map(move |part| [way.clone(), vec![part.clone()]].concat());
+            with.collect::<Vec<_>>()
+        };
+        all = all.into_iter().flat_map(longer).collect();
+    }
+    all
+}
+
+/// Every form in which a step can say a pattern: with each word of a choice, with a name for what it gives, and with the
+/// properties of a new thing as a block.
 pub fn forms(says: &[Part], gives: bool) -> Vec<Vec<Part>> {
+    chosen(says).iter().flat_map(|says| added(says, gives)).collect()
+}
+
+fn added(says: &[Part], gives: bool) -> Vec<Vec<Part>> {
     let new = says.iter().any(is_new);
     let colon = says.iter().any(|p| matches!(p, Part::Place { block: true, .. }));
     let mut all = vec![says.to_vec()];

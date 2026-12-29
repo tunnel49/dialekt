@@ -12,6 +12,10 @@ const LAMPS: &str = "\
 language: lamps
 version: v0
 about: Lamps that can be switched on.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
@@ -19,11 +23,11 @@ kinds:
     calls: add_lamp(watts)
     reads: read_lamp(lamp, field)
 checks:
-  - sentence: <lamp> [is | isn't] lit
+  - sentence: <lamp> <is> lit
     means: It has been switched on.
-    calls: is_lit(lamp)
+    calls: check_lit(lamp, is)
 ";
-const WORDS: &str = r#"{"lamps v0": ["add_lamp", "read_lamp", "is_lit"]}"#;
+const WORDS: &str = r#"{"lamps v0": ["add_lamp", "read_lamp", "check_lit"]}"#;
 
 fn ok(text: &str) -> Vec<u8> {
     format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{text}", text.len()).into_bytes()
@@ -55,7 +59,11 @@ fn lamps() -> Vec<Vocabulary> {
 fn is_lit(answer: impl Into<Vec<u8>>) -> Result<Answer, String> {
     let (address, _asked) = testbed(vec![ok(WORDS), ok(r#"{"scenario": "1"}"#), answer.into()]);
     let mut scene = Testbed::connect(&address, lamps()).unwrap().begin().unwrap();
-    scene.call("lamps v0", "is_lit", &[Part::Thing("0".to_string())])
+    scene.call(
+        "lamps v0",
+        "check_lit",
+        &[Part::Thing("0".to_string()), Part::Value(true.into())],
+    )
 }
 
 #[test]
@@ -108,12 +116,12 @@ fn no_module_without_the_testbeds_functions() {
         "",
         "[]",
         r#"{"error": "not today"}"#,
-        r#"{"lamps v0": "is_lit"}"#,
-        r#"{"lamps v0": ["is_lit", 1]}"#,
+        r#"{"lamps v0": "check_lit"}"#,
+        r#"{"lamps v0": ["check_lit", 1]}"#,
     ] {
         assert!(matches!(refused(answer), Refused::Unanswered(_)), "{answer}");
     }
-    let one = r#"{"lamps v0": ["add_lamp", "read_lamp", "add_lamp", "is_lit"]}"#;
+    let one = r#"{"lamps v0": ["add_lamp", "read_lamp", "add_lamp", "check_lit"]}"#;
     let shown = "the testbed has other functions than the pages call\n  lamps v0: only in the testbed: add_lamp";
     assert_eq!(refused(one).to_string(), shown);
     assert!(matches!(refused("{}"), Refused::Different(all) if all.len() == 3));

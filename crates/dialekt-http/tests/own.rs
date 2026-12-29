@@ -46,7 +46,7 @@ fn approved() -> Vec<Vocabulary> {
 /// What this testbed says that it has, written out, since dialekt would otherwise be compared with itself.
 fn words() -> Json {
     json!({
-        "lamps v0": ["add_lamp", "read_lamp", "switch_on", "lose", "read_label", "is_lit"],
+        "lamps v0": ["add_lamp", "read_lamp", "switch_on", "lose", "read_label", "check_lit"],
         "rooms v0": ["add_room", "read_room", "put_lamp", "find_lamps"],
     })
 }
