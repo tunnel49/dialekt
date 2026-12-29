@@ -1,9 +1,8 @@
-//! dialekt runs its own specification, the features in dialekt/spec/dialekt.
-//! The code behind the words of `dialekt v0` is here.
+//! The code behind the words of `dialekt v0`, which the features in dialekt/spec/dialekt are written in.
 //! What dialekt can't notice about itself is in outside.rs.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dialekt::{
@@ -12,13 +11,12 @@ use dialekt::{
 };
 use yaml_serde::{Mapping, Value};
 
-mod lamps;
-use lamps::lamps;
+use crate::lamps::lamps;
 
-const PAGE: &str = include_str!("../../../dialekt/dsl/dialekt.yaml");
+const PAGE: &str = include_str!("../../../../dialekt/dsl/dialekt.yaml");
 
 /// The functions that `dialekt v0` calls: about specifications, vocabularies, mistakes and results.
-fn itself() -> Code<Desk> {
+pub fn itself() -> Code<Desk> {
     Code::new(PAGE, Desk::default)
         .introduces("add_vocabulary", |desk, args| {
             desk.add(&["text", "entries", "functions", "flaws"], args)
@@ -124,7 +122,7 @@ impl Drop for Folder {
 
 /// Papers and folders are known by their numbers.
 #[derive(Default)]
-struct Desk(Vec<Paper>, Vec<Folder>);
+pub struct Desk(Vec<Paper>, Vec<Folder>);
 
 impl Desk {
     fn add(&mut self, fields: &[&'static str], args: &[Part]) -> Result<String, String> {
@@ -386,43 +384,4 @@ fn row(columns: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Value {
             .map(|(name, value)| (name.into().into(), value))
             .collect::<Mapping>(),
     )
-}
-
-/// Runs one of its specifications. A run that leaves out scenarios would pass too, so they are counted in another way.
-fn passes(path: &Path, scenario: &str) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = std::fs::read_to_string(root.join(path)).unwrap();
-    let path = path.display();
-    let outcomes = match run_in(&root, &[&itself(), &Data], &text) {
-        Ok(outcomes) => outcomes,
-        Err(mistakes) => panic!(
-            "{path}{}",
-            mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()
-        ),
-    };
-    let stopped = outcomes.iter().filter(|o| o.stopped.is_some());
-    let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
-    assert!(stopped.is_empty(), "{path}{stopped}");
-    let headings = text.lines().filter(|l| l.starts_with(scenario)).count();
-    assert!(headings > 0);
-    assert_eq!(outcomes.len(), headings, "{path}");
-}
-
-#[test]
-fn it_runs_its_own_specification() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dialekt/spec/dialekt");
-    let files = std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path());
-    let features: Vec<PathBuf> = files
-        .filter(|f| f.extension().is_some_and(|e| e == "feature"))
-        .collect();
-    assert!(!features.is_empty());
-    for feature in features {
-        passes(&feature, "    Scenario: ");
-    }
-}
-
-// Until openspec/ is gone, both are run.
-#[test]
-fn it_runs_what_it_came_from() {
-    passes(Path::new("openspec/specs/dialekt/spec.md"), "#### Scenario: ");
 }

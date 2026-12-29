@@ -23,6 +23,7 @@ name = "dialekt-http"
 version = "0.0.0"
 dependencies = [
  "dialekt",
+ "gherkin",
  "serde_json",
  "yaml_serde",
 ]
