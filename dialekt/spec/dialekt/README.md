@@ -22,11 +22,11 @@ on. Where only the scenarios of such a specification are written out, it uses `d
 A vocabulary in them has the text of a page. Where only the entries are written out, the page also has a language, a
 version and what it is about. Where the functions aren't listed, the code has each one that the page calls.
 
-A specification that is read has mistakes. Each says at which step or line it is, the word where it went wrong if there
+A specification that is read has errors. Each says at which step or line it is, the word where it went wrong if there
 is one, and one of ten causes:
 
 - unknown word: no pattern fits. The word is the first one after which none could fit any more.
-- unknown name: nobody gave that name, or it is given to what a step says isn't there. If a step with a mistake may have
+- unknown name: nobody gave that name, or it is given to what a step says isn't there. If a step with an error may have
   given it, only that step is told.
 - wrong kind: the clause exists, but not for a thing of this kind or a value of this type. The word is the name or the
   value.

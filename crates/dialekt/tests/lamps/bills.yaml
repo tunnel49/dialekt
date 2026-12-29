@@ -20,5 +20,5 @@ actions:
   - sentence: a bill is copied from
     takes: copied:map(any)
     gives: bill
-    means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
+    means: Gives the map as it is, also if it isn't a bill. It stands for code with an error in it.
     calls: copy_bill(copied)

@@ -18,8 +18,6 @@ fn main() -> ExitCode {
     let language: &[&dyn Module] = &[&itself, &Data];
     let changes: &[&dyn Module] = &[&changes, &Data];
     let features: &[&dyn Module] = &[&features, &Data];
-    // Until openspec/ is gone, its scenarios are run too. Those about changes are in words that the language no longer has.
-    let old = [("openspec/specs/dialekt/spec.md", language)];
     let areas = [("dialekt", language), ("changes", changes), ("gherkin", features)];
     // dialekt-http runs the testbeds. No language has the words of the others yet, so they have ordinary tests.
     let elsewhere = ["testbeds", "embedded", "go"];
@@ -28,6 +26,7 @@ fn main() -> ExitCode {
         &suite::Asked::new(std::env::args().skip(1)),
         &areas,
         &elsewhere,
-        &old,
+        // Those in openspec/ are in words that the languages no longer have.
+        &[],
     )
 }

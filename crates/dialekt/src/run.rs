@@ -10,7 +10,7 @@ use crate::inside::Shape;
 use crate::specification::{self, Files, Specification};
 use crate::step::{Form, Node};
 use crate::vocabulary::{MARK, article, bare, parts_of_path};
-use crate::{Mistake, Vocabulary, value};
+use crate::{Error, Vocabulary, value};
 
 /// What goes to a module and comes back from it.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,9 +141,9 @@ impl std::fmt::Display for Outcome {
     }
 }
 
-/// Runs every scenario of a specification, or tells its mistakes and runs none.
+/// Runs every scenario of a specification, or tells its errors and runs none.
 /// The paths on its list begin at the git root of the current folder.
-pub fn run(modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
+pub fn run(modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Error>> {
     run_from(
         &specification::in_folder(&specification::here()),
         modules,
@@ -153,17 +153,17 @@ pub fn run(modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mist
 }
 
 /// The same, with the root that is given.
-pub fn run_in(root: &Path, modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
+pub fn run_in(root: &Path, modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Error>> {
     run_only(root, modules, text, |_, _| true)
 }
 
-/// Runs only the scenarios that are wanted, by their name and their tags. A mistake in any of them is told all the same.
+/// Runs only the scenarios that are wanted, by their name and their tags. An error in any of them is told all the same.
 pub fn run_only(
     root: &Path,
     modules: &[&dyn Module],
     text: &str,
     wanted: impl FnMut(&str, &[String]) -> bool,
-) -> Result<Vec<Outcome>, Vec<Mistake>> {
+) -> Result<Vec<Outcome>, Vec<Error>> {
     run_from(
         &specification::in_folder(&Ok(root.to_path_buf())),
         modules,
@@ -177,7 +177,7 @@ fn run_from(
     modules: &[&dyn Module],
     text: &str,
     mut wanted: impl FnMut(&str, &[String]) -> bool,
-) -> Result<Vec<Outcome>, Vec<Mistake>> {
+) -> Result<Vec<Outcome>, Vec<Error>> {
     let brought: Vec<_> = modules.iter().map(|m| m.vocabularies()).collect();
     let ready = Ready::read(files, &brought, text)?;
     let all = ready.0.specification.scenarios.iter().enumerate();
@@ -188,7 +188,7 @@ fn run_from(
         .collect())
 }
 
-/// A specification without mistakes, whose scenarios can be run one by one. [`run`] does this for all of them.
+/// A specification without errors, whose scenarios can be run one by one. [`run`] does this for all of them.
 pub struct Ready(Rc<Stage>);
 
 /// What all scenarios have in common.
@@ -201,7 +201,7 @@ struct Stage {
 
 impl Ready {
     /// Reads a specification for modules that bring these vocabularies, a list for each module.
-    pub fn read(files: &Files, brought: &[Vec<Vocabulary>], text: &str) -> Result<Ready, Vec<Mistake>> {
+    pub fn read(files: &Files, brought: &[Vec<Vocabulary>], text: &str) -> Result<Ready, Vec<Error>> {
         let all = brought.iter().enumerate();
         let all = all.flat_map(|(i, of_module)| of_module.iter().map(move |v| (i, v.clone())));
         let (mut owners, mut vocabularies): (Vec<usize>, Vec<Vocabulary>) = all.unzip();

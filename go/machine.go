@@ -57,7 +57,7 @@ type reply struct {
 	Ask       *question
 	Passed    bool
 	Stopped   *place
-	Mistakes  []place
+	Errors    []place
 	Error     string
 }
 
@@ -122,7 +122,7 @@ func (m *machine) call(function string, args ...uint64) (uint64, error) {
 	return results[0], nil
 }
 
-// scenarios gives those of one feature, or its mistakes as an error.
+// scenarios gives those of one feature, or its errors as one.
 func (m *machine) scenarios(root, file string) ([]scenario, error) {
 	text, err := read(root, file)
 	if err != nil {
@@ -135,7 +135,7 @@ func (m *machine) scenarios(root, file string) ([]scenario, error) {
 	for i := range r.Scenarios {
 		r.Scenarios[i].file, r.Scenarios[i].text = file, text
 	}
-	return r.Scenarios, wrong(file, r.Mistakes)
+	return r.Scenarios, wrong(file, r.Errors)
 }
 
 // run answers dialekt's questions until the scenario is over. If it doesn't pass, the error says where and why.
@@ -149,10 +149,10 @@ func (m *machine) run(root string, s scenario, languages Languages) error {
 		return err
 	case r.Stopped != nil:
 		return wrong(s.file, []place{*r.Stopped})
-	case !r.Passed && len(r.Mistakes) == 0:
+	case !r.Passed && len(r.Errors) == 0:
 		return errors.New("dialekt didn't say how the scenario ended")
 	}
-	return wrong(s.file, r.Mistakes)
+	return wrong(s.file, r.Errors)
 }
 
 func wrong(file string, places []place) error {

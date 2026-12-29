@@ -1,7 +1,7 @@
 //! Runs specifications. It knows no domain: modules bring the words of theirs and answer for them.
 //!
 //! A specification is a feature in Gherkin or an OpenSpec `spec.md`. [`run`] reads all of it first and runs nothing if
-//! there is a mistake in it. What the sentences mean is written in `dialekt/spec/dialekt/`, in dialekt.
+//! there is an error in it. What the sentences mean is written in `dialekt/spec/dialekt/`, in dialekt.
 
 mod change;
 mod clash;
@@ -27,7 +27,7 @@ pub use run::{Answer, Module, Outcome, Part, Ready, Running, Scene, Stop, Stoppe
 pub use specification::{check, check_in, paths, scenarios};
 pub use vocabulary::Vocabulary;
 
-/// What kind of mistake a specification has.
+/// What kind of error a specification has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cause {
     UnknownWord,
@@ -66,9 +66,9 @@ impl std::fmt::Display for Cause {
     }
 }
 
-/// Why a specification is refused. All its mistakes are told at once.
+/// Why a specification is refused. All its errors are told at once.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Mistake {
+pub struct Error {
     /// Counted from 1.
     pub line: usize,
     /// The text of the step without its keyword, or of the whole line if it isn't a step.
@@ -80,9 +80,9 @@ pub struct Mistake {
     pub why: String,
 }
 
-impl Mistake {
-    fn new(cause: Cause, word: &str, why: impl Into<String>) -> Mistake {
-        Mistake {
+impl Error {
+    fn new(cause: Cause, word: &str, why: impl Into<String>) -> Error {
+        Error {
             line: 0,
             at: String::new(),
             word: word.to_string(),
@@ -91,12 +91,12 @@ impl Mistake {
         }
     }
 
-    fn on(self, line: usize) -> Mistake {
-        Mistake { line, ..self }
+    fn on(self, line: usize) -> Error {
+        Error { line, ..self }
     }
 }
 
-impl std::fmt::Display for Mistake {
+impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "line {}: {}: {}: {}", self.line, self.at, self.cause, self.why)
     }

@@ -66,7 +66,7 @@ Feature: steps
             And the lamp $A isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                           | word | cause        |
         |------------------------------|------|--------------|
         | $B isn't lit                 | $B   | unknown name |
@@ -121,7 +121,7 @@ Feature: steps
               Then $C is open
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at             | word | cause        |
         |----------------|------|--------------|
         | a office -> $C | a    | unknown word |
@@ -176,7 +176,7 @@ Feature: steps
   Rule: A step has exactly one meaning
     A vocabulary in which one clause can be read in two ways SHALL be refused before anything runs, wherever the two
     readings come from: an action, a check, or the introduction of a thing. A name in a clause can stand for a thing of
-    any kind. A step that fits no pattern is a mistake that names the word where it went wrong. Neither the keyword nor
+    any kind. A step that fits no pattern is an error that names the word where it went wrong. Neither the keyword nor
     the steps around it change what a step means, but a step under Then that isn't a check is refused.
 
     # From OpenSpec: dialekt / One clause, two patterns
@@ -261,7 +261,7 @@ Feature: steps
             And $A.label equals $A
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word | cause        |
         |--------------------|------|--------------|
         | $A isn't litt      | litt | unknown word |
@@ -315,21 +315,21 @@ Feature: steps
             Then $A is lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                | word | cause      |
         |-------------------|------|------------|
         | $A is switched on |      | stray line |
         | a lamp -> $B      |      | stray line |
 
   Rule: Nothing is passed over
-    A specification with a mistake SHALL be refused as a whole, and none of its steps run. A mistake is a step without a
+    A specification with an error SHALL be refused as a whole, and none of its steps run. An error is a step without a
     meaning, a line that isn't a step where steps are, a scenario without a check, or a form that dialekt doesn't have
-    yet. Every mistake is named with its line, but lines that aren't steps come first: the steps are read once those are
+    yet. Every error is named with its line, but lines that aren't steps come first: the steps are read once those are
     right.
 
     # From OpenSpec: dialekt / One mistake stops everything
     @task_3
-    Scenario: One mistake stops everything
+    Scenario: One error stops everything
       Given a specification: -> $S
         ```
         scenarios: |
@@ -347,7 +347,7 @@ Feature: steps
 
     # From OpenSpec: dialekt / A line that isn't a step comes before every other mistake
     @task_3
-    Scenario: A line that isn't a step comes before every other mistake
+    Scenario: A line that isn't a step comes before every other error
       Given a specification: -> $S
         ```
         scenarios: |
@@ -357,7 +357,7 @@ Feature: steps
             Then the moon is full
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                    | word | cause      |
         |-----------------------|------|------------|
         | Adn $A is switched on |      | stray line |
@@ -382,7 +382,7 @@ Feature: steps
               | 40    |
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                                           | word | cause      |
         |--------------------------------------------------------------|------|------------|
         | Givn a lamp -> $A                                            |      | stray line |
@@ -400,7 +400,7 @@ Feature: steps
             When $A is switched on
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                   | word | cause         |
         |----------------------|------|---------------|
         | "Scenario: no check" |      | missing check |

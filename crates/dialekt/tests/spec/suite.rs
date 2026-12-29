@@ -148,8 +148,8 @@ pub fn suite(
         });
         let outcomes = match outcomes {
             Ok(outcomes) => outcomes,
-            Err(mistakes) => {
-                let all = mistakes.iter().map(|m| format!("{}:{}: {m}", path.display(), m.line));
+            Err(errors) => {
+                let all = errors.iter().map(|m| format!("{}:{}: {m}", path.display(), m.line));
                 failed.extend(all);
                 continue;
             }

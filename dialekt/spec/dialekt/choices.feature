@@ -118,7 +118,7 @@ Feature: choices
               Then $A is on
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                        | word      | cause        |
         |---------------------------|-----------|--------------|
         | $A is turned to blue      | blue      | unknown word |

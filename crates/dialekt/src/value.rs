@@ -77,7 +77,7 @@ pub fn cell(text: &str) -> Result<Value, String> {
     Ok(value)
 }
 
-/// How the word of a mistake shows a value.
+/// How the word of an error shows a value.
 pub fn shown(value: &Value) -> String {
     match value {
         Value::Null => "null".to_string(),
