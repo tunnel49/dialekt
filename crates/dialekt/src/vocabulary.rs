@@ -398,15 +398,16 @@ pub fn forms(says: &[Part], gives: bool) -> Vec<Vec<Part>> {
     let new = says.iter().any(is_new);
     let colon = says.iter().any(|p| matches!(p, Part::Place { block: true, .. }));
     let mut all = vec![says.to_vec()];
-    if gives || new {
-        let at = says.len() - if colon { 2 } else { 0 };
-        let mut named = says.to_vec();
-        named.splice(at..at, [Part::Word("->".to_string()), Part::Named]);
-        all.push(named);
-    }
     if new && !colon {
+        let more = [Part::Word(":".to_string()), Part::Properties];
+        all.push(says.iter().cloned().chain(more).collect());
+    }
+    if gives || new {
         for mut form in all.clone() {
-            form.extend([Part::Word(":".to_string()), Part::Properties]);
+            // What stands under the step comes after its last word.
+            let under = matches!(form.last(), Some(Part::Properties | Part::Place { block: true, .. }));
+            let at = form.len() - usize::from(under);
+            form.splice(at..at, [Part::Word("->".to_string()), Part::Named]);
             all.push(form);
         }
     }

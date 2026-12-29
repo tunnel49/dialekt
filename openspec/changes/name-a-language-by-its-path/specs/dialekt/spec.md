@@ -188,7 +188,7 @@ uses it or not. A vocabulary can use a kind that another one on the list brings.
 any step is read.
 
 #### Scenario: Two vocabularies in one specification
-- **GIVEN** a specification -> $S:
+- **GIVEN** a specification: -> $S
   ````
   text: |
     Feature: lamps
@@ -209,7 +209,7 @@ any step is read.
 - **THEN** $S passes
 
 #### Scenario: A sentence from a vocabulary that isn't listed
-- **GIVEN** a specification -> $S:
+- **GIVEN** a specification: -> $S
   ````
   text: |
     Feature: lamps
@@ -228,7 +228,7 @@ any step is read.
   | a room -> $R | room | unknown word |
 
 #### Scenario: Lines that don't belong on the list
-- **GIVEN** a specification -> $S:
+- **GIVEN** a specification: -> $S
   ````
   text: |
     Feature: lamps
@@ -265,7 +265,7 @@ any step is read.
   ```
 
 #### Scenario: Two vocabularies with the same sentence
-- **GIVEN** a vocabulary -> $V:
+- **GIVEN** a vocabulary: -> $V
   ````
   text: |
     language: torches
@@ -280,7 +280,7 @@ any step is read.
         means: It is lit from then on.
         calls: switch_on(torch)
   ````
-- **AND** a specification -> $S:
+- **AND** a specification: -> $S
   ````
   text: |
     Feature: lamps
@@ -292,7 +292,7 @@ any step is read.
         Given a lamp -> $A
         Then $A isn't lit
   ````
-- **AND** a specification -> $T:
+- **AND** a specification: -> $T
   ````
   scenarios: |
     Scenario: a lamp
@@ -308,7 +308,7 @@ any step is read.
 - **THEN** $T isn't refused
 
 #### Scenario: A kind from a vocabulary that isn't listed
-- **GIVEN** a specification -> $S:
+- **GIVEN** a specification: -> $S
   ````
   text: |
     Feature: lamps
@@ -335,7 +335,7 @@ elsewhere or leads out of the root is refused. A name and a version still mean a
 page, as `data v0` is.
 
 #### Scenario: A file in the repository, also under another name
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     words/torches.yaml: |
@@ -354,7 +354,7 @@ page, as `data v0` is.
           means: It has been lit up.
           calls: burns(torch)
   ````
-- **AND** a specification -> $S:
+- **AND** a specification: -> $S
   ````
   text: |
     Feature: torches
@@ -369,7 +369,7 @@ page, as `data v0` is.
         Then $T burns
         And $A isn't lit
   ````
-- **AND** a specification -> $N:
+- **AND** a specification: -> $N
   ````
   text: |
     Feature: torches
@@ -386,7 +386,7 @@ page, as `data v0` is.
 - **AND** $N passes
 
 #### Scenario: Lines that lead to no page
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     root/words/torches.yaml: |
@@ -404,7 +404,7 @@ page, as `data v0` is.
     root/words/elsewhere.yaml: ../../elsewhere.yaml
   root: root
   ````
-- **AND** a specification -> $S:
+- **AND** a specification: -> $S
   ````
   text: |
     Feature: torches
@@ -439,7 +439,7 @@ page, as `data v0` is.
   | data                        |                       | stray line         |
 
 #### Scenario: Two pages with the same name
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     here/torches.yaml: |
@@ -449,7 +449,7 @@ page, as `data v0` is.
       language: torches
       about: Lights to throw.
   ````
-- **AND** a specification -> $S:
+- **AND** a specification: -> $S
   ````
   text: |
     Feature: torches
@@ -475,7 +475,7 @@ either, a path on the list is refused, and the reason says that a `root-path` ca
 path needs no root.
 
 #### Scenario: Where paths begin
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     work/.git/HEAD: "ref: refs/heads/main"

@@ -283,9 +283,19 @@ fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut N
         None if !s.table.is_empty() => Some(list(&s.table)),
         None => None,
     };
-    if block.is_some() != s.text.ends_with(':') {
+    let words = words(&s.text);
+    if let [.., "->", name, ":"] = words[..] {
+        return Err(unreadable(format!(
+            "the name stands after the colon, as in `: -> {name}`"
+        )));
+    }
+    let sentence = match &words[..] {
+        [sentence @ .., "->", _] => sentence,
+        all => all,
+    };
+    if block.is_some() != (sentence.last() == Some(&":")) {
         return Err(unreadable(
-            "a step ends in a colon exactly when a block or a table is under it".to_string(),
+            "a step has a colon after its sentence exactly when a block or a table is under it".to_string(),
         ));
     }
     let block = block.transpose().map_err(unreadable)?;
