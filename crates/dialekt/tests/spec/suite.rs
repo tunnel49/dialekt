@@ -6,6 +6,8 @@
 //! - `cargo test --test spec "first failure"` runs those with that in their name.
 //! - `cargo test --test spec task_55` runs those with the tag `@task_55`, and not those with `@task_551`.
 //! - `cargo test --test spec -- --skip slow` leaves out those with the tag `@slow`.
+//!
+//! Nothing here is about dialekt itself, so that any repository can use it as it is. `main.rs` lists the specifications.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
