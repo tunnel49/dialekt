@@ -14,6 +14,17 @@ import (
 // inPackage is where the Go package has the WebAssembly file. It is there only in a release.
 const inPackage = "go/dialekt.wasm"
 
+// numberFile has the major and minor of the next version. A pull request that adds or breaks something raises it.
+const numberFile = "release/version"
+
+// shipped is what a repository that uses dialekt gets: the Go package, with the WebAssembly file, and the Rust crates.
+// Their tests and texts make no version. The file doesn't show every change in the crates, so their source counts too.
+var shipped = []string{
+	":(top)go", ":(top)crates", ":(top)Cargo.toml",
+	":(top,exclude,glob)go/**/*_test.go", ":(top,exclude,glob)go/**/testdata/**",
+	":(top,exclude,glob)crates/*/tests/**", ":(top,exclude,glob)**/*.md",
+}
+
 // repository is a clone of dialekt, at the commit that is to be released.
 type repository struct {
 	folder string
@@ -22,20 +33,36 @@ type repository struct {
 	check func(from, version string, out io.Writer) error
 }
 
-// try makes a release of a version that nobody can mistake for a real one, and pushes nothing.
+// try makes a release of a version that nobody can mistake for a real one, and pushes nothing. It also refuses a number
+// that no release could have.
 func (r repository) try(file string) error {
-	_, err := r.prepare(file, "v0.0.0-trial")
+	// From the origin, since ci has no tags on a pull request.
+	refs, err := r.git("ls-remote", "--tags", "--refs", "origin")
+	if err != nil {
+		return err
+	}
+	var tags []string
+	for _, ref := range strings.Fields(refs) {
+		tags = append(tags, strings.TrimPrefix(ref, "refs/tags/"))
+	}
+	if _, err := r.next(latest(tags)); err != nil {
+		return err
+	}
+	commit, err := r.withFile(file, "v0.0.0-trial")
+	if err != nil {
+		return err
+	}
+	_, err = r.prepare(commit, "v0.0.0-trial")
 	return err
 }
 
-// publish releases the commit, unless it is in a release already or nothing since the last one needs a version.
+// publish releases the commit, unless it is in a release already or ships nothing else than the last one.
 func (r repository) publish(file string) error {
 	tags, err := r.git("tag", "--list")
 	if err != nil {
 		return err
 	}
 	last := latest(strings.Fields(tags))
-	since := "HEAD"
 	if last != (version{}) {
 		base, err := r.git("merge-base", "HEAD", last.String())
 		if err != nil {
@@ -49,19 +76,27 @@ func (r repository) publish(file string) error {
 			fmt.Fprintf(r.out, "%s has this commit already\n", last)
 			return nil
 		}
-		since = last.String() + "..HEAD"
 	}
-	titles, err := r.git("log", "--format=%s", since)
+	next, err := r.next(last)
 	if err != nil {
 		return err
 	}
-	next, needed := last.next(strings.Split(titles, "\n"))
-	if !needed {
-		fmt.Fprintf(r.out, "nothing since %s needs a version:\n%s\n", last, titles)
-		return nil
+	commit, err := r.withFile(file, next.String())
+	if err != nil {
+		return err
 	}
-	fmt.Fprintf(r.out, "%s is made up of:\n%s\n", next, titles)
-	refs, err := r.prepare(file, next.String())
+	if last != (version{}) {
+		changed, err := r.git(append([]string{"diff", "--name-only", "go/" + last.String(), commit, "--"}, shipped...)...)
+		if err != nil {
+			return err
+		}
+		if changed == "" {
+			fmt.Fprintf(r.out, "nothing that is shipped has changed since %s, so there is no %s yet\n", last, next)
+			return nil
+		}
+		fmt.Fprintf(r.out, "%s differs from %s in:\n%s\n", next, last, changed)
+	}
+	refs, err := r.prepare(commit, next.String())
 	if err != nil {
 		return err
 	}
@@ -73,13 +108,18 @@ func (r repository) publish(file string) error {
 	return nil
 }
 
-// prepare makes the commit with the file, checks the release from a copy, and gives what is to be pushed: the plain tag
-// for the commit on main, and the Go package's for the new one, which no branch gets.
-func (r repository) prepare(file, version string) ([]string, error) {
-	commit, err := r.withFile(file, version)
+// next gives the version after this one, with the number that the commit has.
+func (r repository) next(last version) (version, error) {
+	number, err := r.git("show", "HEAD:"+numberFile)
 	if err != nil {
-		return nil, err
+		return last, err
 	}
+	return last.next(number)
+}
+
+// prepare checks the release from a copy, and gives what is to be pushed: the plain tag for the commit on main, and the
+// Go package's for the one with the file, which no branch gets.
+func (r repository) prepare(commit, version string) ([]string, error) {
 	refs := []string{"HEAD:refs/tags/" + version, commit + ":refs/tags/go/" + version}
 	from, err := os.MkdirTemp("", "release")
 	if err != nil {

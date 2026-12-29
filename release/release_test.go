@@ -11,31 +11,31 @@ import (
 	"testing"
 )
 
-func TestTheTitlesGiveTheNumber(t *testing.T) {
+func TestTheCheckedInNumberAndTheFirstFreePatch(t *testing.T) {
 	last := version{0, 3, 1}
-	for titles, wanted := range map[string]string{
-		"feat: x":                       "v0.4.0",
-		"feat(go): x":                   "v0.4.0",
-		"revert: x":                     "v0.4.0",
-		"refactor!: x":                  "v0.4.0",
-		"chore(deps)!: x":               "v0.4.0",
-		"fix(run): x":                   "v0.3.2",
-		"perf: x":                       "v0.3.2",
-		"docs: x\nfix: x\nfix: y":       "v0.3.2",
-		"fix: x\nfeat: x\nfeat: y":      "v0.4.0",
-		"docs: feat: x":                 "",
-		"chore: x\nrefactor: x\nci: x":  "",
-		"test: x\nbuild: x\ndocs(a): x": "",
-		"Initial commit":                "",
-		"":                              "",
+	for number, wanted := range map[string]string{
+		"0.3\n": "v0.3.2",
+		"0.4\n": "v0.4.0",
+		"0.10":  "v0.10.0",
+		"1.0\n": "v1.0.0",
 	} {
-		next, needed := last.next(strings.Split(titles, "\n"))
-		if got := next.String(); needed != (wanted != "") || needed && got != wanted {
-			t.Errorf("%q gives %s, %v, and not %q", titles, got, needed, wanted)
+		if next, err := last.next(number); err != nil || next.String() != wanted {
+			t.Errorf("%q gives %s, %v, and not %s", number, next, err, wanted)
 		}
 	}
-	if next, _ := (version{}).next([]string{"feat: x"}); next.String() != "v0.1.0" {
-		t.Errorf("the first one is %s", next)
+	for number, wanted := range map[string]string{
+		"0.2\n":   "release/version has 0.2, which is lower than the last version, v0.3.1",
+		"0.4.1\n": "not a major and a minor",
+		"v0.4\n":  "not a major and a minor",
+		"0.04\n":  "not a major and a minor",
+		"":        "not a major and a minor",
+	} {
+		if next, err := last.next(number); err == nil || !strings.Contains(err.Error(), wanted) {
+			t.Errorf("%q gives %s, %v", number, next, err)
+		}
+	}
+	if next, err := (version{}).next("0.1\n"); err != nil || next.String() != "v0.1.0" {
+		t.Errorf("the first one is %s, %v", next, err)
 	}
 }
 
@@ -73,6 +73,7 @@ func begin(t *testing.T) history {
 	h.do("init", "--quiet", "--bare", h.origin)
 	h.do("init", "--quiet", "--initial-branch=main")
 	h.do("remote", "add", "origin", h.origin)
+	h.merge(numberFile, "0.1\n")
 	return h
 }
 
@@ -86,10 +87,19 @@ func (h history) do(args ...string) string {
 	return out
 }
 
-// merge puts a commit with this title on main.
-func (h history) merge(title string) {
+// merge puts a commit on main that writes this text to a file.
+func (h history) merge(file, text string) {
 	h.Helper()
-	h.do("commit", "--quiet", "--allow-empty", "-m", title)
+	path := filepath.Join(h.folder, file)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		h.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		h.Fatal(err)
+	}
+	h.do("add", "--all")
+	// The title asks for a big release, and plays no part.
+	h.do("commit", "--quiet", "-m", "feat!: "+file)
 	h.do("push", "--quiet", "origin", "main")
 }
 
@@ -114,7 +124,6 @@ func (h history) tags(wanted ...string) {
 
 func TestAReleaseHasTheFileOutsideEveryBranch(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
 	main := h.do("rev-parse", "HEAD")
 	h.release()
 	h.tags("v0.1.0", "go/v0.1.0")
@@ -133,26 +142,86 @@ func TestAReleaseHasTheFileOutsideEveryBranch(t *testing.T) {
 	}
 }
 
-func TestAReleaseHoldsEverythingSinceTheLast(t *testing.T) {
+func TestOnlyWhatIsShippedMakesAVersion(t *testing.T) {
+	for file, wanted := range map[string]bool{
+		"go/dialekt.go":                     true,
+		"go/go.mod":                         true,
+		"crates/dialekt/src/change.rs":      true,
+		"crates/dialekt/Cargo.toml":         true,
+		"crates/new/build.rs":               true,
+		"Cargo.toml":                        true,
+		"go/dialekt_test.go":                false,
+		"go/testdata/tally/spec_test.go":    false,
+		"crates/dialekt/tests/lamps/a.yaml": false,
+		"crates/dialekt/README.md":          false,
+		"README.md":                         false,
+		"docs/design.md":                    false,
+		".github/workflows/ci.yaml":         false,
+		"release/main.go":                   false,
+		"dialekt/spec/go/go.feature":        false,
+	} {
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			h := begin(t)
+			h.release()
+			h.said.Reset()
+			h.merge(file, "x")
+			h.release()
+			if wanted {
+				h.tags("v0.1.0", "go/v0.1.0", "v0.1.1", "go/v0.1.1")
+				if !strings.Contains(h.said.String(), "v0.1.1 differs from v0.1.0 in:\n"+file+"\n") {
+					t.Error(h.said)
+				}
+				return
+			}
+			h.tags("v0.1.0", "go/v0.1.0")
+			if !strings.Contains(h.said.String(), "nothing that is shipped has changed since v0.1.0") {
+				t.Error(h.said)
+			}
+		})
+	}
+}
+
+func TestAnotherWebAssemblyFileMakesAVersion(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
 	h.release()
-	h.merge("docs: x")
-	h.release()
-	h.tags("v0.1.0", "go/v0.1.0")
-	h.merge("fix: x")
+	h.merge("Cargo.lock", "x")
+	if err := os.WriteFile(h.file, []byte("\x00asm other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	h.release()
 	h.tags("v0.1.0", "go/v0.1.0", "v0.1.1", "go/v0.1.1")
-	h.merge("feat: y")
-	h.merge("fix: y")
+}
+
+func TestARaisedNumberWaitsForAChange(t *testing.T) {
+	h := begin(t)
 	h.release()
-	h.tags("v0.1.0", "go/v0.1.0", "v0.1.1", "go/v0.1.1", "v0.2.0", "go/v0.2.0")
+	h.merge(numberFile, "0.2\n")
+	h.release()
+	h.tags("v0.1.0", "go/v0.1.0")
+	h.merge("go/dialekt.go", "x")
+	h.release()
+	h.tags("v0.1.0", "go/v0.1.0", "v0.2.0", "go/v0.2.0")
+}
+
+func TestALowerNumberIsRefused(t *testing.T) {
+	h := begin(t)
+	h.merge(numberFile, "0.2\n")
+	h.release()
+	h.merge(numberFile, "0.1\n")
+	if err := h.try(h.file); err == nil || !strings.Contains(err.Error(), "lower than the last version, v0.2.0") {
+		t.Errorf("got %v", err)
+	}
+	h.do("fetch", "--quiet", "--tags", "origin")
+	if err := h.publish(h.file); err == nil || !strings.Contains(err.Error(), "lower than the last version, v0.2.0") {
+		t.Errorf("got %v", err)
+	}
+	h.tags("v0.2.0", "go/v0.2.0")
 }
 
 func TestACommitThatIsReleasedAlready(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
-	h.merge("feat: y")
+	h.merge("go/dialekt.go", "x")
 	h.release()
 	h.release()
 	h.do("checkout", "--quiet", "HEAD^")
@@ -165,7 +234,6 @@ func TestACommitThatIsReleasedAlready(t *testing.T) {
 
 func TestAFailureLeavesNoTag(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
 	h.check = func(from, version string, _ io.Writer) error {
 		if got := h.do("-C", from, "tag", "--list"); got != "go/v0.1.0\nv0.1.0" || version != "v0.1.0" {
 			t.Errorf("%s is checked with the tags %q", version, got)
@@ -180,7 +248,6 @@ func TestAFailureLeavesNoTag(t *testing.T) {
 
 func TestATagThatIsThereAlready(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
 	// Only one of the two, and this clone doesn't know it.
 	h.do("commit", "--quiet", "--allow-empty", "-m", "other")
 	h.do("push", "--quiet", "origin", "HEAD:refs/tags/go/v0.1.0")
@@ -193,8 +260,7 @@ func TestATagThatIsThereAlready(t *testing.T) {
 
 func TestATrialInACloneWithOnlyTheLastCommit(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
-	h.merge("feat: y")
+	h.merge("go/dialekt.go", "x")
 	shallow := filepath.Join(t.TempDir(), "shallow")
 	h.do("clone", "--quiet", "--depth=1", "--branch=main", "file://"+h.origin, shallow)
 	h.folder = shallow
@@ -211,7 +277,6 @@ func TestATrialInACloneWithOnlyTheLastCommit(t *testing.T) {
 
 func TestATrialPushesNothing(t *testing.T) {
 	h := begin(t)
-	h.merge("feat: x")
 	checked := ""
 	h.check = func(_, version string, _ io.Writer) error {
 		checked = version
