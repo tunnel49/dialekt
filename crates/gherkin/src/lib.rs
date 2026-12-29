@@ -3,7 +3,20 @@
 //! It reads a feature with its rules, backgrounds, scenarios and tags, and steps with a block or a table. Outlines with
 //! examples, steps that begin with `*`, other words for Feature and Scenario, media types, and languages other than
 //! English are mistakes that say so. What comes out is plain data: what a step or a tag means is up to the caller.
-//! `tests/gherkin.rs` has examples.
+//!
+//! ```
+//! let feature = gherkin::parse(
+//!     "Feature: lamps
+//!        Scenario: a dark lamp
+//!          Given a lamp
+//!          Then it is dark",
+//! )
+//! .unwrap();
+//! assert_eq!(feature.outside.scenarios[0].steps[1].text, "it is dark");
+//!
+//! let mistakes = gherkin::parse("Feature: lamps\n  Scenario: a dark lamp\n    Givn a lamp").unwrap_err();
+//! assert_eq!(mistakes[0].line, 3);
+//! ```
 
 /// What a step begins with. "And" and "But" stand for the keyword of the step above.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

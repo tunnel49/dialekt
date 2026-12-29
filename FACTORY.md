@@ -9,8 +9,8 @@ specification.
   `dialekt/spec/` says what they do, in the languages in `dialekt/dsl/`.
 - Rust. Run the tests with `cargo test --workspace`, and check with
   `cargo clippy --workspace --all-targets -- --deny warnings` and `cargo fmt --all --check`.
-- Each scenario is a test, so `cargo test --workspace -- @task-55` runs only those with that tag, and `--skip @slow`
-  leaves out those that take long.
+- Each scenario is a test, so `cargo test --workspace --tests -- @task-55` runs only those with that tag, and `--skip
+  @slow` leaves out those that take long.
 - Keep the Rust plain and small, and add no package: the code is to be written again in another language one day. What
   a specification or a module sees never depends on Rust.
 - Nothing here depends on the repositories that use dialekt, or names what they are about.
