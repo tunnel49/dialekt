@@ -13,8 +13,8 @@ specification, finds its mistakes and runs it. `crates/dialekt-http` asks code o
 
 ## From a specification to a result
 
-A specification names its languages. A language is a page in YAML that gives each sentence a function to call. dialekt
-first checks every step against those pages, and runs nothing if one doesn't fit. Then it runs each scenario from an
+A specification names its languages. A language is a file in YAML that gives each sentence a function to call. dialekt
+first checks every step against those files, and runs nothing if one doesn't fit. Then it runs each scenario from an
 empty start, and asks the code behind the language one question for each step that needs an answer. A step that fails
 stops its scenario, and the result says where and why.
 
