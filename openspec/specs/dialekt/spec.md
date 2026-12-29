@@ -55,7 +55,7 @@ brought, is refused.
   kinds:
     - name: lamp
       means: Something that shines when it is switched on.
-      fields: {watts: number, label: str, timer: seq}
+      fields: {watts: number, label: str, timer: seq(any)}
       calls: add_lamp(watts, label, timer)
       reads: read_lamp(lamp, field)
   actions:
@@ -104,7 +104,7 @@ brought, is refused.
   kinds:
     - name: lamp
       means: Something that shines when it is switched on.
-      fields: {colour: str, spot: map}
+      fields: {colour: str, spot: map(any)}
       calls: add_lamp(colour, spot)
       reads: read_lamp(lamp, field)
     - name: rig
@@ -135,9 +135,9 @@ brought, is refused.
       takes: other:value
       means: Both are the same, piece by piece.
       calls: equals(one, other)
-    - sentence: <seq> [is | isn't] empty
+    - sentence: <list:seq(any)> [is | isn't] empty
       means: It has no element.
-      calls: is_empty(seq)
+      calls: is_empty(list)
   ````
 
 #### Scenario: The vocabulary that these scenarios are written in
@@ -150,7 +150,7 @@ brought, is refused.
   kinds:
     - name: vocabulary
       means: A page in YAML, with the code behind it.
-      fields: {text: str, entries: str, functions: seq, flaws: seq}
+      fields: {text: str, entries: str, functions: seq(str), flaws: seq(any)}
       calls: add_vocabulary(text, entries, functions, flaws)
       reads: read_vocabulary(vocabulary, field)
     - name: specification
@@ -159,22 +159,22 @@ brought, is refused.
         text: str
         scenarios: str
         openspec_text: str
-        mistakes: seq
-        results: seq
-        shown_values: seq
-        lines: seq
+        mistakes: seq(any)
+        results: seq(any)
+        shown_values: seq(any)
+        lines: seq(any)
       calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
       reads: read_specification(specification, field)
   actions:
     - sentence: the vocabulary <str> is read
-      gives: map
+      gives: map(any)
       means: Gives its page.
       calls: read_page(str)
     - sentence: each page is read
-      takes: seq
-      gives: seq
+      takes: pages:seq(any)
+      gives: seq(any)
       means: Gives the first flaw of each.
-      calls: read_pages(seq)
+      calls: read_pages(pages)
     - sentence: <specification> is read
       means: Its mistakes are found, and nothing runs.
       calls: check(specification)
@@ -746,10 +746,10 @@ from the data vocabulary, which gives an error when two types meet inside a seq 
 - **THEN** $S passes
 
 ### Requirement: A value is YAML, wherever it stands
-A value has one of YAML's types: `<str>`, `<int>`, `<float>`, `<bool>`, `<seq>` or `<map>`. It SHALL mean the same on
-the step's line, in a table cell and in a block. On the line a str stands in quotes, and a seq or a map stands only in a
-new thing's properties. A block is one YAML document and the last value of its step. That step ends in `:`, and so does
-its pattern, as in `equals: <map>`. What JSON can't hold, such as `.nan`, is refused.
+A value has one of YAML's types: str, int, float, bool, seq or map. It SHALL mean the same on the step's line, in a
+table cell and in a block. On the line a str stands in quotes, and a seq or a map stands only in a new thing's
+properties. A block is one YAML document and the last value of its step, whose sentence then ends in `:`. What JSON
+can't hold, such as `.nan`, is refused.
 
 #### Scenario: The same value in other forms
 - **GIVEN** a specification: -> $S
@@ -1610,10 +1610,10 @@ gives nothing.
     about: Putting things in order.
     actions:
       - sentence: the labels are sorted
-        takes: seq
-        gives: seq
+        takes: labels:seq(any)
+        gives: seq(any)
         means: Gives them from A to Z.
-        calls: sort_labels(seq)
+        calls: sort_labels(labels)
   ````
 - **AND** a specification: -> $S
   ````
@@ -1922,8 +1922,8 @@ stops the scenario.
 - **AND** $X is sound
 
 ### Requirement: A list can be empty
-`data v0` SHALL bring the check `<seq> [is | isn't] empty`. A list is empty when it has no element. A null, a text and a
-map have no such answer.
+`data v0` SHALL bring the check `<list:seq(any)> [is | isn't] empty`. A list is empty when it has no element. A null, a
+text and a map have no such answer.
 
 #### Scenario: Lists with and without elements
 - **GIVEN** a specification: -> $S
@@ -2173,10 +2173,10 @@ itself is named where the vocabulary is handed over. A function that is missing,
   | $A.watts equals 40 | $A.watts | wrong kind   |
 
 ### Requirement: A value says what is in it
-One of the `values` on a page SHALL have a `type`, `fields` or `items`. With `fields` it is a map with those keys and no
-other. With `items` it is a list, and each item is of that type. A field or an item has a type of YAML's or a value that
-stands further up on the page, so it is never a thing. A field can be left out or be null. A misspelled field in a path
-or a block is told before anything runs, and one in what a step gives when the step gives it.
+One of the `values` on a page SHALL have a `type`, one of YAML's, or `fields`. With `fields` it is a map with those keys
+and no other. A field has a type of YAML's or a value that stands further up on the page, so it is never a thing. It can
+be left out or be null. A misspelled field in a path or a block is told before anything runs, and one in what a step
+gives when the step gives it.
 
 #### Scenario: The vocabulary of bills
 - **WHEN** the vocabulary "bills v0" is read -> $v
@@ -2191,7 +2191,7 @@ or a block is told before anything runs, and one in what a step gives when the s
       fields: {lamp: str, price: int, hours: float}
     - name: lines
       means: A line for each lamp.
-      items: line
+      type: seq(line)
     - name: bill
       means: What all lamps cost together, and the day it was paid.
       fields: {total: int, lines: lines, paid: str}
@@ -2202,10 +2202,10 @@ or a block is told before anything runs, and one in what a step gives when the s
       means: Gives a bill that isn't paid, with the prices added up.
       calls: make_bill(lines)
     - sentence: a bill is copied from
-      takes: map
+      takes: copied:map(any)
       gives: bill
       means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
-      calls: copy_bill(map)
+      calls: copy_bill(copied)
   ````
 
 #### Scenario: The value as a whole, and what is in it
@@ -2347,8 +2347,8 @@ or a block is told before anything runs, and one in what a step gives when the s
   | entries                                                                                           |
   |---------------------------------------------------------------------------------------------------|
   | '{kinds: [{name: lamp, means: x}], values: [{name: bill, means: x, fields: {lamp: lamp}}]}'       |
-  | '{values: [{name: bill, means: x, fields: {lines: lines}}, {name: lines, means: x, items: str}]}' |
-  | '{values: [{name: bill, means: x, items: bill}]}'                                                 |
+  | '{values: [{name: bill, means: x, fields: {lines: lines}}, {name: lines, means: x, type: seq(str)}]}' |
+  | '{values: [{name: bill, means: x, type: seq(bill)}]}'                                                 |
   | '{values: [{name: bill, means: x, fields: {due day: str}}]}'                                      |
   | '{values: [{name: bill, means: x, type: map, fields: {total: int}}]}'                             |
   | '{values: [{name: bill, means: x, fields: {total: int}, items: str}]}'                            |
@@ -2363,3 +2363,83 @@ or a block is told before anything runs, and one in what a step gives when the s
   | bill | type    | unknown key     |
   | bill | items   | unknown key     |
   | bill | type    | missing         |
+
+### Requirement: A type says what is in a list
+Wherever a type stands on a page, a list SHALL say what is in it: `seq(int)` for one of YAML's types, `seq(line)` for a
+value that stands further up, or `seq(any)`. A map is `map(any)`, or a value with `fields`. A list or a map in a list
+gets a name of its own under `values`. A place for a `seq(any)` takes every list. An item of another type is told like a
+misspelled field: before anything runs where it is written, and in the run where a step gives it.
+
+#### Scenario: Lists of texts, of a value and of anything
+- **GIVEN** a vocabulary: -> $V
+  ````
+  text: |
+    language: labels
+    version: v0
+    about: Labels for lamps.
+    values:
+      - name: label
+        means: A text and its colour.
+        fields: {text: str, colour: str}
+    actions:
+      - sentence: labels are made for
+        takes: names:seq(str)
+        gives: seq(label)
+        means: Gives a white label for each name.
+        calls: make_labels(names)
+  ````
+- **AND** a specification: -> $S
+  ````
+  text: |
+    Feature: labels
+      Uses:
+        data v0
+        labels v0
+
+      Scenario: a place for any list takes a list of labels
+        When labels are made for: -> $labels
+          ```
+          [Hall, Desk]
+          ```
+        Then $labels isn't empty
+
+      Scenario: an item of another type
+        When labels are made for:
+          ```
+          [Hall, 40]
+          ```
+        Then $result isn't empty
+
+      Scenario: a misspelled field of an item
+        When labels are made for:
+          ```
+          [Hall]
+          ```
+        Then $result[0].color equals "white"
+  ````
+- **WHEN** $S is read
+- **THEN** $S.mistakes equals:
+  | at                                | word               | cause      |
+  |-----------------------------------|--------------------|------------|
+  | "labels are made for:"            | "40"               | wrong kind |
+  | '$result[0].color equals "white"' | "$result[0].color" | wrong kind |
+
+#### Scenario: Types with a flaw
+- **WHEN** each page is read: -> $flaws
+  | entries                                                                                 |
+  |-----------------------------------------------------------------------------------------|
+  | '{values: [{name: names, means: x, type: seq}]}'                                        |
+  | '{values: [{name: spot, means: x, type: map}]}'                                         |
+  | '{values: [{name: spot, means: x, type: map(str)}]}'                                    |
+  | '{values: [{name: rows, means: x, type: seq(seq(int))}]}'                               |
+  | '{kinds: [{name: lamp, means: x}], values: [{name: lamps, means: x, type: seq(lamp)}]}' |
+  | '{checks: [{sentence: <seq(any)> is long, means: x, calls: is_long(list)}]}'            |
+- **THEN** $flaws equals:
+  | at                 | word     | flaw            |
+  |--------------------|----------|-----------------|
+  | names              | seq      | unknown type    |
+  | spot               | map      | unknown type    |
+  | spot               | map(str) | unknown type    |
+  | rows               | seq(int) | unknown type    |
+  | lamps              | lamp     | unknown type    |
+  | <seq(any)> is long | seq(any) | unreadable name |

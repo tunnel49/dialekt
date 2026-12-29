@@ -35,12 +35,12 @@ lamp is lit. A reply has a status and a text, and without them the testbed close
   kinds:
     - name: testbed
       means: A program that answers for the words of its vocabularies.
-      fields: {words: map, calls: seq, results: seq, differences: seq}
+      fields: {words: map(any), calls: seq(any), results: seq(any), differences: seq(any)}
       calls: add_testbed(words, calls, results, differences)
       reads: read_testbed(testbed, field)
   actions:
     - sentence: the vocabulary <str> is read
-      gives: map
+      gives: map(any)
       means: Gives its page.
       calls: read_page(str)
     - sentence: <testbed> answers for
@@ -48,10 +48,10 @@ lamp is lit. A reply has a status and a text, and without them the testbed close
       means: The specification runs, and the testbed answers.
       calls: answer_for(testbed, str)
     - sentence: each reply is tried
-      takes: seq
-      gives: seq
+      takes: replies:seq(any)
+      gives: seq(any)
       means: Gives what came of a step that got this reply.
-      calls: try_replies(seq)
+      calls: try_replies(replies)
   ````
 
 ### Requirement: A step is one question

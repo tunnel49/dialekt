@@ -7,7 +7,7 @@ values:
     fields: {lamp: str, price: int, hours: float}
   - name: lines
     means: A line for each lamp.
-    items: line
+    type: seq(line)
   - name: bill
     means: What all lamps cost together, and the day it was paid.
     fields: {total: int, lines: lines, paid: str}
@@ -18,7 +18,7 @@ actions:
     means: Gives a bill that isn't paid, with the prices added up.
     calls: make_bill(lines)
   - sentence: a bill is copied from
-    takes: map
+    takes: copied:map(any)
     gives: bill
     means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
-    calls: copy_bill(map)
+    calls: copy_bill(copied)

@@ -17,7 +17,7 @@ brought, is refused.
   kinds:
     - name: lamp
       means: Something that shines when it is switched on.
-      fields: {watts: number, label: str, timer: seq}
+      fields: {watts: number, label: str, timer: seq(any)}
       calls: add_lamp(watts, label, timer)
       reads: read_lamp(lamp, field)
   actions:
@@ -66,7 +66,7 @@ brought, is refused.
   kinds:
     - name: lamp
       means: Something that shines when it is switched on.
-      fields: {colour: str, spot: map}
+      fields: {colour: str, spot: map(any)}
       calls: add_lamp(colour, spot)
       reads: read_lamp(lamp, field)
     - name: rig
@@ -97,9 +97,9 @@ brought, is refused.
       takes: other:value
       means: Both are the same, piece by piece.
       calls: equals(one, other)
-    - sentence: <seq> [is | isn't] empty
+    - sentence: <list:seq(any)> [is | isn't] empty
       means: It has no element.
-      calls: is_empty(seq)
+      calls: is_empty(list)
   ````
 
 #### Scenario: The vocabulary that these scenarios are written in
@@ -116,7 +116,7 @@ brought, is refused.
   kinds:
     - name: vocabulary
       means: A page in YAML, with the code behind it.
-      fields: {text: str, entries: str, functions: seq, flaws: seq}
+      fields: {text: str, entries: str, functions: seq(str), flaws: seq(any)}
       calls: add_vocabulary(text, entries, functions, flaws)
       reads: read_vocabulary(vocabulary, field)
     - name: specification
@@ -125,26 +125,26 @@ brought, is refused.
         text: str
         scenarios: str
         openspec_text: str
-        mistakes: seq
-        results: seq
-        shown_values: seq
-        lines: seq
+        mistakes: seq(any)
+        results: seq(any)
+        shown_values: seq(any)
+        lines: seq(any)
       calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
       reads: read_specification(specification, field)
     - name: folder
       means: Files and links by their paths, in a folder of their own.
-      fields: {files: map, links: map, root: str}
+      fields: {files: map(any), links: map(any), root: str}
       calls: add_folder(files, links, root)
   actions:
     - sentence: the vocabulary <str> is read
-      gives: map
+      gives: map(any)
       means: Gives its page.
       calls: read_page(str)
     - sentence: each page is read
-      takes: seq
-      gives: seq
+      takes: pages:seq(any)
+      gives: seq(any)
       means: Gives the first flaw of each.
-      calls: read_pages(seq)
+      calls: read_pages(pages)
     - sentence: <specification> is read
       means: Its mistakes are found, and nothing runs.
       calls: check(specification)

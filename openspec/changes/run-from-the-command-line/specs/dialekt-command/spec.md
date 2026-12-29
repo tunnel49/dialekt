@@ -29,7 +29,7 @@ these arguments, as a shell would divide them.
   kinds:
     - name: folder
       means: Some files, in a folder of their own.
-      fields: {files: map}
+      fields: {files: map(any)}
       calls: add_folder(files)
       reads: read_folder(folder, field)
     - name: run
@@ -38,7 +38,7 @@ these arguments, as a shell would divide them.
       reads: read_run(run, field)
   actions:
     - sentence: the vocabulary <str> is read
-      gives: map
+      gives: map(any)
       means: Gives its page.
       calls: read_page(str)
     - sentence: in <folder> dialekt is run with <str>

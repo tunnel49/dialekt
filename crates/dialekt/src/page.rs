@@ -143,7 +143,7 @@ pub fn read(text: &str) -> Page {
         let name = page.name.clone();
         page.flaw("", &name, Wrong::UnreadableName, "");
     }
-    for (name, of) in page.section(&map, "values", &["name", "means", "type", "fields", "items"]) {
+    for (name, of) in page.section(&map, "values", &["name", "means", "type", "fields"]) {
         page.value(name, &of);
     }
     for (name, of) in page.section(&map, "kinds", &["name", "means", "fields", "calls", "reads"]) {
@@ -257,58 +257,94 @@ impl Page {
 
     fn value(&mut self, name: String, of: &Mapping) {
         self.name(&name);
-        let (kind, inside) = match (of.get("fields"), of.get("items")) {
-            (Some(Value::Mapping(all)), None) => {
+        let shape = match of.get("fields") {
+            Some(Value::Mapping(all)) => {
                 let mut fields = BTreeMap::new();
                 for (field, kind) in all {
                     let (field, kind) = (shown(field), shown(kind));
                     self.field(&name, &field);
-                    let shape = self.value_above(&name, &kind);
-                    fields.insert(field, shape);
+                    let shape = self.shape(&name, &kind);
+                    if shape.is_none() {
+                        self.no_value(&name, &kind);
+                    }
+                    fields.insert(field, shape.unwrap_or_else(|| Shape::plain(&kind, &kind)));
                 }
-                ("map".to_string(), Inside::Fields(fields))
+                if of.contains_key("type") {
+                    self.flaw(&name, "type", Wrong::UnknownKey, "the fields say it already");
+                }
+                let (kind, inside) = ("map".to_string(), Inside::Fields(fields));
+                Shape {
+                    name: name.clone(),
+                    kind,
+                    inside,
+                }
             }
-            (Some(_), None) => {
+            Some(_) => {
                 self.flaw(&name, "fields", Wrong::UnreadablePage, "a map belongs here");
                 return;
             }
-            (None, Some(item)) => {
-                let item = self.value_above(&name, &shown(item));
-                ("seq".to_string(), Inside::Items(Box::new(item)))
-            }
-            (None, None) => {
+            None => {
                 let kind = self.text(&name, of, "type");
-                if !kind.is_empty() && !value::is_type(&kind) {
+                let shape = self.shape(&name, &kind).filter(|_| !self.values.contains_key(&kind));
+                if shape.is_none() && !kind.is_empty() {
                     self.flaw(&name, &kind, Wrong::UnknownType, "one of YAML's types belongs here");
                 }
-                (kind, Inside::Unknown)
-            }
-            (Some(_), Some(_)) => {
-                self.flaw(
-                    &name,
-                    "items",
-                    Wrong::UnknownKey,
-                    "a map has fields, and a list has items",
-                );
-                return;
+                let shape = shape.unwrap_or_else(|| Shape::plain(&kind, &kind));
+                Shape {
+                    name: name.clone(),
+                    ..shape
+                }
             }
         };
-        if of.contains_key("type") && inside != Inside::Unknown {
-            self.flaw(&name, "type", Wrong::UnknownKey, "fields or items say it already");
-        }
-        self.values.insert(name.clone(), Shape { name, kind, inside });
+        self.values.insert(name, shape);
     }
 
-    /// One of YAML's types, or a value that stands further up. So none is inside itself.
-    fn value_above(&mut self, at: &str, name: &str) -> Shape {
-        if let Some(shape) = self.values.get(name) {
-            return shape.clone();
+    /// What a type stands for: one of YAML's, or a value that stands further up. So none is inside itself. Nothing at
+    /// all if it is neither, and then it can be a kind.
+    fn shape(&mut self, at: &str, written: &str) -> Option<Shape> {
+        if let Some(shape) = self.values.get(written) {
+            return Some(shape.clone());
         }
-        if !value::is_type(name) {
-            let why = "a type of YAML's or a value further up belongs here";
-            self.flaw(at, name, Wrong::UnknownType, why);
+        let plain = |kind| Some(Shape::plain(written, kind));
+        match written
+            .split_once('(')
+            .map(|(kind, rest)| (kind, rest.strip_suffix(')')))
+        {
+            None if value::is_type(written) => {
+                if ["seq", "map"].contains(&written) {
+                    let why = format!("say what is in it, as in {written}(any)");
+                    self.flaw(at, written, Wrong::UnknownType, &why);
+                }
+                plain(written)
+            }
+            Some((kind @ ("seq" | "map"), Some("any"))) => plain(kind),
+            Some(("seq", Some(item))) => {
+                if item.contains('(') {
+                    let why = "a list or a map in a list gets a name of its own";
+                    self.flaw(at, item, Wrong::UnknownType, why);
+                    return plain("seq");
+                }
+                let shape = self.shape(at, item).filter(|_| item != "value");
+                if shape.is_none() {
+                    self.no_value(at, item);
+                }
+                Some(Shape {
+                    inside: shape.map_or(Inside::Unknown, |s| Inside::Items(Box::new(s))),
+                    ..Shape::plain(written, "seq")
+                })
+            }
+            Some(("map", Some(_))) => {
+                let why = "a map is map(any), or a value with fields";
+                self.flaw(at, written, Wrong::UnknownType, why);
+                plain("map")
+            }
+            _ => None,
         }
-        Shape::plain(name, name)
+    }
+
+    fn no_value(&mut self, at: &str, word: &str) {
+        let why = "a type of YAML's or a value further up belongs here";
+        self.flaw(at, word, Wrong::UnknownType, why);
     }
 
     fn field(&mut self, at: &str, field: &str) {
@@ -320,22 +356,21 @@ impl Page {
 
     /// Whether a value or a kind can have this name, so that it reads as plain words in a sentence.
     fn name(&mut self, name: &str) {
-        if value::is_type(name) || self.values.contains_key(name) {
+        if value::is_type(name) || name == "any" || self.values.contains_key(name) {
             self.flaw(name, name, Wrong::TakenName, "");
         } else if !name.split(' ').all(is_identifier) || name.starts_with("new ") {
             self.flaw(name, name, Wrong::UnreadableName, "");
         }
     }
 
-    /// The type of YAML's that a name stands for, or the kind.
-    fn known(&mut self, at: &str, name: &str) -> String {
-        if let Some(shape) = self.values.get(name) {
-            return shape.kind.clone();
-        }
-        if !value::is_type(name) {
-            self.used.push((at.to_string(), name.to_string()));
-        }
-        name.to_string()
+    /// The type of YAML's that is meant, or the kind, and what is in it if the page tells more.
+    fn known(&mut self, at: &str, written: &str) -> (String, Option<Shape>) {
+        let Some(shape) = self.shape(at, written) else {
+            self.used.push((at.to_string(), written.to_string()));
+            return (written.to_string(), None);
+        };
+        let tells = self.values.contains_key(written) || shape.inside != Inside::Unknown;
+        (shape.kind.clone(), tells.then_some(shape))
     }
 
     fn kind(&mut self, name: String, of: &Mapping) {
@@ -347,8 +382,8 @@ impl Page {
                 for (field, kind) in all {
                     let (field, kind) = (shown(field), shown(kind));
                     self.field(&name, &field);
-                    inside.extend(self.values.get(&kind).map(|s| (field.clone(), s.clone())));
-                    let kind = self.known(&name, &kind);
+                    let (kind, shape) = self.known(&name, &kind);
+                    inside.extend(shape.map(|s| (field.clone(), s)));
                     fields.insert(field, kind);
                 }
             }
@@ -414,8 +449,8 @@ impl Page {
         let before = self.flaws.len();
         let block = of.get("takes").map(shown);
         let gives = of.get("gives").map(shown);
-        let inside = gives.as_ref().and_then(|g| self.values.get(g)).cloned();
-        let gives = gives.map(|g| self.known(text, &g));
+        let (gives, inside) = gives.map(|g| self.known(text, &g)).unzip();
+        let inside = inside.flatten();
         let mut wordings = Vec::new();
         match self.wordings(text, checks) {
             Ok(all) => {
@@ -519,11 +554,15 @@ impl Page {
             };
             let (place, new) = place.strip_prefix("new ").map_or((place, false), |place| (place, true));
             let (name, kind) = place.split_once(':').unwrap_or((place, place));
-            let inside = self.values.get(kind).cloned();
-            let kind = self.known(at, kind);
             if !name.split(' ').all(is_identifier) {
-                self.flaw(at, name, Wrong::UnreadableName, "");
+                self.flaw(
+                    at,
+                    name,
+                    Wrong::UnreadableName,
+                    "a place has a name, as in <list:seq(any)>",
+                );
             }
+            let (kind, inside) = self.known(at, kind);
             let taken = |(n, p): &(String, Part)| n == name && matches!(p, Part::Place { .. });
             if parts.iter().any(taken) {
                 let why = format!("name each place, as in <first:{kind}>");

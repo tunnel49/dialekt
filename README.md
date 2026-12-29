@@ -45,8 +45,8 @@ checks:
 `<lamp>` is short for `<lamp:lamp>`, a name and its type. Two of a kind need names of their own, as in
 `<first:lamp> is brighter than <second:lamp>`.
 
-A page can also have `values`: types of YAML's under a name of their own. A map says its `fields` and a list its `items`,
-so a misspelled field, such as `$bill.totl`, is told before anything runs:
+A page can also have `values`: types of YAML's under a name of their own. A map says its `fields`, so a misspelled field,
+such as `$bill.totl`, is told before anything runs. A list says what is in it, as in `type: seq(bill)` or `seq(any)`:
 
 ```yaml
 values:
