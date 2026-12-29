@@ -17,6 +17,7 @@ func TestTheTitlesGiveTheNumber(t *testing.T) {
 		"feat: x":                       "v0.4.0",
 		"feat(go): x":                   "v0.4.0",
 		"revert: x":                     "v0.4.0",
+		"feat!: x":                      "v0.4.0",
 		"refactor!: x":                  "v0.4.0",
 		"chore(deps)!: x":               "v0.4.0",
 		"fix(run): x":                   "v0.3.2",

@@ -119,8 +119,8 @@ package.
 
 ## Releases
 
-A merge to `main` becomes a version when a title asks for one and something that dialekt ships has changed. Nobody starts a
-release: it is the last job of ci on `main`, and the program in `release/` does it.
+A merge to `main` becomes a version when a title asks for one and something that dialekt ships has changed.
+Nobody starts a release: it is the last job of ci on `main`, and the program in `release/` does it.
 
 **The titles** of the commits on `main` since the last version give the number, and the biggest change among them
 decides:
@@ -131,7 +131,8 @@ decides:
 | `fix`, `perf` | the next patch, v0.3.1 → v0.3.2 |
 | the others | none |
 
-The last version is the highest tag. Version 1 is never reached this way: a person decides on it.
+The last version is the highest tag. A change that breaks something raises the minor and never the major. Version 1 is
+never reached this way: a person decides on it.
 
 **Something shipped must have changed**, whatever the titles say. The job compares two things with the last version: the
 Go package with its WebAssembly file, and the Rust crates. The file alone isn't enough, since it leaves out what only
