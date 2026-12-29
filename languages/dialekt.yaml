@@ -4,7 +4,7 @@ about: The language itself, and what it makes of a specification.
 kinds:
   - name: vocabulary
     means: A page in YAML, with the code behind it.
-    fields: {text: str, entries: str, functions: seq, flaws: seq}
+    fields: {text: str, entries: str, functions: seq(str), flaws: seq(any)}
     calls: add_vocabulary(text, entries, functions, flaws)
     reads: read_vocabulary(vocabulary, field)
   - name: specification
@@ -13,22 +13,22 @@ kinds:
       text: str
       scenarios: str
       openspec_text: str
-      mistakes: seq
-      results: seq
-      shown_values: seq
-      lines: seq
+      mistakes: seq(any)
+      results: seq(any)
+      shown_values: seq(any)
+      lines: seq(any)
     calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
     reads: read_specification(specification, field)
 actions:
   - sentence: the vocabulary <str> is read
-    gives: map
+    gives: map(any)
     means: Gives its page.
     calls: read_page(str)
   - sentence: each page is read
-    takes: seq
-    gives: seq
+    takes: pages:seq(any)
+    gives: seq(any)
     means: Gives the first flaw of each.
-    calls: read_pages(seq)
+    calls: read_pages(pages)
   - sentence: <specification> is read
     means: Its mistakes are found, and nothing runs.
     calls: check(specification)

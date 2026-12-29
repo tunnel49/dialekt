@@ -4,7 +4,7 @@ about: Lamps that can be switched on.
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
-    fields: {watts: number, label: str, timer: seq}
+    fields: {watts: number, label: str, timer: seq(any)}
     calls: add_lamp(watts, label, timer)
     reads: read_lamp(lamp, field)
 actions:

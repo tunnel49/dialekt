@@ -9,6 +9,6 @@ checks:
     takes: other:value
     means: Both are the same, piece by piece.
     calls: equals(one, other)
-  - sentence: <seq> [is | isn't] empty
+  - sentence: <list:seq(any)> [is | isn't] empty
     means: It has no element.
-    calls: is_empty(seq)
+    calls: is_empty(list)

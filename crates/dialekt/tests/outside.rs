@@ -244,7 +244,7 @@ about: Lamps on a stage.
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
-    fields: {spot: map, twin: lamp}
+    fields: {spot: map(any), twin: lamp}
     calls: add_lamp(twin, spot)
     reads: read_lamp(field, lamp)
 checks:
@@ -419,7 +419,7 @@ values:
 kinds:
   - name: lamp
     means: Something that shines when it is switched on.
-    fields: {spot: spot, spare: map}
+    fields: {spot: spot, spare: map(any)}
     calls: add_lamp(spot, spare)
     reads: read_lamp(lamp, field)
 actions:
@@ -551,6 +551,8 @@ fn a_vocabulary_that_can_be_read_in_two_ways_is_refused() {
         &["<box> is \"red\"", "<box> is <str>"],
         &["<box> is true", "<box> is <bool>"],
         &["<box> is null", "<box> is <value>"],
+        // two types of lists
+        &["<seq(str)> is long", "<seq(any)> is long"],
         // two blocks
         &["<box> says: <str>", "<lamp> says: <value>"],
     ];

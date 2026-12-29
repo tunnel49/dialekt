@@ -7,9 +7,11 @@ fn map(entries: impl IntoIterator<Item = (String, Value)>) -> Value {
 }
 
 /// `lamp: watts <int>` stands for a kind with its fields, and `<lamp> is weighed: <map> -> <int>` for a sentence with a
-/// block and a result. The places get names of their own, and each sentence a function.
+/// block and a result. The places get names of their own, and each sentence a function. A `<seq>` can hold anything.
 pub fn page(kinds: &[&str], actions: &[&str], checks: &[&str]) -> String {
+    let full = |text: &str| text.replace("<seq>", "<seq(any)>").replace("<map>", "<map(any)>");
     let kinds = kinds.iter().map(|kind| {
+        let kind = full(kind);
         let (name, fields) = kind.split_once(':').unwrap();
         let fields = fields
             .split(',')
@@ -38,7 +40,7 @@ pub fn page(kinds: &[&str], actions: &[&str], checks: &[&str]) -> String {
         let all = sentences
             .iter()
             .enumerate()
-            .map(|(n, text)| sentence(&format!("{section}{n}"), text));
+            .map(|(n, text)| sentence(&format!("{section}{n}"), &full(text)));
         page.push((section.to_string(), Value::Sequence(all.collect())));
     }
     yaml_serde::to_string(&map(page)).unwrap()
