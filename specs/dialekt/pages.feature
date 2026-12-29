@@ -3,7 +3,7 @@ Feature: pages
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: A domain brings a vocabulary
     A domain SHALL bring a vocabulary as a page in YAML: `language`, `version`, `about`, and lists of `values`, `kinds`,

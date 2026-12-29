@@ -4,7 +4,7 @@ Feature: values
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: A value is written out, or held by a name or a thing
     Where a pattern has a type, such as `<str>`, a step SHALL be able to give a value of it in three ways: written out,

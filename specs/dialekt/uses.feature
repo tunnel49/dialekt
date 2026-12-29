@@ -4,7 +4,7 @@ Feature: uses
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: A specification names its vocabularies
     A specification SHALL list the vocabularies that its sentences come from, under a line `Uses:` above its first

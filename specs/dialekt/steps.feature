@@ -4,7 +4,7 @@ Feature: steps
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: A step points at a thing by its name
     A step that introduces or finds a thing SHALL be able to end in an arrow and a name for it, as in `a lamp -> $A`. A

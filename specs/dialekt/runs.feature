@@ -4,7 +4,7 @@ Feature: runs
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: Every scenario runs on its own
     Every scenario SHALL run in a domain made for it, with no thing or name from another scenario. The steps of the

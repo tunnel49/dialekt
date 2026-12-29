@@ -17,7 +17,7 @@ Feature: changes
 
   Uses:
     /languages/data.yaml
-    /specs/changes/changes.yaml
+    /languages/changes.yaml
 
   Rule: The vocabulary of changes
     The scenarios of this specification SHALL use one vocabulary beside the one for data. A specification in them is

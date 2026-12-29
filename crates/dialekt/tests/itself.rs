@@ -14,7 +14,7 @@ use yaml_serde::{Mapping, Value};
 mod lamps;
 use lamps::lamps;
 
-const PAGE: &str = include_str!("../../../specs/dialekt/dialekt.yaml");
+const PAGE: &str = include_str!("../../../languages/dialekt.yaml");
 
 /// The functions that `dialekt v0` calls: about specifications, vocabularies, mistakes and results.
 fn itself() -> Code<Desk> {

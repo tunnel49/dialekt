@@ -1,12 +1,15 @@
 # Specifications
 
-What dialekt does, in feature files. There is one folder for each thing that it does, never for the work that led to it.
-Beside the features in a folder is the page of the language that they are written in.
+What dialekt does, in feature files. Each folder is an area, named after what dialekt does there and never after the work
+that led to it. Its README says what the area is about.
 
-- [dialekt](dialekt/README.md): the language itself, and how a specification in it runs
-- [changes](changes/changes.feature): what a Task changes in a specification
-- [testbeds](testbeds/testbeds.feature): asking a program in any language over HTTP
-- [gherkin](gherkin/gherkin.feature): reading Gherkin. It has no language yet, so ordinary tests stand in for its scenarios
+- [dialekt](dialekt/README.md): the language itself
+- [changes](changes/README.md): what a Task changes in a specification
+- [testbeds](testbeds/README.md): asking a program in any language
+- [gherkin](gherkin/README.md): reading Gherkin
 
-While `openspec/` is there, a comment above each scenario names the one it came from, and both are run. A Change to a
-scenario is written here, and the old one is taken out of `openspec/` in the same pull request.
+The languages that the features are written in are in [languages](../languages). An area can use several of them, and a
+language can be used in several areas, and in other repositories.
+
+While `openspec/` is there, a comment above each scenario names the one that it came from, and both sides are run. A
+Change to a scenario is written here, and the old one is taken out of `openspec/` in the same pull request.

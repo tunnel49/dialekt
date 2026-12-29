@@ -4,7 +4,7 @@ Feature: results
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: The latest result is $result
     An action that gives a result, and a step that introduces a thing, SHALL leave it under the name `$result`, which

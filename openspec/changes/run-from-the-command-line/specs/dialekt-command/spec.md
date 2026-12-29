@@ -11,7 +11,7 @@ line isn't part of either.
 
 Uses:
   /languages/data.yaml
-  /specs/commands/commands.yaml
+  /languages/commands.yaml
 
 ## ADDED Requirements
 

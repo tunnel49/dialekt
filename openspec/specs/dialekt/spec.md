@@ -34,7 +34,7 @@ kept a step from being answered or done, and at which step.
 
 Uses:
   /languages/data.yaml
-  /specs/dialekt/dialekt.yaml
+  /languages/dialekt.yaml
 
 ## Requirements
 

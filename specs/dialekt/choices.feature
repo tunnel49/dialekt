@@ -4,7 +4,7 @@ Feature: choices
 
   Uses:
     /languages/data.yaml
-    /specs/dialekt/dialekt.yaml
+    /languages/dialekt.yaml
 
   Rule: A choice is one of some words
     A `choice` under `values` SHALL list the words that can stand at its place, each with the value that the function

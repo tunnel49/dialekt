@@ -12,7 +12,7 @@ Feature: testbeds
 
   Uses:
     /languages/data.yaml
-    /specs/testbeds/testbeds.yaml
+    /languages/testbeds.yaml
 
   Rule: The vocabulary of testbeds
     The scenarios of this specification SHALL use one vocabulary beside the one for data. "Answers for" runs a
