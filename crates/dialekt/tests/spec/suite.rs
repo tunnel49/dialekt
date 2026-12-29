@@ -7,7 +7,8 @@
 //! - `cargo test --test spec task_55` runs those with the tag `@task_55`, and not those with `@task_551`.
 //! - `cargo test --test spec -- --skip slow` leaves out those with the tag `@slow`.
 //!
-//! Nothing here is about dialekt itself, so that any repository can use it as it is. `main.rs` lists the specifications.
+//! Nothing here is about dialekt itself, so that any repository can use it as it is. `main.rs` names the areas
+//! that it runs, with the code behind their words.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -96,13 +97,38 @@ fn module(path: &Path) -> String {
     }
 }
 
-/// Runs the specifications at these paths, each with its modules. The root is that of the repository.
-pub fn suite(root: &Path, asked: &Asked, specifications: &[(PathBuf, &[&dyn Module])]) -> ExitCode {
-    let all = all_tags(root);
+/// Runs all features of these areas, each with its modules. Every other area has to be named, as one that other tests
+/// run, since a feature that nobody runs would pass. The root is that of the repository.
+pub fn suite(
+    root: &Path,
+    asked: &Asked,
+    areas: &[(&str, &[&dyn Module])],
+    elsewhere: &[&str],
+    old: &[(&str, &[&dyn Module])],
+) -> ExitCode {
+    let features = features(root, Path::new(SPECIFICATIONS));
+    let known: Vec<&str> = areas
+        .iter()
+        .map(|(area, _)| *area)
+        .chain(elsewhere.iter().copied())
+        .collect();
+    let lost = in_no_area(&features, &known);
+    if !lost.is_empty() {
+        println!("\nno test runs these, since main.rs doesn't name their area: {lost:#?}\n");
+        return ExitCode::FAILURE;
+    }
+    let all = all_tags(root, &features);
     if let Some(task) = asked.unknown_task(&all) {
         println!("\nno scenario in {SPECIFICATIONS} has the tag @{task}\n");
         return ExitCode::FAILURE;
     }
+    let mut specifications: Vec<(&Path, &[&dyn Module])> = Vec::new();
+    for (area, modules) in areas {
+        let own: Vec<_> = features.iter().filter(|f| area_of(f) == Some(*area)).collect();
+        assert!(!own.is_empty(), "{SPECIFICATIONS}/{area} has no feature");
+        specifications.extend(own.into_iter().map(|f| (f.as_path(), *modules)));
+    }
+    specifications.extend(old.iter().map(|(path, modules)| (Path::new(*path), *modules)));
     let (mut passed, mut left_out, mut failed) = (0, 0, Vec::new());
     for (path, modules) in specifications {
         let text = std::fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -169,27 +195,41 @@ pub fn suite(root: &Path, asked: &Asked, specifications: &[(PathBuf, &[&dyn Modu
     code
 }
 
-/// The features in a folder, by their names.
-pub fn features(root: &Path, folder: &str) -> Vec<PathBuf> {
-    let files = std::fs::read_dir(root.join(folder)).unwrap().map(|f| f.unwrap());
-    let names = files.map(|f| Path::new(folder).join(f.file_name()));
-    let mut all: Vec<PathBuf> = names
-        .filter(|f| f.extension().is_some_and(|e| e == "feature"))
-        .collect();
-    assert!(!all.is_empty(), "{folder} has no feature");
+/// All features in this folder and those below it, by their paths from the root.
+fn features(root: &Path, folder: &Path) -> Vec<PathBuf> {
+    let mut all = Vec::new();
+    for file in std::fs::read_dir(root.join(folder)).unwrap() {
+        let file = file.unwrap();
+        let path = folder.join(file.file_name());
+        if file.path().is_dir() {
+            all.extend(features(root, &path));
+        } else if path.extension().is_some_and(|e| e == "feature") {
+            all.push(path);
+        }
+    }
     all.sort();
     all
 }
 
-/// The tags of all scenarios in the areas of this folder, also those that other tests run.
-fn all_tags(root: &Path) -> BTreeSet<String> {
-    let areas = std::fs::read_dir(root.join(SPECIFICATIONS))
-        .unwrap()
-        .map(|f| f.unwrap());
-    let areas = areas.filter(|a| a.path().is_dir()).map(|a| a.file_name());
-    let files = areas.flat_map(|a| features(root, &format!("{SPECIFICATIONS}/{}", a.display())));
-    let read = |f: PathBuf| gherkin::parse(&std::fs::read_to_string(root.join(f)).unwrap()).ok();
+/// The folder that a feature stands in, if that is one right under `dialekt/spec`.
+fn area_of(feature: &Path) -> Option<&str> {
+    let folder = feature.parent()?.strip_prefix(SPECIFICATIONS).ok()?.to_str()?;
+    (!folder.is_empty() && !folder.contains(std::path::MAIN_SEPARATOR)).then_some(folder)
+}
+
+/// The features that belong to none of these areas.
+pub fn in_no_area<'a>(features: &'a [PathBuf], areas: &[&str]) -> Vec<&'a PathBuf> {
+    let known = |f: &&PathBuf| area_of(f).is_some_and(|a| areas.contains(&a));
+    features.iter().filter(|f| !known(f)).collect()
+}
+
+/// The tags of all scenarios, also of those that other tests run.
+fn all_tags(root: &Path, features: &[PathBuf]) -> BTreeSet<String> {
+    let read = |f: &PathBuf| gherkin::parse(&std::fs::read_to_string(root.join(f)).unwrap()).ok();
     // One that can't be read is told by the test that runs it.
-    let groups = files.filter_map(read).flat_map(|f| [vec![f.outside], f.rules].concat());
+    let groups = features
+        .iter()
+        .filter_map(read)
+        .flat_map(|f| [vec![f.outside], f.rules].concat());
     groups.flat_map(|g| g.scenarios).flat_map(|s| s.tags).collect()
 }

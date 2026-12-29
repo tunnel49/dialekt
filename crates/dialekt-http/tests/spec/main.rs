@@ -15,11 +15,16 @@ fn main() -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let testbeds = testbeds::testbeds();
     let modules: &[&dyn Module] = &[&testbeds, &Data];
-    let all = [
-        "dialekt/spec/testbeds/testbeds.feature",
-        // Until openspec/ is gone, both are run.
-        "openspec/specs/dialekt-http/spec.md",
-    ];
-    let all = all.map(|path| (path.into(), modules));
-    suite::suite(&root, &suite::Asked::new(std::env::args().skip(1)), &all)
+    // Until openspec/ is gone, both are run.
+    let old = [("openspec/specs/dialekt-http/spec.md", modules)];
+    let areas = [("testbeds", modules)];
+    // dialekt runs the first two, and gherkin has ordinary tests.
+    let elsewhere = ["dialekt", "changes", "gherkin"];
+    suite::suite(
+        &root,
+        &suite::Asked::new(std::env::args().skip(1)),
+        &areas,
+        &elsewhere,
+        &old,
+    )
 }

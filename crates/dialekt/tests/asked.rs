@@ -3,7 +3,7 @@
 #[allow(dead_code)]
 #[path = "spec/suite.rs"]
 mod suite;
-use suite::Asked;
+use suite::{Asked, in_no_area};
 
 /// Of four scenarios, the numbers of those that run.
 fn runs(words: &str) -> Vec<usize> {
@@ -57,4 +57,16 @@ fn a_task_that_no_scenario_names_is_told() {
     };
     assert_eq!(unknown(&["task_55", "task_5"]), Some("task_5".to_string()));
     assert_eq!(unknown(&["task_55", "task_force", "slow", "--skip", "task_7"]), None);
+}
+
+#[test]
+fn a_feature_in_no_area_is_told() {
+    let all = [
+        "lamps/lamps.feature",
+        "rooms/rooms.feature",
+        "stray.feature",
+        "lamps/more/lost.feature",
+    ];
+    let all = all.map(|f| std::path::Path::new("dialekt/spec").join(f));
+    assert_eq!(in_no_area(&all, &["lamps"]), [&all[1], &all[2], &all[3]]);
 }
