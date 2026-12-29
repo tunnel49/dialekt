@@ -8,7 +8,7 @@ use crate::inside::{Misfit, Shape};
 use crate::map::{self, Given};
 use crate::value::{self, takes};
 use crate::vocabulary::{Language, MARK, Part, article, bare, forms, parts_of_path, words};
-use crate::{Cause, Mistake};
+use crate::{Cause, Error};
 
 /// The kind or the type of everything that has a name in a scenario, and what is in it.
 pub type Names = BTreeMap<String, (String, Option<Shape>)>;
@@ -44,7 +44,7 @@ pub struct Node {
     /// The name that a step gives to what it gives or finds, or an empty text.
     pub named: String,
     /// What is wrong with the properties of a new thing.
-    pub wrong: Option<Mistake>,
+    pub wrong: Option<Error>,
     /// Which vocabulary answers for a step.
     pub vocabulary: usize,
     /// What its place asks for: a kind or a type.
@@ -80,7 +80,7 @@ impl Node {
         self
     }
 
-    /// The word of the step that a mistake about this part names.
+    /// The word of the step that an error about this part names.
     fn word(&self) -> String {
         match self.form {
             Form::Named | Form::New => format!("{MARK}{}", self.name),
@@ -224,14 +224,14 @@ impl Reader<'_> {
         let map = match map {
             Ok(map) => map,
             Err(m) => {
-                thing.wrong = Some(Mistake::new(Cause::UnreadableBlock, &m.word, m.why));
+                thing.wrong = Some(Error::new(Cause::UnreadableBlock, &m.word, m.why));
                 return thing;
             }
         };
         for (name, given) in map {
             let Some(wanted) = properties.get(&name) else {
                 let why = format!("a {} has no {name}", bare(&thing.kind));
-                thing.wrong = Some(Mistake::new(Cause::UnknownWord, &name, why));
+                thing.wrong = Some(Error::new(Cause::UnknownWord, &name, why));
                 return thing;
             };
             let inside = kind.inside.get(&name).cloned();
@@ -266,7 +266,7 @@ impl Reader<'_> {
                 self.given(thing, Ok(given.collect()))
             }
             _ => Node {
-                wrong: Some(Mistake::new(
+                wrong: Some(Error::new(
                     Cause::WrongKind,
                     "",
                     "a map with the properties belongs here",
@@ -383,7 +383,7 @@ impl Reader<'_> {
 }
 
 /// Finds the one pattern that a step fits. The names come last: which clause it is never depends on them.
-pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Names) -> Result<Node, Mistake> {
+pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Names) -> Result<Node, Error> {
     let mut reader = Reader {
         language,
         words: words(text),
@@ -400,7 +400,7 @@ pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Name
         }
         match check(language, &node, names).and_then(|()| one_type(language, &node, names)) {
             Ok(()) => return Ok(node),
-            Err(mistake) => wrong = Some(mistake),
+            Err(error) => wrong = Some(error),
         }
     }
     Err(wrong.unwrap_or_else(|| {
@@ -408,7 +408,7 @@ pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Name
         let word = word.map_or(if reader.far >= end { "the end" } else { "" }, |w| w.trim_matches('"'));
         let wanted: Vec<String> = reader.wanted.into_iter().collect();
         let before = reader.words[..reader.far.min(reader.words.len())].join(" ");
-        Mistake::new(
+        Error::new(
             Cause::UnknownWord,
             word,
             format!("after {before:?} expected {}", wanted.join(" or ")),
@@ -419,11 +419,11 @@ pub fn read(language: &Language, text: &str, block: Option<&Value>, names: &Name
 type Type<'a> = (&'a str, Option<&'a Shape>);
 
 /// The type or the kind of what a part of a step stands for, and what is in it.
-fn type_of<'a>(language: &'a Language, node: &'a Node, names: &'a Names) -> Result<Type<'a>, Mistake> {
+fn type_of<'a>(language: &'a Language, node: &'a Node, names: &'a Names) -> Result<Type<'a>, Error> {
     let word = node.word();
     let named = |node: &Node| {
         let (kind, word) = (names.get(&node.name), node.word());
-        kind.ok_or_else(|| Mistake::new(Cause::UnknownName, &word, format!("nobody gave the name {word}")))
+        kind.ok_or_else(|| Error::new(Cause::UnknownName, &word, format!("nobody gave the name {word}")))
     };
     match (&node.value, node.args.first()) {
         (Some(value), _) => Ok((value::type_of(value), None)),
@@ -434,7 +434,7 @@ fn type_of<'a>(language: &'a Language, node: &'a Node, names: &'a Names) -> Resu
                 if let Some(shape) = inside {
                     let next = shape
                         .at(property)
-                        .map_err(|why| Mistake::new(Cause::WrongKind, &word, why))?;
+                        .map_err(|why| Error::new(Cause::WrongKind, &word, why))?;
                     let Some(next) = next else {
                         return Ok((LATER, None));
                     };
@@ -447,7 +447,7 @@ fn type_of<'a>(language: &'a Language, node: &'a Node, names: &'a Names) -> Resu
                 }
                 let of = language.seen.get(kind);
                 let known = of.and_then(|k| k.properties.get(property));
-                let wrong = |why| Mistake::new(Cause::WrongKind, &word, why);
+                let wrong = |why| Error::new(Cause::WrongKind, &word, why);
                 let known = known.ok_or_else(|| wrong(format!("a {} has no {property}", bare(kind))))?;
                 if of.is_none_or(|k| k.reads.is_none()) {
                     return Err(wrong(format!("nothing reads the {property} of a {}", bare(kind))));
@@ -465,12 +465,12 @@ fn type_of<'a>(language: &'a Language, node: &'a Node, names: &'a Names) -> Resu
 const LATER: &str = "value";
 
 /// Whether every name in a step belongs to something that its place takes, and every value has the right type.
-fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake> {
+fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Error> {
     if let (Form::FindNot, Some(new)) = (node.form, node.args.last())
         && !node.named.is_empty()
         && new.form == Form::New
     {
-        return Err(Mistake::new(
+        return Err(Error::new(
             Cause::UnknownName,
             &format!("{MARK}{}", node.named),
             "this names something that isn't there",
@@ -481,7 +481,7 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
         if let (Some(value), Some(shape)) = (&node.value, &node.inside)
             && takes(&node.kind, given)
         {
-            let misfit = |(cause, word, why): Misfit| Mistake::new(cause, &word, why);
+            let misfit = |(cause, word, why): Misfit| Error::new(cause, &word, why);
             return shape.check(value, "").map_err(misfit);
         }
         if node.form == Form::Of && given == LATER && value::is_type(&node.kind) {
@@ -493,7 +493,7 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
             return Ok(());
         }
         let why = format!("this is a {}, and a {} belongs here", bare(given), bare(&node.kind));
-        return Err(Mistake::new(Cause::WrongKind, &node.word(), why));
+        return Err(Error::new(Cause::WrongKind, &node.word(), why));
     }
     if let Some(wrong) = &node.wrong {
         return Err(wrong.clone());
@@ -502,7 +502,7 @@ fn check(language: &Language, node: &Node, names: &Names) -> Result<(), Mistake>
 }
 
 /// Every `<value>` of a pattern takes the same type. An int and a float are one type here.
-fn one_type(language: &Language, step: &Node, names: &Names) -> Result<(), Mistake> {
+fn one_type(language: &Language, step: &Node, names: &Names) -> Result<(), Error> {
     let mut all = Vec::new();
     for value in step.args.iter().filter(|a| a.kind == "value" && a.form != Form::New) {
         all.push((value, type_of(language, value, names)?));
@@ -519,7 +519,7 @@ fn one_type(language: &Language, step: &Node, names: &Names) -> Result<(), Mista
         let given = if takes("number", given) { "number" } else { given };
         if *before.get_or_insert(given) != given {
             let why = format!("one value is a {} and the other a {given}", before.unwrap_or_default());
-            return Err(Mistake::new(Cause::WrongKind, &value.word(), why));
+            return Err(Error::new(Cause::WrongKind, &value.word(), why));
         }
     }
     Ok(())

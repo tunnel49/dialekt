@@ -23,11 +23,11 @@ kinds:
       text: str
       scenarios: str
       openspec_text: str
-      mistakes: seq(any)
+      errors: seq(any)
       results: seq(any)
       shown_values: seq(any)
       lines: seq(any)
-    calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
+    calls: add_specification(text, scenarios, openspec_text, errors, results, shown_values, lines)
     reads: read_specification(specification, field)
   - name: folder
     means: Files and links by their paths, in a folder of their own.
@@ -44,10 +44,10 @@ actions:
     means: Gives the first flaw of each.
     calls: read_pages(pages)
   - sentence: <specification> is read
-    means: Its mistakes are found, and nothing runs.
+    means: Its errors are found, and nothing runs.
     calls: check(specification)
   - sentence: <specification> is run
-    means: Its scenarios run, if there is no mistake in it.
+    means: Its scenarios run, if there is no error in it.
     calls: run(specification)
   - sentence: <specification> is read in <folder>
     means: It is read, and paths begin at the root of the folder, or at the folder itself if it has none.
@@ -68,7 +68,7 @@ checks:
     means: dialekt can use it.
     calls: check_sound(vocabulary, is)
   - sentence: <specification> <is> refused
-    means: It has a mistake.
+    means: It has an error.
     calls: check_refused(specification, is)
   - sentence: <specification> <passes>
     means: All its scenarios pass.

@@ -11,7 +11,7 @@ values:
       blocks: seq(str)
       tables: seq(any)
       wrong_lines: seq(int)
-      mistakes: seq(any)
+      errors: seq(any)
   - name: files
     means: The files that are read as Cucumber reads them, those that are refused, and those that are read in another way.
     fields: {same: seq(str), refused: seq(str), different: seq(str)}
@@ -32,5 +32,5 @@ actions:
     calls: read_files(str)
 checks:
   - sentence: line <int> of <reading> is refused because of <str>
-    means: The mistake on that line has these words in it.
+    means: The error on that line has these words in it.
     calls: mentions(int, reading, str)

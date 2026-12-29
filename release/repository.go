@@ -33,7 +33,7 @@ type repository struct {
 	check func(from, version string, out io.Writer) error
 }
 
-// try makes a release of a version that nobody can mistake for a real one, and pushes nothing. It also refuses a number
+// try makes a release of a version that nobody can take for a real one, and pushes nothing. It also refuses a number
 // that no release could have.
 func (r repository) try(file string) error {
 	// From the origin, since ci has no tags on a pull request.

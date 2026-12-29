@@ -119,15 +119,10 @@ Feature: lamps
 fn a_feature_that_cant_be_read() {
     let feature = "Feature: lamps\n  Scenario: a lamp\n    Given a lamp\n    nonsense\n";
     let told = Dialekt::default().tell(&json!({ "scenarios": feature }));
-    let mistakes = told["mistakes"].as_array().unwrap();
-    assert_eq!(mistakes.len(), 1, "{told}");
-    assert_eq!(mistakes[0]["line"], 4);
-    assert!(
-        mistakes[0]["why"]
-            .as_str()
-            .unwrap()
-            .starts_with("nonsense: stray line: ")
-    );
+    let errors = told["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 1, "{told}");
+    assert_eq!(errors[0]["line"], 4);
+    assert!(errors[0]["why"].as_str().unwrap().starts_with("nonsense: stray line: "));
     assert_eq!(told.get("scenarios"), None);
     assert_eq!(run(feature, 2, lamps), (vec![], told));
 }
@@ -176,7 +171,7 @@ fn the_code_fails() {
 fn a_file_that_isnt_there() {
     let (questions, result) = with("/words/lamps.yaml", json!({ "error": "no such file" }));
     let why = "/words/lamps.yaml: unknown vocabulary: no such file";
-    assert_eq!(result, json!({ "mistakes": [{ "line": 3, "why": why }] }));
+    assert_eq!(result, json!({ "errors": [{ "line": 3, "why": why }] }));
     assert_eq!(questions, ["/words/lamps.yaml"]);
 }
 
@@ -263,7 +258,7 @@ fn an_answer_that_is_none_stops_the_scenario() {
         let (_, result) = with("check_lit", answer);
         assert_eq!(result["stopped"]["line"], 8, "{result}");
         let (_, result) = with("/words/lamps.yaml", json!({ "text": 1 }));
-        assert_eq!(result["mistakes"][0]["line"], 3, "{result}");
+        assert_eq!(result["errors"][0]["line"], 3, "{result}");
     }
 }
 
@@ -302,5 +297,5 @@ fn what_dialekt_cant_do_is_an_error() {
 #[test]
 fn a_feature_without_a_scenario_isnt_an_empty_list() {
     let told = Dialekt::default().tell(&json!({ "scenarios": "Feature: lamps\n" }));
-    assert_eq!(told["mistakes"][0]["line"], 1, "{told}");
+    assert_eq!(told["errors"][0]["line"], 1, "{told}");
 }

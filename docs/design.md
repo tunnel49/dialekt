@@ -9,7 +9,7 @@ in the [decision records](decisions/README.md).
 ## The parts
 
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
-specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
+specification, finds its errors and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
 file inside, and `release/` releases it. `crates/dialekt-command` is empty: there is no command to start yet.
 
@@ -144,10 +144,10 @@ runs its specification. The file is the one that ci's tests used. A failure leav
 up for it. Every pull request makes such a trial too.
 
 Releases run one after the other, and a commit that is in a release already gets none. A version can't be taken back,
-since Go's public proxy keeps it, so a mistake is corrected by the next one.
+since Go's public proxy keeps it, so what is wrong in one is corrected by the next.
 
 ## OpenSpec
 
-`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. The old
-scenarios about the language are still run, and those about changes aren't, since their words are no longer in the
-language. [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.
+`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. Of the old
+scenarios only those about testbeds are still run, since the others are in words that the languages no longer have.
+[dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.

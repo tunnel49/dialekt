@@ -169,7 +169,7 @@ fn answers_for(server: Server, text: &str) -> Ran {
         }
     });
     let outcomes = Testbed::connect(&address, approved())
-        .map(|t| run(&[&t, &Data], text).unwrap_or_else(|mistakes| panic!("{mistakes:?}")));
+        .map(|t| run(&[&t, &Data], text).unwrap_or_else(|errors| panic!("{errors:?}")));
     Ran {
         calls: server.lock().unwrap().calls.clone(),
         outcomes,

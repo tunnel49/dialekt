@@ -10,7 +10,7 @@ Feature: uses
     A specification SHALL list the vocabularies that its sentences come from, under a line `Uses:` above its first
     scenario: on each line a name and a version, or the path of a page. The list stands once and ends at a blank line.
     Two vocabularies on the list clash when they bring the same kind or could claim the same sentence, whether the
-    specification uses it or not. A vocabulary can use a kind that another one on the list brings. A mistake in the list
+    specification uses it or not. A vocabulary can use a kind that another one on the list brings. An error in the list
     is told before any step is read.
 
     # From OpenSpec: dialekt / Two vocabularies in one specification
@@ -52,7 +52,7 @@ Feature: uses
               Then $A isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at           | word | cause        |
         |--------------|------|--------------|
         | a room -> $R | room | unknown word |
@@ -81,7 +81,7 @@ Feature: uses
               Then $A isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at               | word    | cause              |
         |------------------|---------|--------------------|
         | candles v0       | candles | unknown vocabulary |
@@ -134,7 +134,7 @@ Feature: uses
             Then $A isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at      | word | cause |
         |---------|------|-------|
         | "Uses:" |      | clash |
@@ -156,7 +156,7 @@ Feature: uses
               Then $R doesn't have a lamp
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at      | word | cause        |
         |---------|------|--------------|
         | "Uses:" | lamp | unknown kind |
@@ -215,7 +215,7 @@ Feature: uses
               Then $A isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                          | word  | cause              |
         |---------------------------------------------|-------|--------------------|
         | 'on theatre: a lamp with {watts: 40} -> $C' | watts | unknown word       |
@@ -240,7 +240,7 @@ Feature: uses
               Then $R doesn't have a lamp
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at      | word | cause        |
         |---------|------|--------------|
         | "Uses:" | lamp | unknown kind |
@@ -350,7 +350,7 @@ Feature: uses
               Then 1 equals 1
         ```
       When $S is run in $F
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                          | word                  | cause              |
         |-----------------------------|-----------------------|--------------------|
         | /words/torch.yaml           | /words/torch.yaml     | unknown vocabulary |
@@ -390,7 +390,7 @@ Feature: uses
               Then 1 equals 1
         ```
       When $S is read in $F
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                            | word    | cause      |
         |-------------------------------|---------|------------|
         | /there/torches.yaml           | torches | taken name |

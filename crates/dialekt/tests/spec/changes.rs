@@ -20,16 +20,16 @@ pub fn changes() -> Code<()> {
         .gives("nothing", |_, _| Ok(Part::Value("".into())))
         .gives("change", |_, args| {
             let [old, new] = texts(args)?;
-            let (text, mistakes) = match change(old, new) {
+            let (text, errors) = match change(old, new) {
                 Ok(text) => (text, Vec::new()),
-                Err(mistakes) => (old.to_string(), mistakes),
+                Err(errors) => (old.to_string(), errors),
             };
-            let mistakes = mistakes
+            let errors = errors
                 .iter()
                 .map(|m| row([("at", m.at.clone()), ("cause", m.cause.to_string())]));
             Ok(Part::Value(row([
                 ("text", Value::from(text)),
-                ("errors", mistakes.collect()),
+                ("errors", errors.collect()),
             ])))
         })
 }

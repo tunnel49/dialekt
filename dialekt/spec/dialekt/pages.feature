@@ -159,11 +159,11 @@ Feature: pages
               text: str
               scenarios: str
               openspec_text: str
-              mistakes: seq(any)
+              errors: seq(any)
               results: seq(any)
               shown_values: seq(any)
               lines: seq(any)
-            calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
+            calls: add_specification(text, scenarios, openspec_text, errors, results, shown_values, lines)
             reads: read_specification(specification, field)
           - name: folder
             means: Files and links by their paths, in a folder of their own.
@@ -180,10 +180,10 @@ Feature: pages
             means: Gives the first flaw of each.
             calls: read_pages(pages)
           - sentence: <specification> is read
-            means: Its mistakes are found, and nothing runs.
+            means: Its errors are found, and nothing runs.
             calls: check(specification)
           - sentence: <specification> is run
-            means: Its scenarios run, if there is no mistake in it.
+            means: Its scenarios run, if there is no error in it.
             calls: run(specification)
           - sentence: <specification> is read in <folder>
             means: It is read, and paths begin at the root of the folder, or at the folder itself if it has none.
@@ -204,7 +204,7 @@ Feature: pages
             means: dialekt can use it.
             calls: check_sound(vocabulary, is)
           - sentence: <specification> <is> refused
-            means: It has a mistake.
+            means: It has an error.
             calls: check_refused(specification, is)
           - sentence: <specification> <passes>
             means: All its scenarios pass.
@@ -263,7 +263,7 @@ Feature: pages
               And $A is brighter than 0.2
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                      | word  | cause        |
         |-------------------------|-------|--------------|
         | $A is turned to "half"  | half  | wrong kind   |
@@ -375,7 +375,7 @@ Feature: pages
               And $A.watts equals 40
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word     | cause        |
         |--------------------|----------|--------------|
         | a signal           | signal   | unknown word |
@@ -415,7 +415,7 @@ Feature: pages
           - sentence: a bill is copied from
             takes: copied:map(any)
             gives: bill
-            means: Gives the map as it is, also if it isn't a bill. It stands for code with a mistake in it.
+            means: Gives the map as it is, also if it isn't a bill. It stands for code with an error in it.
             calls: copy_bill(copied)
         ```
 
@@ -500,7 +500,7 @@ Feature: pages
               And $bill.lines[0].lamp.length equals 4
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                    | word                         | cause        |
         |---------------------------------------|------------------------------|--------------|
         | "the lamps are billed for: -> $other" | prise                        | unknown word |
@@ -639,7 +639,7 @@ Feature: pages
               Then $result[0].color equals "white"
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                | word               | cause      |
         |-----------------------------------|--------------------|------------|
         | "labels are made for:"            | "40"               | wrong kind |

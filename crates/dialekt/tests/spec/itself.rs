@@ -6,8 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dialekt::{
-    Code, Data, Flaw, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, check, check_in, root, run, run_in,
-    texts,
+    Code, Data, Error, Flaw, Module, Outcome, Part, Scene, Stop, Vocabulary, check, check_in, root, run, run_in, texts,
 };
 use yaml_serde::{Mapping, Value};
 
@@ -15,7 +14,7 @@ use crate::lamps::lamps;
 
 const PAGE: &str = include_str!("../../../../dialekt/dsl/dialekt.yaml");
 
-/// The functions that `dialekt v0` calls: about specifications, vocabularies, mistakes and results.
+/// The functions that `dialekt v0` calls: about specifications, vocabularies, errors and results.
 pub fn itself() -> Code<Desk> {
     Code::new(PAGE, Desk::default)
         .introduces("add_vocabulary", |desk, args| {
@@ -28,7 +27,7 @@ pub fn itself() -> Code<Desk> {
                     "text",
                     "scenarios",
                     "openspec_text",
-                    "mistakes",
+                    "errors",
                     "results",
                     "shown_values",
                     "lines",
@@ -56,7 +55,7 @@ pub fn itself() -> Code<Desk> {
             Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok() == args[1].so()?)
         })
         .checks("check_refused", |desk, args| {
-            Ok(desk.paper(&args[0])?.mistakes()?.is_empty() != args[1].so()?)
+            Ok(desk.paper(&args[0])?.errors()?.is_empty() != args[1].so()?)
         })
         .checks("check_passing", |desk, args| {
             let outcomes = desk.paper(&args[0])?.outcomes()?;
@@ -85,7 +84,7 @@ impl Module for Introduced {
 #[derive(Default)]
 struct Paper {
     given: BTreeMap<&'static str, Value>,
-    mistakes: Option<Vec<Mistake>>,
+    errors: Option<Vec<Error>>,
     outcomes: Option<Vec<Outcome>>,
 }
 
@@ -215,8 +214,8 @@ impl Desk {
                 None => run(&modules, &text),
             };
             match ran {
-                Ok(outcomes) => (paper.mistakes, paper.outcomes) = (Some(Vec::new()), Some(outcomes)),
-                Err(mistakes) => paper.mistakes = Some(mistakes),
+                Ok(outcomes) => (paper.errors, paper.outcomes) = (Some(Vec::new()), Some(outcomes)),
+                Err(errors) => paper.errors = Some(errors),
             }
         } else {
             let there: Vec<Vocabulary> = modules.iter().flat_map(|m| m.vocabularies()).collect();
@@ -224,7 +223,7 @@ impl Desk {
                 Some(root) => check_in(root, &there, &text),
                 None => check(&there, &text),
             };
-            paper.mistakes = Some(read.err().unwrap_or_default());
+            paper.errors = Some(read.err().unwrap_or_default());
         }
         Ok(())
     }
@@ -235,7 +234,7 @@ impl Desk {
         };
         let paper = self.paper(thing)?;
         // One that is refused runs none.
-        paper.mistakes()?;
+        paper.errors()?;
         let steps: usize = paper.outcomes.iter().flatten().map(|o| o.steps).sum();
         Ok(wanted.as_u64() == Some(steps as u64))
     }
@@ -256,17 +255,17 @@ impl Desk {
         let paper = self.paper(&args[0])?;
         let number = |line: usize| Value::from(line as u64);
         let rows: Vec<Value> = match field {
-            "mistakes" => {
-                let columns = |m: &Mistake| {
+            "errors" => {
+                let columns = |m: &Error| {
                     [
                         ("at", text(&m.at)),
                         ("word", text(&m.word)),
                         ("cause", m.cause.to_string().into()),
                     ]
                 };
-                paper.mistakes()?.iter().map(|m| row(columns(m))).collect()
+                paper.errors()?.iter().map(|m| row(columns(m))).collect()
             }
-            "lines" if !paper.mistakes()?.is_empty() => paper.mistakes()?.iter().map(|m| number(m.line)).collect(),
+            "lines" if !paper.errors()?.is_empty() => paper.errors()?.iter().map(|m| number(m.line)).collect(),
             "lines" => paper
                 .outcomes()?
                 .iter()
@@ -365,8 +364,8 @@ impl Paper {
         Ok(vocabulary)
     }
 
-    fn mistakes(&self) -> Result<&[Mistake], String> {
-        self.mistakes.as_deref().ok_or("nobody has read it".to_string())
+    fn errors(&self) -> Result<&[Error], String> {
+        self.errors.as_deref().ok_or("nobody has read it".to_string())
     }
 
     fn outcomes(&self) -> Result<&[Outcome], String> {

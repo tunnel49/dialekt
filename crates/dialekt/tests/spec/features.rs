@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use dialekt::{Code, Part, texts};
-use gherkin::{Feature, Mistake, Step, parse};
+use gherkin::{Error, Feature, Step, parse};
 use yaml_serde::{Mapping, Value};
 
 #[path = "../../../gherkin/tests/cucumber/compare.rs"]
@@ -17,7 +17,7 @@ pub fn features() -> Code<()> {
             let [text] = texts(args)?;
             Ok(Part::Value(match parse(text) {
                 Ok(feature) => read(&feature),
-                Err(mistakes) => refused(&mistakes),
+                Err(errors) => refused(&errors),
             }))
         })
         .gives("read_each", |_, args| {
@@ -25,8 +25,8 @@ pub fn features() -> Code<()> {
                 return Err("these aren't texts under names".to_string());
             };
             let lines = all.iter().map(|(name, text)| {
-                let mistakes = parse(text.as_str().unwrap_or_default()).err().unwrap_or_default();
-                (name.clone(), lines(&mistakes))
+                let errors = parse(text.as_str().unwrap_or_default()).err().unwrap_or_default();
+                (name.clone(), lines(&errors))
             });
             Ok(Part::Value(Value::Mapping(lines.collect())))
         })
@@ -44,10 +44,10 @@ pub fn features() -> Code<()> {
             let [Part::Value(line), Part::Value(reading), Part::Value(words)] = args else {
                 return Err("this isn't a line, what was read and the words".to_string());
             };
-            let mistakes = reading["mistakes"].as_sequence().ok_or("nothing is refused")?;
+            let errors = reading["errors"].as_sequence().ok_or("nothing is refused")?;
             let words = words.as_str().unwrap_or_default();
             let fits = |m: &Value| m["line"] == *line && m["why"].as_str().is_some_and(|why| why.contains(words));
-            Ok(mistakes.iter().any(fits))
+            Ok(errors.iter().any(fits))
         })
 }
 
@@ -89,18 +89,18 @@ fn read(feature: &Feature) -> Value {
     row(all)
 }
 
-fn refused(mistakes: &[Mistake]) -> Value {
-    let all = mistakes
+fn refused(errors: &[Error]) -> Value {
+    let all = errors
         .iter()
         .map(|m| row([("line", m.line.into()), ("why", m.why.as_str().into())]));
     row([
-        ("wrong_lines", lines(mistakes)),
-        ("mistakes", all.collect::<Vec<_>>().into()),
+        ("wrong_lines", lines(errors)),
+        ("errors", all.collect::<Vec<_>>().into()),
     ])
 }
 
-fn lines(mistakes: &[Mistake]) -> Value {
-    mistakes.iter().map(|m| m.line).collect::<Vec<_>>().into()
+fn lines(errors: &[Error]) -> Value {
+    errors.iter().map(|m| m.line).collect::<Vec<_>>().into()
 }
 
 fn row(columns: impl IntoIterator<Item = (&'static str, Value)>) -> Value {

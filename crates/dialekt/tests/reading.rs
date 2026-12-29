@@ -1,6 +1,6 @@
 //! Small ways to go wrong when a specification is read, beside those in dialekt's own specification.
 
-use dialekt::{Cause, Data, Mistake, Module, Vocabulary, check, run};
+use dialekt::{Cause, Data, Error, Module, Vocabulary, check, run};
 
 mod short;
 
@@ -16,16 +16,16 @@ fn lamps() -> Vocabulary {
     }
 }
 
-fn mistakes(text: &str) -> Vec<Mistake> {
+fn errors(text: &str) -> Vec<Error> {
     let there = [Data.vocabularies(), vec![lamps()]].concat();
     check(&there, text).err().unwrap_or_default()
 }
 
 fn told(text: &str) -> Vec<(usize, Cause)> {
-    mistakes(text).iter().map(|m| (m.line, m.cause)).collect()
+    errors(text).iter().map(|m| (m.line, m.cause)).collect()
 }
 
-/// The mistakes in these steps, which begin on line 6.
+/// The errors in these steps, which begin on line 6.
 fn steps(steps: &str) -> Vec<(usize, Cause)> {
     told(&format!(
         "Feature: x\nUses:\n  data v0\n  lamps v0\n\nScenario: y\n{steps}"
@@ -61,19 +61,19 @@ fn what_json_cant_hold() {
     }
 }
 
-/// The word and the reason of the only mistake in this step.
+/// The word and the reason of the only error in this step.
 fn why(step: &str) -> (String, String) {
     let text = format!(
         "Feature: x\nUses:\n  data v0\n  lamps v0\n\nScenario: y\nGiven a lamp -> $A\nWhen {step}\nThen $A is lit"
     );
-    let mut mistakes = mistakes(&text);
-    assert_eq!(mistakes.len(), 1, "{step}: {mistakes:?}");
-    let mistake = mistakes.remove(0);
-    (mistake.word, mistake.why)
+    let mut errors = errors(&text);
+    assert_eq!(errors.len(), 1, "{step}: {errors:?}");
+    let error = errors.remove(0);
+    (error.word, error.why)
 }
 
 #[test]
-fn a_mistake_names_its_word_and_says_what_could_stand_there() {
+fn an_error_names_its_word_and_says_what_could_stand_there() {
     let told = |word: &str, why: &str| (word.to_string(), why.to_string());
     assert_eq!(why("$A is litt"), told("litt", "after \"$A is\" expected empty or lit"));
     assert_eq!(
@@ -94,10 +94,10 @@ fn a_mistake_names_its_word_and_says_what_could_stand_there() {
 }
 
 #[test]
-fn a_mistake_is_shown_on_one_line() {
-    let mistake = mistakes("Feature: x\nUses:\n  data v9").remove(0);
+fn an_error_is_shown_on_one_line() {
+    let error = errors("Feature: x\nUses:\n  data v9").remove(0);
     let shown = "line 3: data v9: unknown vocabulary: there is no vocabulary data v9";
-    assert_eq!(mistake.to_string(), shown);
+    assert_eq!(error.to_string(), shown);
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn quotes_and_brackets_inside_a_map() {
 }
 
 #[test]
-fn a_mistake_doesnt_make_the_result_unknown() {
+fn an_error_doesnt_make_the_result_unknown() {
     let after = |step: &str| steps(&format!("Given 1 equals 1\n{step}\nThen $result is lit"));
     assert_eq!(after("And 2 equals 2"), [(3, Cause::UnknownName)]);
     assert_eq!(after("And a lamp with {colour: red}"), [(2, Cause::UnknownWord)]);

@@ -69,7 +69,7 @@ Feature: results
             Then $result is lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                          | word    | cause        |
         |-----------------------------|---------|--------------|
         | $result equals "Desk"       | $result | unknown name |
@@ -149,7 +149,7 @@ Feature: results
             Then $A isn't lit
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at              | word | cause            |
         |-----------------|------|------------------|
         | "a lamp -> $A:" |      | unreadable block |
@@ -179,7 +179,7 @@ Feature: results
             Then $result isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                 | word    | cause        |
         |------------------------------------|---------|--------------|
         | $A is switched on -> $x            | ->      | unknown word |
@@ -309,7 +309,7 @@ Feature: results
               When a lamp -> $C.front
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                            | word             | cause        |
         |-------------------------------|------------------|--------------|
         | $A.color equals "red"         | $A.color         | wrong kind   |
@@ -391,7 +391,7 @@ Feature: results
             When a lamp with {label: $A.timer[-1]}
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                  | word     | cause            |
         |-------------------------------------|----------|------------------|
         | "$A.timer[*] equals 1"              | "[*]"    | unknown word     |

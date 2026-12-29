@@ -167,7 +167,7 @@ Feature: runs
     dialekt SHALL run the scenarios in an OpenSpec `spec.md` as it runs those of a feature. The list under `Uses:`
     stands in its Purpose, a requirement is a rule, a bullet that begins with a bold keyword is a step, and a code block
     or a table under it belongs to that step. Below the Purpose, a heading of another form and a step outside a scenario
-    are refused. A mistake or a failure names its line in the `spec.md`.
+    are refused. An error or a failure names its line in the `spec.md`.
 
     # From OpenSpec: dialekt / The scenarios of every requirement are run
     @task_3
@@ -253,7 +253,7 @@ Feature: runs
           A lamp SHALL be dark.
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                           | word | cause      |
         |----------------------------------------------|------|------------|
         | "- **THEN** a step above the first scenario" |      | stray line |
