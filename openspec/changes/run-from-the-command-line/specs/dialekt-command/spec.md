@@ -54,7 +54,7 @@ page of a vocabulary. The status is 0 only if every scenario passes, and the las
 line of the output says how many do.
 
 #### Scenario: Every scenario passes
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     lamps.feature: |
@@ -86,7 +86,7 @@ line of the output says how many do.
 - **AND** $r.errors equals ""
 
 #### Scenario: A specification that needs no testbed
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     sums.feature: |
@@ -107,7 +107,7 @@ scenario, the step and the reason, with the values in the step if it wasn't so. 
 status is 1.
 
 #### Scenario: Two of three are stopped
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     lamps.feature: |
@@ -147,7 +147,7 @@ read or has a mistake, or if the testbed doesn't have exactly the functions that
 the errors have every reason, and there is no output.
 
 #### Scenario: Mistakes in two specifications
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     dark.feature: |
@@ -187,7 +187,7 @@ the errors have every reason, and there is no output.
   ````
 
 #### Scenario: A testbed with other words
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     words/doors.yaml: |
@@ -223,7 +223,7 @@ has ended. If it ends before it gave an address, nothing runs. If it ends badly 
 scenario passes.
 
 #### Scenario: Testbeds that don't start
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     sums.feature: |
@@ -245,7 +245,7 @@ scenario passes.
 - **AND** $nothing.errors equals "the testbed doesn't start: ./nothing: No such file or directory (os error 2)"
 
 #### Scenario: A testbed that ends badly
-- **GIVEN** a folder -> $F:
+- **GIVEN** a folder: -> $F
   ````
   files:
     dark.feature: |

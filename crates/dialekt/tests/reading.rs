@@ -103,19 +103,21 @@ fn a_mistake_is_shown_on_one_line() {
 #[test]
 fn a_block_belongs_to_the_end_of_its_step() {
     let block = "\n```\ntexts: [1]\n```\nThen 1 equals 1";
-    for step in ["Given a lamp:", "Given a lamp -> $A:"] {
+    for step in ["Given a lamp:", "Given a lamp: -> $A"] {
         assert_eq!(steps(&format!("{step}{block}")), [], "{step}");
     }
     for step in [
         "Given a lamp with texts:",
         "Given a lamp with {label: a}:",
-        "Given a lamp with {label: a} -> $A:",
+        "Given a lamp with {label: a}: -> $A",
     ] {
         assert_eq!(steps(&format!("{step}{block}")), [(1, Cause::UnknownWord)], "{step}");
     }
-    // Without a colon at its end, a step has no block.
-    let told = steps(&format!("Given a lamp: -> $A{block}"));
-    assert_eq!(told, [(1, Cause::UnreadableBlock)]);
+    // A step without a colon has no block, and the colon stands before the arrow.
+    for step in ["Given a lamp -> $A", "Given a lamp -> $A:"] {
+        let told = steps(&format!("{step}{block}"));
+        assert_eq!(told, [(1, Cause::UnreadableBlock)], "{step}");
+    }
 }
 
 #[test]

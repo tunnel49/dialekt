@@ -133,7 +133,7 @@ asked for there.
         lamps v0
 
       Scenario: a timer
-        Given a lamp -> $A:
+        Given a lamp: -> $A
           ```
           label: "40"
           timer:
@@ -220,7 +220,7 @@ An answer SHALL be a JSON object that holds what the question asks for and nothi
 else is an error, never a yes, a no or an empty list. An `error` is one whatever the status, and its text is shown.
 
 #### Scenario: Replies that are answers
-- **WHEN** each reply is tried -> $outcomes:
+- **WHEN** each reply is tried: -> $outcomes
   | to                     | status | text                           |
   |------------------------|--------|--------------------------------|
   | $A is lit              | 200    | '{"so": true}'                 |
@@ -250,7 +250,7 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
   ````
 
 #### Scenario: Replies that aren't
-- **WHEN** each reply is tried -> $outcomes:
+- **WHEN** each reply is tried: -> $outcomes
   | to                     | status | text                                 |
   |------------------------|--------|--------------------------------------|
   | $A isn't lit           | null   | null                                 |
@@ -292,7 +292,7 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
   ````
 
 #### Scenario: Nothing is taken for done
-- **WHEN** each reply is tried -> $outcomes:
+- **WHEN** each reply is tried: -> $outcomes
   | to                | status | text              |
   |-------------------|--------|-------------------|
   | $A is switched on | 200    | ""                |
@@ -314,7 +314,7 @@ else is an error, never a yes, a no or an empty list. An `error` is one whatever
   ````
 
 #### Scenario: Another result than the vocabulary says
-- **WHEN** each reply is tried -> $outcomes:
+- **WHEN** each reply is tried: -> $outcomes
   | to                      | status | text              |
   |-------------------------|--------|-------------------|
   | the label of $A is read | 200    | '{"done": true}'  |
@@ -336,7 +336,7 @@ calls one that isn't there, or one there isn't called, nothing runs and every di
 the testbed has is left alone.
 
 #### Scenario: A testbed with other words
-- **GIVEN** a testbed -> $T:
+- **GIVEN** a testbed: -> $T
   ````
   words:
     lamps v0: [add_lamp, read_lamp, switch_on, lose, read_label, is_bright]
