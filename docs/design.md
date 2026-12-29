@@ -38,9 +38,8 @@ language. The rest differs:
 |---|---|---|---|
 | dialekt is | the crate itself | the package in `go/`, with the WebAssembly file inside | the WebAssembly file, as there is no package yet |
 | The features are found by | the repository's test file | the package | the repository's test file |
-| A path in a specification begins at | the git root, or a root that the test file gives | the nearest folder with `dialekt/spec/` | what the test file makes of it |
 
-So in Rust and Go, a path means the same only when `dialekt/` is in the git root.
+A path in a specification begins at the git root, whatever the language, so the same specification runs in all of them.
 
 ## Where the code answers
 
@@ -106,11 +105,14 @@ the tests.
 upwards, and runs each scenario as a subtest. A subtest's name begins with the scenario's tags, so Go's own `-run` picks
 a Task. A Task that no scenario names is an error here too.
 
+Where there is no git root, Rust asks for a root, but `go test` has no place to give one. So for the package, paths then
+begin at the folder that has `dialekt/spec/`.
+
 [wazero](https://github.com/tetratelabs/wazero) runs the file, and is the only package that this one needs. What it
 compiles is kept in the user's cache folder, since that takes a third of a second.
 
 Go runs a test again only when something changed that it read in its own module. So the package refuses specifications
-outside the module, unless `-count=1` turns that cache off.
+and language files outside the module, unless `-count=1` turns that cache off.
 
 `go/dialekt.wasm` is ignored by git, so the package can't be fetched from `main`. ci builds the file before it tests the
 package.

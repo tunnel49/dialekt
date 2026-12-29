@@ -68,8 +68,8 @@ func TestWhatStopsAScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.close()
-	const root = "testdata/lamps"
-	all, err := m.scenarios(root, "dialekt/spec/lamps/lamps.feature")
+	at := layout{folder: "testdata/lamps", root: ".."}
+	all, err := m.scenarios(at.folder, "dialekt/spec/lamps/lamps.feature")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,14 +86,14 @@ func TestWhatStopsAScenario(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			languages := lamps(t)()
 			languages["lamps v0"]["check_lit"] = func([]any) (Answer, error) { return c.answer, c.err }
-			err := m.run(root, all[1], languages)
+			err := m.run(at, all[1], languages)
 			if err == nil || !strings.Contains(err.Error(), "lamps.feature:21: ") || !strings.Contains(err.Error(), c.why) {
 				t.Errorf("got %v, and not %q", err, c.why)
 			}
 		})
 	}
-	all[0].text = strings.ReplaceAll(all[0].text, "/dialekt/dsl/lamps.yaml", "/dialekt/dsl/lost.yaml")
-	if err := m.run(root, all[0], nil); err == nil || !strings.Contains(err.Error(), "lamps.feature:4: ") {
+	all[0].text = strings.ReplaceAll(all[0].text, "dsl/lamps.yaml", "dsl/lost.yaml")
+	if err := m.run(at, all[0], nil); err == nil || !strings.Contains(err.Error(), "lamps.feature:4: ") {
 		t.Errorf("a file that isn't there: %v", err)
 	}
 }

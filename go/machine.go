@@ -123,8 +123,8 @@ func (m *machine) call(function string, args ...uint64) (uint64, error) {
 }
 
 // scenarios gives those of one feature, or its errors as one.
-func (m *machine) scenarios(root, file string) ([]scenario, error) {
-	text, err := read(root, file)
+func (m *machine) scenarios(folder, file string) ([]scenario, error) {
+	text, err := read(folder, file)
 	if err != nil {
 		return nil, err
 	}
@@ -139,10 +139,10 @@ func (m *machine) scenarios(root, file string) ([]scenario, error) {
 }
 
 // run answers dialekt's questions until the scenario is over. If it doesn't pass, the error says where and why.
-func (m *machine) run(root string, s scenario, languages Languages) error {
+func (m *machine) run(at layout, s scenario, languages Languages) error {
 	r, err := m.tell(object{"run": s.text, "scenario": s.Line})
 	for err == nil && r.Run != 0 {
-		r, err = m.tell(object{"continue": r.Run, "answer": answer(root, r, languages)})
+		r, err = m.tell(object{"continue": r.Run, "answer": answer(at, r, languages)})
 	}
 	switch {
 	case err != nil:
@@ -164,8 +164,8 @@ func wrong(file string, places []place) error {
 }
 
 // answer finds the answer to a question. What can't be sent as JSON is an error too.
-func answer(root string, r reply, languages Languages) json.RawMessage {
-	found, err := find(root, r, languages)
+func answer(at layout, r reply, languages Languages) json.RawMessage {
+	found, err := find(at, r, languages)
 	if err == nil {
 		var text []byte
 		if text, err = json.Marshal(found); err == nil {
@@ -176,9 +176,12 @@ func answer(root string, r reply, languages Languages) json.RawMessage {
 	return text
 }
 
-func find(root string, r reply, languages Languages) (any, error) {
+func find(at layout, r reply, languages Languages) (any, error) {
 	if r.Ask == nil {
-		text, err := read(root, r.Read)
+		if err := at.follows(filepath.Join(at.root, r.Read)); err != nil {
+			return nil, err
+		}
+		text, err := read(at.root, r.Read)
 		return object{"text": text}, err
 	}
 	switch body := r.Ask.Body; {

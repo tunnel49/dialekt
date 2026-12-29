@@ -51,3 +51,26 @@ Feature: go
       Given a repository whose tests have passed and are in Go's cache
       When a feature is changed, or a new one is added
       Then the next `go test` runs them again
+
+  Rule: A path begins at the git root
+    A language file in the repository is named by its path from the git root, as in every language. Where there is no git
+    root, such as in an unpacked archive, a path SHALL begin at the folder that has `dialekt/spec/`. A file outside the
+    Go module is refused, unless `-count=1` is given, since Go's cache would hide its changes.
+
+    @task_86
+    Scenario: Specifications in a folder of the repository
+      Given a git repository with the folder `tally/dialekt/`, and a specification there that names `/tally/dialekt/dsl/tally.yaml`
+      When `go test` runs in `tally/`
+      Then the specification passes
+
+    @task_86
+    Scenario: A copy without git
+      Given a folder without a git root, and a specification in its `dialekt/spec/` that names `/dialekt/dsl/tally.yaml`
+      When `go test` runs
+      Then the specification passes
+
+    @task_86
+    Scenario: A language file outside the Go module
+      Given a specification that names a language file in the git repository, but outside the Go module
+      When `go test` runs
+      Then the test fails, and says that `-count=1` helps
