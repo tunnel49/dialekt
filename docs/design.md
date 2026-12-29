@@ -9,7 +9,7 @@ in the [decision records](decisions/README.md).
 ## The parts
 
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
-specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
+specification, finds its errors and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
 file inside, and `release/` releases it. `crates/dialekt-command` is empty: there is no command to start yet.
 
@@ -69,15 +69,15 @@ no area, since several can use it.
 ## Tags
 
 A scenario names the Task that last changed what it says, such as `@task_55`, so whoever reads it can find the
-reasoning. A Task that only rewrites the form keeps the tag that is there. Not every scenario has a tag yet. `@slow`
-marks a scenario that takes long. dialekt itself gives no tag a meaning.
+reasoning. A Task that only rewrites the form keeps the tag that is there. `@slow` marks a scenario that takes long.
+dialekt itself gives no tag a meaning.
 
 ## One test for each scenario
 
 `cargo test --test spec` runs dialekt's own specifications, each scenario as a test. The ordinary tests are apart from
 them. `task_55` behind the command runs one Task's scenarios, and a Task that no scenario names is an error, so that a
-run of nothing never passes. A feature that no test would run is an error too. The scenarios of `gherkin`,
-`embedded` and `go` are prose with ordinary tests, until a language has their sentences.
+run of nothing never passes. A feature that no test would run is an error too. The scenarios of `embedded` and `go` are
+prose with ordinary tests, until a language has their sentences.
 
 ## Changing a specification
 
@@ -146,9 +146,10 @@ runs its specification. The file is the one that ci's tests used. A failure leav
 up for it. Every pull request makes such a trial too.
 
 Releases run one after the other, and a commit that is in a release already gets none. A version can't be taken back,
-since Go's public proxy keeps it, so a mistake is corrected by the next one.
+since Go's public proxy keeps it, so what is wrong in one is corrected by the next.
 
 ## OpenSpec
 
-`openspec/specs/` has the same specifications in OpenSpec's form, and both are run. A scenario that is changed is taken
-out there. [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.
+`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. Of the old
+scenarios only those about testbeds are still run, since the others are in words that the languages no longer have.
+[dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.

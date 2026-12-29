@@ -68,7 +68,7 @@ func TestWhatStopsAScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.close()
-	at := place{folder: "testdata/lamps", root: ".."}
+	at := layout{folder: "testdata/lamps", root: ".."}
 	all, err := m.scenarios(at.folder, "dialekt/spec/lamps/lamps.feature")
 	if err != nil {
 		t.Fatal(err)

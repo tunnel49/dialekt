@@ -6,8 +6,8 @@ Feature: changes
   one that replaces the one with the same name, and `x` for one that goes away. The marks stand only in a change, and
   never in a specification.
 
-  A specification that is changed gives a new text, or mistakes and no text. Each mistake says at which line of the
-  change it is, and one of these causes:
+  A change always gives the text of the specification afterwards and the errors in the change. With an error, the text
+  is the original one. Each error says at which line of the change it is, and one of these causes:
 
   - already there: something with a `+` is in the specification already.
   - not there: the specification doesn't have what is replaced, taken away or only named.
@@ -21,36 +21,44 @@ Feature: changes
 
   Rule: The vocabulary of changes
     The scenarios of this specification SHALL use one vocabulary beside the one for data. A specification in them is
-    only a text, and nothing in it runs. A change gives the new text, or the mistakes with the line that each of them is
-    at.
+    only a text, and nothing in it runs. A change always gives two things: the text of the specification afterwards, and
+    the errors in the change, each with its line.
 
     # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
+    @task_93
     Scenario: The vocabulary that these scenarios are written in
-      When the vocabulary "changes v0" is read -> $v
-      Then $v equals:
+      When the vocabulary "changes v0" is read
+      Then $result equals:
         ```
         language: changes
         version: v0
-        about: What a Task changes in a specification.
+        about: What a Task changes in a specification. A specification and a change are texts here, and nobody runs them.
         values:
-          - name: changed
-            means: The new text, or why there is none.
-            fields: {text: str, mistakes: seq(any)}
-        kinds:
-          - name: specification
-            means: The text of a specification, which nobody runs here.
-            fields: {text: str}
-            calls: add_specification(text)
+          - name: error
+            means: The line of the change that is wrong, and the cause.
+            fields: {at: str, cause: str}
+          - name: outcome
+            means: The specification afterwards, and the errors in the change. With an error, the text is the original one.
+            fields: {text: str, errors: seq(error)}
         actions:
+          - sentence: this specification
+            takes: str
+            gives: str
+            means: Gives the text as it stands there.
+            calls: same(str)
+          - sentence: there is no specification yet
+            gives: str
+            means: Gives an empty text.
+            calls: nothing()
+          - sentence: <specification:str> is changed by
+            takes: change:str
+            gives: outcome
+            means: The change is put into the specification, unless there is an error in it.
+            calls: change(specification, change)
           - sentence: the vocabulary <str> is read
             gives: map(any)
             means: Gives its page.
             calls: read_page(str)
-          - sentence: <specification> is changed by
-            takes: change:str
-            gives: changed
-            means: The change is put into the specification.
-            calls: change(specification, change)
         ```
 
   Rule: A mark says what happens to a rule or a scenario
@@ -60,10 +68,11 @@ Feature: changes
     own marks. A rule that goes away takes its scenarios with it.
 
     # From OpenSpec: changes-in-a-task / One of each
+    @task_29
     Scenario: One of each
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           Feature: lamps
             Uses:
               lamps v0
@@ -85,7 +94,7 @@ Feature: changes
                 When $A is switched on
                 Then $B isn't lit
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -104,7 +113,7 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           Feature: lamps
@@ -128,12 +137,14 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
+      And $result.errors is empty
 
     # From OpenSpec: changes-in-a-task / One rule goes away, and another gets a new text
+    @task_29
     Scenario: One rule goes away, and another gets a new text
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           Feature: lamps
 
             Rule: A lamp has a label
@@ -149,7 +160,7 @@ Feature: changes
                 Given a lamp with {price: 9} -> $A
                 Then $A.price equals 9
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -159,7 +170,7 @@ Feature: changes
 
             x Rule: A lamp has a price
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           Feature: lamps
@@ -171,6 +182,7 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
+      And $result.errors is empty
 
   @task_55
   Rule: What a change doesn't mention stays as it was
@@ -180,10 +192,11 @@ Feature: changes
     change is indented.
 
     # From OpenSpec: changes-in-a-task / Comments, spaces and another indentation
+    @task_29
     Scenario: Comments, spaces and another indentation
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           # Kept by the lighting team.
           Feature: lamps
 
@@ -201,7 +214,7 @@ Feature: changes
                       Given a lamp with {price: 9} -> $A
                       Then $A.price equals 9
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -214,7 +227,7 @@ Feature: changes
                   """
                 Then $result.label equals ""
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           # Kept by the lighting team.
@@ -242,12 +255,13 @@ Feature: changes
                       Given a lamp with {price: 9} -> $A
                       Then $A.price equals 9
         ```
+      And $result.errors is empty
 
     @task_55
     Scenario: A tag goes with its scenario
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           Feature: lamps
 
             Scenario: a new lamp
@@ -260,7 +274,7 @@ Feature: changes
               And a lamp -> $B
               Then $B isn't lit
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -272,7 +286,7 @@ Feature: changes
 
             x Scenario: two lamps
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           Feature: lamps
@@ -282,17 +296,20 @@ Feature: changes
               Given a lamp with {watts: 40} -> $A
               Then $A isn't lit
         ```
+      And $result.errors is empty
 
   Rule: A change that doesn't fit changes nothing
-    A change SHALL give either a new text or mistakes, never both. Every mark that doesn't fit the specification is
-    told, and so is every line that a change can't hold. Only a rule or a scenario has a mark. What else stands above
-    the scenarios, such as the list of vocabularies, can be repeated from the specification, but not changed.
+    A change with an error in it SHALL leave the specification as it was, and nothing of the change is put in. Every
+    error is told: each mark that doesn't fit the specification, and each line that a change can't hold. Only a rule or a
+    scenario has a mark. What else stands above the scenarios, such as the list of vocabularies, can be repeated from the
+    specification, but not changed.
 
     # From OpenSpec: changes-in-a-task / Marks that don't fit
+    @task_29
     Scenario: Marks that don't fit
-      Given a specification: -> $S
+      Given this specification: -> $original
         ```
-        text: |
+        |
           Feature: lamps
 
             Rule: A lamp has a label
@@ -311,7 +328,7 @@ Feature: changes
                 Given a lamp with {price: 9} -> $A
                 Then $A.price equals 9
         ```
-      When $S is changed by: -> $new
+      When $original is changed by:
         ```
         |
           Feature: lamps
@@ -336,24 +353,25 @@ Feature: changes
 
             Rule: A lamp has a room
         ```
-      Then $new equals:
+      Then $result.text equals $original
+      And $result.errors equals:
         ```
-        mistakes:
-          - {at: "Scenario: the label it was given", cause: no mark}
-          - {at: "+ Scenario: no label", cause: already there}
-          - {at: "~ Scenario: a long label", cause: not there}
-          - {at: "x Scenario: a short label", cause: not there}
-          - {at: "+ Scenario: two labels", cause: taken name}
-          - {at: "+ Rule: A lamp has a price", cause: already there}
-          - {at: "x Rule: A lamp has a colour", cause: not there}
-          - {at: "Rule: A lamp has a room", cause: not there}
+        - {at: "Scenario: the label it was given", cause: no mark}
+        - {at: "+ Scenario: no label", cause: already there}
+        - {at: "~ Scenario: a long label", cause: not there}
+        - {at: "x Scenario: a short label", cause: not there}
+        - {at: "+ Scenario: two labels", cause: taken name}
+        - {at: "+ Rule: A lamp has a price", cause: already there}
+        - {at: "x Rule: A lamp has a colour", cause: not there}
+        - {at: "Rule: A lamp has a room", cause: not there}
         ```
 
     # From OpenSpec: changes-in-a-task / Lines that a change can't hold
+    @task_29
     Scenario: Lines that a change can't hold
-      Given a specification: -> $S
+      Given this specification: -> $original
         ```
-        text: |
+        |
           Feature: lamps
             Uses:
               lamps v0
@@ -364,7 +382,7 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
-      When $S is changed by: -> $new
+      When $original is changed by:
         ```
         |
           Feature: lamps
@@ -378,30 +396,33 @@ Feature: changes
               x Scenario: the label it was given
                 Given a lamp with {label: hall} -> $A
         ```
-      Then $new.mistakes equals:
+      Then $result.text equals $original
+      And $result.errors equals:
         | at                                        | cause      |
         | "rooms v0"                                | not there  |
         | "The label is a text."                    | not there  |
         | "Given a lamp with {label: hall} -> $A"   | stray line |
 
     # From OpenSpec: changes-in-a-task / Another specification
+    @task_29
     Scenario: Another specification
-      Given a specification: -> $S
+      Given this specification: -> $original
         ```
-        text: |
+        |
           Feature: lamps
 
             Scenario: a new lamp
               Given a lamp -> $A
               Then $A isn't lit
         ```
-      When $S is changed by: -> $new
+      When $original is changed by:
         ```
         |
           Feature: rooms
 
             x Scenario: a new lamp
         ```
-      Then $new.mistakes equals:
+      Then $result.text equals $original
+      And $result.errors equals:
         | at               | cause     |
         | "Feature: rooms" | not there |

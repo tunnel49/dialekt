@@ -5,13 +5,10 @@ use yaml_serde::{Mapping, Value};
 
 const PAGE: &str = include_str!("../../../../dialekt/dsl/changes.yaml");
 
-/// The functions that `changes v0` calls. A specification is known by its place in the list.
-pub fn changes() -> Code<Vec<String>> {
-    Code::new(PAGE, Vec::new)
-        .introduces("add_specification", |all: &mut Vec<String>, args| {
-            all.push(args[0].text()?.to_string());
-            Ok((all.len() - 1).to_string())
-        })
+/// The functions that `changes v0` calls. Everything is a text, so nothing is kept between two steps.
+pub fn changes() -> Code<()> {
+    Code::new(PAGE, || ())
+        .gives("same", |_, args| Ok(args[0].clone()))
         .gives("read_page", |_, args| {
             let [name] = texts(args)?;
             let all = changes().vocabularies();
@@ -20,18 +17,20 @@ pub fn changes() -> Code<Vec<String>> {
                 yaml_serde::from_str(&found.text).map_err(|e| e.to_string())?,
             ))
         })
-        .gives("change", |all, args| {
-            let [at, new] = texts(args)?;
-            let old = &all[at.parse::<usize>().map_err(|e| e.to_string())?];
-            Ok(Part::Value(match change(old, new) {
-                Ok(text) => row([("text", text)]),
-                Err(all) => {
-                    let all = all
-                        .iter()
-                        .map(|m| row([("at", m.at.clone()), ("cause", m.cause.to_string())]));
-                    row([("mistakes", all.collect::<Vec<Value>>())])
-                }
-            }))
+        .gives("nothing", |_, _| Ok(Part::Value("".into())))
+        .gives("change", |_, args| {
+            let [old, new] = texts(args)?;
+            let (text, errors) = match change(old, new) {
+                Ok(text) => (text, Vec::new()),
+                Err(errors) => (old.to_string(), errors),
+            };
+            let errors = errors
+                .iter()
+                .map(|m| row([("at", m.at.clone()), ("cause", m.cause.to_string())]));
+            Ok(Part::Value(row([
+                ("text", Value::from(text)),
+                ("errors", errors.collect()),
+            ])))
         })
 }
 

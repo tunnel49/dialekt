@@ -12,6 +12,7 @@ Feature: values
     same function, which gets the value and can't tell which way it was written.
 
     # From OpenSpec: dialekt / The three ways to give a value
+    @task_18
     Scenario: The three ways to give a value
       Given a specification: -> $S
         ```
@@ -53,6 +54,7 @@ Feature: values
     "equals" comes from the data vocabulary, which gives an error when two types meet inside a seq or a map.
 
     # From OpenSpec: dialekt / Types that don't fit
+    @task_18
     Scenario: Types that don't fit
       Given a specification: -> $S
         """
@@ -89,7 +91,7 @@ Feature: values
               ```
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                | word   | cause      |
         |-----------------------------------|--------|------------|
         | 'a lamp with {watts: "40"} -> $B' | "40"   | wrong kind |
@@ -104,6 +106,7 @@ Feature: values
         | "$A.label equals:"                |        | wrong kind |
 
     # From OpenSpec: dialekt / Whole numbers and decimals
+    @task_3
     Scenario: Whole numbers and decimals
       Given a specification: -> $S
         ```
@@ -124,6 +127,7 @@ Feature: values
     can't hold, such as `.nan`, is refused.
 
     # From OpenSpec: dialekt / The same value in other forms
+    @task_15
     Scenario: The same value in other forms
       Given a specification: -> $S
         """
@@ -159,6 +163,7 @@ Feature: values
       Then $S passes
 
     # From OpenSpec: dialekt / Another value
+    @task_18
     Scenario: Another value
       Given a specification: -> $S
         """
@@ -230,11 +235,12 @@ Feature: values
         | a text where the number was | "couldn't be answered: an int can't be compared with a str" | "$B.timer equals:" |
 
     # From OpenSpec: dialekt / Blocks that can't be read
+    @task_18
     Scenario: Blocks that can't be read
       Given a specification: -> $S
         """
         scenarios: |
-          Scenario: a YAML mistake, and two documents
+          Scenario: a YAML error, and two documents
             Given a lamp -> $A
             Then $A.label equals:
               ```
@@ -271,7 +277,7 @@ Feature: values
             Then $C.label equals:
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word | cause            |
         |--------------------|------|------------------|
         | "$A.label equals:" |      | unreadable block |
@@ -283,6 +289,7 @@ Feature: values
         | "$C.label equals:" |      | unreadable block |
 
     # From OpenSpec: dialekt / A sentence with a block is another sentence
+    @task_24
     Scenario: A sentence with a block is another sentence
       Given a vocabulary: -> $V
         ```
@@ -327,7 +334,7 @@ Feature: values
                 ```
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at              | word | cause        |
         |-----------------|------|--------------|
         | $A shows "Open" | Open | unknown word |
@@ -340,6 +347,7 @@ Feature: values
     nothing.
 
     # From OpenSpec: dialekt / The list that a table stands for
+    @task_15
     Scenario: The list that a table stands for
       Given a specification: -> $S
         """
@@ -373,6 +381,7 @@ Feature: values
       Then $S passes
 
     # From OpenSpec: dialekt / Tables that can't be read
+    @task_15
     Scenario: Tables that can't be read
       Given a specification: -> $S
         ```
@@ -380,7 +389,7 @@ Feature: values
           Background:
             Given a lamp -> $A
 
-          Scenario: a YAML mistake
+          Scenario: a YAML error
             Then $A.timer equals:
               | start |
               |-------|
@@ -399,7 +408,7 @@ Feature: values
               | at dusk #2 |
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word | cause            |
         |--------------------|------|------------------|
         | "$A.timer equals:" |      | unreadable block |
@@ -414,6 +423,7 @@ Feature: values
     unknown word.
 
     # From OpenSpec: dialekt / On the line, in a block and held by a name
+    @task_18
     Scenario: On the line, in a block and held by a name
       Given a specification: -> $S
         """
@@ -468,6 +478,7 @@ Feature: values
       Then $S passes
 
     # From OpenSpec: dialekt / Maps that don't fit
+    @task_15
     Scenario: Maps that don't fit
       Given a specification: -> $S
         ```
@@ -489,7 +500,7 @@ Feature: values
             Then 1 equals 1
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                     | word   | cause            |
         |----------------------------------------|--------|------------------|
         | "a lamp with {colour: red}"            | colour | unknown word     |
@@ -509,6 +520,7 @@ Feature: values
     and a map have no such answer.
 
     # From OpenSpec: dialekt / Lists with and without elements
+    @task_19
     Scenario: Lists with and without elements
       Given a specification: -> $S
         ```
@@ -549,6 +561,7 @@ Feature: values
         | a text                              | "couldn't be answered: $B.timer[0].at is a str, and a seq belongs here"    | "$B.timer[0].at isn't empty" |
 
     # From OpenSpec: dialekt / What can't be empty
+    @task_19
     Scenario: What can't be empty
       Given a specification: -> $S
         ```
@@ -559,13 +572,14 @@ Feature: values
             And $A.label is empty
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                | word     | cause      |
         |-------------------|----------|------------|
         | $A is empty       | $A       | wrong kind |
         | $A.label is empty | $A.label | wrong kind |
 
     # From OpenSpec: dialekt / A vocabulary with the same words
+    @task_42
     Scenario: A vocabulary with the same words
       Given a vocabulary: -> $V
         ```
@@ -599,7 +613,7 @@ Feature: values
               Then $B is empty
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at      | word | cause |
         |---------|------|-------|
         | "Uses:" |      | clash |

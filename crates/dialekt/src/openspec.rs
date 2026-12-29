@@ -1,6 +1,6 @@
-//! Turns an OpenSpec spec into a feature, line by line, so that a mistake keeps its line.
+//! Turns an OpenSpec spec into a feature, line by line, so that an error keeps its line.
 
-use crate::{Cause, Mistake};
+use crate::{Cause, Error};
 
 /// Whether a text is a `spec.md`: it begins with a heading, and not with a comment above a feature.
 pub fn is_openspec(text: &str) -> bool {
@@ -29,12 +29,12 @@ struct Fence {
     line: usize,
 }
 
-pub fn to_gherkin(spec: &str) -> Result<String, Vec<Mistake>> {
-    let (mut out, mut mistakes) = (Vec::new(), Vec::new());
+pub fn to_gherkin(spec: &str) -> Result<String, Vec<Error>> {
+    let (mut out, mut errors) = (Vec::new(), Vec::new());
     let (mut place, mut purpose) = (Place::Above, false);
     let mut fence: Option<Fence> = None;
     for (i, line) in spec.lines().enumerate() {
-        let mut stray = |why: &str| mistakes.push(Mistake::new(Cause::StrayLine, "", why).on(i + 1));
+        let mut stray = |why: &str| errors.push(Error::new(Cause::StrayLine, "", why).on(i + 1));
         let text = line.trim();
         let indent = &line[..line.len() - line.trim_start().len()];
         let marks = text.chars().take_while(|c| *c == '`').count();
@@ -99,12 +99,12 @@ pub fn to_gherkin(spec: &str) -> Result<String, Vec<Mistake>> {
         });
     }
     if let Some(Fence { line, .. }) = fence {
-        mistakes.push(Mistake::new(Cause::StrayLine, "", "this block doesn't end").on(line));
+        errors.push(Error::new(Cause::StrayLine, "", "this block doesn't end").on(line));
     }
-    if mistakes.is_empty() {
+    if errors.is_empty() {
         Ok(out.join("\n"))
     } else {
-        Err(mistakes)
+        Err(errors)
     }
 }
 

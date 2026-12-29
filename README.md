@@ -87,7 +87,7 @@ An arrow gives a name to what a step gives, and `$result` is always the latest r
 a thing or a value, and brackets to a place in a list, as in `$loans[0].thing`.
 
 A module brings vocabularies and answers for them, and `Code` above is one. `dialekt::run` takes the modules and the text of a
-specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
+specification, and gives the outcome of each scenario, or every error in the text. The vocabulary `data v0`, for
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
 What a Task changes in a specification is written like the specification, with marks: `+` for a new rule or scenario,

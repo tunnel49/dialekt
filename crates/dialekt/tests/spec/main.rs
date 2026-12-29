@@ -1,4 +1,4 @@
-//! Runs the specifications of the language and of changes. Every scenario is a test of its own, and nothing else is here.
+//! Runs the specifications of the language, of changes and of reading Gherkin. Every scenario is a test of its own, and nothing else is here.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use dialekt::{Data, Module};
 
 mod changes;
+mod features;
 mod itself;
 #[path = "../lamps/mod.rs"]
 mod lamps;
@@ -13,22 +14,19 @@ mod suite;
 
 fn main() -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let (itself, changes) = (itself::itself(), changes::changes());
+    let (itself, changes, features) = (itself::itself(), changes::changes(), features::features());
     let language: &[&dyn Module] = &[&itself, &Data];
     let changes: &[&dyn Module] = &[&changes, &Data];
-    // Until openspec/ is gone, both are run.
-    let old = [
-        ("openspec/specs/dialekt/spec.md", language),
-        ("openspec/specs/changes-in-a-task/spec.md", changes),
-    ];
-    let areas = [("dialekt", language), ("changes", changes)];
+    let features: &[&dyn Module] = &[&features, &Data];
+    let areas = [("dialekt", language), ("changes", changes), ("gherkin", features)];
     // dialekt-http runs the testbeds. No language has the words of the others yet, so they have ordinary tests.
-    let elsewhere = ["testbeds", "gherkin", "embedded", "go"];
+    let elsewhere = ["testbeds", "embedded", "go"];
     suite::suite(
         &root,
         &suite::Asked::new(std::env::args().skip(1)),
         &areas,
         &elsewhere,
-        &old,
+        // Those in openspec/ are in words that the languages no longer have.
+        &[],
     )
 }

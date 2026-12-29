@@ -13,6 +13,7 @@ Feature: choices
     value. A choice stands only in a sentence, and not in a block, a field or a result.
 
     # From OpenSpec: dialekt / The vocabulary of beacons
+    @task_42
     Scenario: The vocabulary of beacons
       When the vocabulary "beacons v0" is read -> $v
       Then $v equals:
@@ -53,6 +54,7 @@ Feature: choices
         ```
 
     # From OpenSpec: dialekt / The function gets what the word stands for
+    @task_42
     Scenario: The function gets what the word stands for
       Given a specification: -> $S
         ```
@@ -98,6 +100,7 @@ Feature: choices
         | green, and said to be red    | isn't so | $A is red   |
 
     # From OpenSpec: dialekt / What can't stand for a word
+    @task_42
     Scenario: What can't stand for a word
       Given a specification: -> $S
         ```
@@ -115,7 +118,7 @@ Feature: choices
               Then $A is on
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                        | word      | cause        |
         |---------------------------|-----------|--------------|
         | $A is turned to blue      | blue      | unknown word |
@@ -124,6 +127,7 @@ Feature: choices
         | $A is turned true         | "true"    | unknown word |
 
     # From OpenSpec: dialekt / Choices with a flaw
+    @task_42
     Scenario: Choices with a flaw
       When each page is read: -> $flaws
         | entries                                                                                                                                         |
@@ -149,6 +153,7 @@ Feature: choices
         | it turns [left] | "[left]" | unreadable sentence |
 
     # From OpenSpec: dialekt / A word of a choice that is a word of another sentence
+    @task_42
     Scenario: A word of a choice that is a word of another sentence
       Given a vocabulary: -> $V
         ```
@@ -189,6 +194,7 @@ Feature: choices
     when something is found, and with false when nothing is. Every other choice is passed on as elsewhere.
 
     # From OpenSpec: dialekt / A choice in a check that finds a thing
+    @task_42
     Scenario: A choice in a check that finds a thing
       When each page is read: -> $flaws
         | entries                                                                                                                                                                                                                                                 |

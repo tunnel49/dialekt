@@ -13,6 +13,7 @@ Feature: runs
     specification never shows which it is.
 
     # From OpenSpec: dialekt / A scenario begins with the background, and nothing else
+    @task_3
     Scenario: A scenario begins with the background, and nothing else
       Given a specification: -> $S
         ```
@@ -32,6 +33,7 @@ Feature: runs
       And $S runs 5 steps
 
     # From OpenSpec: dialekt / It stops at the first failure
+    @task_3
     Scenario: It stops at the first failure
       Given a specification: -> $S
         ```
@@ -50,6 +52,7 @@ Feature: runs
     failure shows the step, and the value of every name and every property in it.
 
     # From OpenSpec: dialekt / Both wordings, so and not so
+    @task_3
     Scenario: Both wordings, so and not so
       Given a specification: -> $S
         ```
@@ -72,6 +75,7 @@ Feature: runs
         | lit, and said not to be  | isn't so | $A isn't lit |
 
     # From OpenSpec: dialekt / A failure shows the values in its step
+    @task_15
     Scenario: A failure shows the values in its step
       Given a specification: -> $S
         ```
@@ -115,6 +119,7 @@ Feature: runs
     that tries: "we try to set $x to -1 -> $answer" is done, and "$answer is refused" checks it.
 
     # From OpenSpec: dialekt / What can't be answered or done
+    @task_15
     Scenario: What can't be answered or done
       Given a specification: -> $S
         ```
@@ -162,9 +167,10 @@ Feature: runs
     dialekt SHALL run the scenarios in an OpenSpec `spec.md` as it runs those of a feature. The list under `Uses:`
     stands in its Purpose, a requirement is a rule, a bullet that begins with a bold keyword is a step, and a code block
     or a table under it belongs to that step. Below the Purpose, a heading of another form and a step outside a scenario
-    are refused. A mistake or a failure names its line in the `spec.md`.
+    are refused. An error or a failure names its line in the `spec.md`.
 
     # From OpenSpec: dialekt / The scenarios of every requirement are run
+    @task_3
     Scenario: The scenarios of every requirement are run
       Given a specification: -> $S
         """
@@ -215,6 +221,7 @@ Feature: runs
         ```
 
     # From OpenSpec: dialekt / A heading or a step in the wrong form
+    @task_3
     Scenario: A heading or a step in the wrong form
       Given a specification: -> $S
         ```
@@ -246,7 +253,7 @@ Feature: runs
           A lamp SHALL be dark.
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                           | word | cause      |
         |----------------------------------------------|------|------------|
         | "- **THEN** a step above the first scenario" |      | stray line |

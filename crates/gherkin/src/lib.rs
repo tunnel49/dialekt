@@ -2,7 +2,7 @@
 //!
 //! It reads a feature with its rules, backgrounds, scenarios and tags, and steps with a block or a table. Outlines with
 //! examples, steps that begin with `*`, other words for Feature and Scenario, media types, and languages other than
-//! English are mistakes that say so. What comes out is plain data: what a step or a tag means is up to the caller.
+//! English are errors that say so. What comes out is plain data: what a step or a tag means is up to the caller.
 //!
 //! ```
 //! let feature = gherkin::parse(
@@ -14,8 +14,8 @@
 //! .unwrap();
 //! assert_eq!(feature.outside.scenarios[0].steps[1].text, "it is dark");
 //!
-//! let mistakes = gherkin::parse("Feature: lamps\n  Scenario: a dark lamp\n    Givn a lamp").unwrap_err();
-//! assert_eq!(mistakes[0].line, 3);
+//! let errors = gherkin::parse("Feature: lamps\n  Scenario: a dark lamp\n    Givn a lamp").unwrap_err();
+//! assert_eq!(errors[0].line, 3);
 //! ```
 
 /// What a step begins with. "And" and "But" stand for the keyword of the step above.
@@ -65,19 +65,19 @@ pub struct Feature {
 
 /// A line that can't be read, counted from 1, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Mistake {
+pub struct Error {
     pub line: usize,
     pub why: String,
 }
 
 /// Reads a text with one feature, or tells every line in it that can't be read.
-pub fn parse(text: &str) -> Result<Feature, Vec<Mistake>> {
+pub fn parse(text: &str) -> Result<Feature, Vec<Error>> {
     let mut parser = Parser {
         lines: text.lines().collect(),
         tags: Tags::default(),
         at: 0,
         place: Place::Nowhere,
-        mistakes: Vec::new(),
+        errors: Vec::new(),
     };
     let mut feature = Feature::default();
     while parser.at < parser.lines.len() {
@@ -87,14 +87,14 @@ pub fn parse(text: &str) -> Result<Feature, Vec<Mistake>> {
         }
     }
     parser.no_tags_here();
-    if feature.line == 0 && parser.mistakes.is_empty() {
+    if feature.line == 0 && parser.errors.is_empty() {
         parser.at = 1;
-        parser.mistake("there is no feature");
+        parser.error("there is no feature");
     }
-    if parser.mistakes.is_empty() {
+    if parser.errors.is_empty() {
         Ok(feature)
     } else {
-        Err(parser.mistakes)
+        Err(parser.errors)
     }
 }
 
@@ -122,12 +122,12 @@ struct Parser<'a> {
     /// The number of the line that is read.
     at: usize,
     place: Place,
-    mistakes: Vec<Mistake>,
+    errors: Vec<Error>,
 }
 
 impl Parser<'_> {
-    fn mistake(&mut self, why: &str) {
-        self.mistakes.push(Mistake {
+    fn error(&mut self, why: &str) {
+        self.errors.push(Error {
             line: self.at,
             why: why.to_string(),
         });
@@ -137,7 +137,7 @@ impl Parser<'_> {
     fn line(&mut self, feature: &mut Feature) -> Option<()> {
         let line = self.lines[self.at - 1].trim();
         if let Some(part) = not_covered(line) {
-            self.mistake(&format!("{part} isn't covered by this parser"));
+            self.error(&format!("{part} isn't covered by this parser"));
             self.tags.next.clear();
             return Some(());
         }
@@ -147,7 +147,7 @@ impl Parser<'_> {
         if line.starts_with('@') {
             match tags(line) {
                 Some(tags) => self.tags.next.extend(tags),
-                None => self.mistake("a tag is @ and a word, without spaces"),
+                None => self.error("a tag is @ and a word, without spaces"),
             }
             self.tags.line = self.at;
             return Some(());
@@ -160,7 +160,7 @@ impl Parser<'_> {
         let steps = match self.place {
             Place::FreeText => return Some(()),
             Place::Nowhere => {
-                self.mistake("something else stands before the feature");
+                self.error("something else stands before the feature");
                 return None;
             }
             Place::Background => group.background.get_or_insert_default(),
@@ -180,7 +180,7 @@ impl Parser<'_> {
                 table: Vec::new(),
             });
         } else {
-            self.mistake("this is neither a step nor a heading");
+            self.error("this is neither a step nor a heading");
         }
         Some(())
     }
@@ -188,7 +188,7 @@ impl Parser<'_> {
     /// Tells the tags above this line, if there are any: they belong to nothing.
     fn no_tags_here(&mut self) {
         if !std::mem::take(&mut self.tags.next).is_empty() {
-            self.mistakes.push(Mistake {
+            self.errors.push(Error {
                 line: self.tags.line,
                 why: "a tag stands above a feature, a rule or a scenario".to_string(),
             });
@@ -202,7 +202,7 @@ impl Parser<'_> {
         let tags = std::mem::take(&mut self.tags.next);
         if heading == Heading::Feature {
             if feature.line > 0 {
-                self.mistake("this is a second feature");
+                self.error("this is a second feature");
             } else {
                 feature.line = self.at;
                 self.tags.feature = tags;
@@ -211,7 +211,7 @@ impl Parser<'_> {
             return Some(());
         }
         if feature.line == 0 {
-            self.mistake("something else stands before the feature");
+            self.error("something else stands before the feature");
             return None;
         }
         feature.first.get_or_insert(self.at);
@@ -232,9 +232,9 @@ impl Parser<'_> {
             self.place = Place::Scenario;
         } else {
             if group.background.is_some() {
-                self.mistake("this is a second background");
+                self.error("this is a second background");
             } else if !group.scenarios.is_empty() {
-                self.mistake("a background stands above the scenarios");
+                self.error("a background stands above the scenarios");
             }
             group.background.get_or_insert_default();
             self.place = Place::Background;
@@ -250,16 +250,16 @@ impl Parser<'_> {
             .iter()
             .position(|l| l.trim_start().starts_with(mark))
         else {
-            self.mistake("this block doesn't end");
+            self.error("this block doesn't end");
             return None;
         };
         if first.trim() != mark {
-            self.mistake("a media type, or other text behind the mark of a block, isn't covered by this parser");
+            self.error("a media type, or other text behind the mark of a block, isn't covered by this parser");
         }
         match step {
-            None => self.mistake("there is no step above this block"),
+            None => self.error("there is no step above this block"),
             Some(step) if step.block.is_some() || !step.table.is_empty() => {
-                self.mistake("the step above has a block or a table already");
+                self.error("the step above has a block or a table already");
             }
             Some(step) => {
                 let escaped: String = mark.chars().flat_map(|c| ['\\', c]).collect();
@@ -270,29 +270,29 @@ impl Parser<'_> {
         }
         self.at += length + 1;
         if self.lines[self.at - 1].trim() != mark {
-            self.mistake("text stands behind the mark that ends this block");
+            self.error("text stands behind the mark that ends this block");
         }
         Some(())
     }
 
     fn row(&mut self, line: &str, step: Option<&mut Step>) {
         let Some(row) = cells(line) else {
-            return self.mistake("this row doesn't end with |");
+            return self.error("this row doesn't end with |");
         };
         let Some(step) = step else {
-            return self.mistake("there is no step above this table");
+            return self.error("there is no step above this table");
         };
         if step.block.is_some() {
-            return self.mistake("the step above has a block already");
+            return self.error("the step above has a block already");
         }
         let wanted = step.table.first().map_or(row.len(), Vec::len);
         if row.len() < wanted {
-            self.mistake(&format!(
+            self.error(&format!(
                 "this row has too few cells: {}, and the first has {wanted}",
                 row.len()
             ));
         } else if row.len() > wanted {
-            self.mistake(&format!(
+            self.error(&format!(
                 "this row has too many cells: {}, and the first has {wanted}",
                 row.len()
             ));

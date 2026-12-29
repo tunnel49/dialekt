@@ -48,7 +48,7 @@ type Answer map[string]any
 // those with the tag @slow are skipped. begin is called for each scenario, so that nothing is left from another one.
 func Run(t *testing.T, begin func() Languages) {
 	t.Helper()
-	at, err := findPlace()
+	at, err := findLayout()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,22 +111,22 @@ func (s scenario) test() string {
 	return tags + "/" + place + "/" + s.Name
 }
 
-// place says where a repository has what its specifications need.
-type place struct {
+// layout says where a repository has what its specifications need.
+type layout struct {
 	// folder has dialekt/spec, and the paths in a specification begin at root.
 	folder, root string
 	// module is the folder of the Go module, or nothing.
 	module string
 }
 
-// findPlace looks from this folder upwards. The nearest folder with specifications counts, and the nearest git root. In a
+// findLayout looks from this folder upwards. The nearest folder with specifications counts, and the nearest git root. In a
 // copy without git, paths begin at the folder with the specifications.
-func findPlace() (place, error) {
+func findLayout() (layout, error) {
 	here, err := os.Getwd()
 	if err != nil {
-		return place{}, err
+		return layout{}, err
 	}
-	at := place{
+	at := layout{
 		folder: above(here, specifications),
 		// In a worktree, .git is a file.
 		root:   above(here, ".git"),
@@ -155,7 +155,7 @@ func above(folder, name string) string {
 }
 
 // follows refuses a path outside the Go module, unless Go's cache is off: Go wouldn't notice a change there.
-func (at place) follows(path string) error {
+func (at layout) follows(path string) error {
 	if at.module == "" || uncached() {
 		return nil
 	}

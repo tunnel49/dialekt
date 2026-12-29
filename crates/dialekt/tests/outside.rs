@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dialekt::{
-    Answer, Cause, Code, Data, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, Wrong, check, check_in, run,
+    Answer, Cause, Code, Data, Error, Module, Outcome, Part, Scene, Stop, Vocabulary, Wrong, check, check_in, run,
     run_in, texts,
 };
 use yaml_serde::Value;
@@ -139,7 +139,7 @@ impl Scene for Told {
 /// Runs scenarios that use lamps and data.
 fn outcomes(module: &Told, scenarios: &str) -> Vec<Outcome> {
     let text = format!("Feature: x\n  Uses:\n    lamps v0\n    data v0\n\n{scenarios}");
-    run(&[&Data, module], &text).unwrap_or_else(|mistakes| panic!("{mistakes:?}"))
+    run(&[&Data, module], &text).unwrap_or_else(|errors| panic!("{errors:?}"))
 }
 
 /// Runs these steps after "Given a lamp -> $A", and gives where the scenario stopped and why.
@@ -460,14 +460,14 @@ fn spots(read: &str) -> Told {
     }
 }
 
-/// Runs steps that come after a lamp, or gives the cause of the only mistake in them.
+/// Runs steps that come after a lamp, or gives the cause of the only error in them.
 fn with_spots(read: &str, steps: &str) -> Result<Option<Stop>, (Cause, String)> {
     let text = format!("Feature: x\n  Uses:\n    spots v0\n    data v0\n\nScenario: y\nGiven a lamp -> $A\n{steps}");
     match run(&[&Data, &spots(read)], &text) {
         Ok(mut outcomes) => Ok(outcomes.remove(0).stopped.map(|s| s.why)),
-        Err(mistakes) => {
-            assert_eq!(mistakes.len(), 1, "{mistakes:?}");
-            Err((mistakes[0].cause, mistakes[0].word.clone()))
+        Err(errors) => {
+            assert_eq!(errors.len(), 1, "{errors:?}");
+            Err((errors[0].cause, errors[0].word.clone()))
         }
     }
 }
@@ -846,17 +846,17 @@ fn a_function_of_another_sort_is_a_flaw() {
     let flaws: Vec<_> = vocabulary.flaws().into_iter().map(|f| (f.word, f.wrong)).collect();
     assert_eq!(flaws, [("join".to_string(), Wrong::WrongFunction)]);
     let text = "Feature: x\n  Uses:\n    joins v0\n\nScenario: y\nWhen join $A with $B";
-    let mistakes = run(&[&code], text).unwrap_err();
-    assert_eq!(mistakes.len(), 1);
-    assert!(mistakes[0].why.contains("wrong function"), "{}", mistakes[0]);
+    let errors = run(&[&code], text).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].why.contains("wrong function"), "{}", errors[0]);
 }
 
 #[test]
 fn a_page_that_cant_be_read_is_told_with_the_list() {
     let text = "Feature: x\n  Uses:\n    joins v0\n\nScenario: y\nWhen join $A with $B";
-    let mistakes = run(&[&joined("a: [")], text).unwrap_err();
-    assert_eq!(mistakes[0].cause, Cause::UnknownVocabulary);
-    assert!(mistakes[0].why.contains("unreadable page"), "{}", mistakes[0]);
+    let errors = run(&[&joined("a: [")], text).unwrap_err();
+    assert_eq!(errors[0].cause, Cause::UnknownVocabulary);
+    assert!(errors[0].why.contains("unreadable page"), "{}", errors[0]);
 }
 
 #[test]
@@ -867,9 +867,9 @@ fn a_clash_under_a_name_is_told_too() {
         ..told()
     };
     let text = "Feature: x\n  Uses:\n    data v0\n    x v0 as t\n\nScenario: y\nThen 1 equals 1";
-    let mistakes = run(&[&twice, &Data], text).unwrap_err();
+    let errors = run(&[&twice, &Data], text).unwrap_err();
     assert_eq!(
-        mistakes.iter().map(|m| (m.line, m.cause)).collect::<Vec<_>>(),
+        errors.iter().map(|m| (m.line, m.cause)).collect::<Vec<_>>(),
         [(2, Cause::Clash)]
     );
 }
@@ -877,9 +877,9 @@ fn a_clash_under_a_name_is_told_too() {
 #[test]
 fn two_modules_with_the_same_vocabulary_are_refused() {
     let text = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n\nScenario: y\nThen 1 equals 1";
-    let mistakes = run(&[&told(), &told(), &Data], text).unwrap_err();
+    let errors = run(&[&told(), &told(), &Data], text).unwrap_err();
     assert_eq!(
-        mistakes.iter().map(|m| (m.line, m.cause)).collect::<Vec<_>>(),
+        errors.iter().map(|m| (m.line, m.cause)).collect::<Vec<_>>(),
         [(4, Cause::Clash)]
     );
 }
@@ -932,10 +932,10 @@ fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
             if parts.len() == sentence.len() && parts.iter().zip(sentence).all(|(part, piece)| fits(part, piece)) {
                 let sentence = sentence.join(" ");
                 let text = format!("Feature: x\nUses:\n  x v0\n\nScenario: y\nWhen {sentence}");
-                let mistakes = check(std::slice::from_ref(&alone), &text).unwrap_err();
+                let errors = check(std::slice::from_ref(&alone), &text).unwrap_err();
                 assert!(
-                    mistakes.iter().all(|m| m.cause != Cause::UnknownWord),
-                    "{pattern}: {sentence}: {mistakes:?}"
+                    errors.iter().all(|m| m.cause != Cause::UnknownWord),
+                    "{pattern}: {sentence}: {errors:?}"
                 );
                 fitting.push(sentence);
             }
@@ -987,11 +987,11 @@ fn torches() -> Code<()> {
     Code::of("torches", || ()).acts("light", |(), _| Ok(()))
 }
 
-/// The one mistake: its line, its word, its cause and why.
-fn mistake(ran: Result<Vec<Outcome>, Vec<Mistake>>) -> (usize, String, Cause, String) {
-    let mut mistakes = ran.unwrap_err();
-    assert_eq!(mistakes.len(), 1, "{mistakes:?}");
-    let m = mistakes.remove(0);
+/// The one error: its line, its word, its cause and why.
+fn error(ran: Result<Vec<Outcome>, Vec<Error>>) -> (usize, String, Cause, String) {
+    let mut errors = ran.unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    let m = errors.remove(0);
     (m.line, m.word, m.cause, m.why)
 }
 
@@ -1000,7 +1000,7 @@ fn a_page_and_its_code_are_compared() {
     let folder = Folder::new("compared", TORCHES);
     assert_eq!(run_in(&folder.0, &[&torches(), &Data], LIT).unwrap()[0].stopped, None);
     let other = Code::of("torches", || ()).acts("throw", |(), _| Ok(()));
-    let (_, _, cause, why) = mistake(run_in(&folder.0, &[&other, &Data], LIT));
+    let (_, _, cause, why) = error(run_in(&folder.0, &[&other, &Data], LIT));
     assert_eq!(cause, Cause::Clash);
     assert!(
         why.contains("torches") && why.contains("light") && why.contains("throw"),
@@ -1012,7 +1012,7 @@ fn a_page_and_its_code_are_compared() {
 fn only_a_run_needs_the_code_of_a_page() {
     let folder = Folder::new("only-a-run", TORCHES);
     assert_eq!(check_in(&folder.0, &Data.vocabularies(), LIT), Ok(()));
-    let (line, word, cause, why) = mistake(run_in(&folder.0, &[&Data], LIT));
+    let (line, word, cause, why) = error(run_in(&folder.0, &[&Data], LIT));
     assert_eq!(
         (line, word.as_str(), cause),
         (4, "/torches.yaml", Cause::UnknownVocabulary)
@@ -1023,14 +1023,14 @@ fn only_a_run_needs_the_code_of_a_page() {
 #[test]
 fn two_modules_with_code_for_one_page_are_refused() {
     let folder = Folder::new("two-modules", TORCHES);
-    let (line, _, cause, _) = mistake(run_in(&folder.0, &[&torches(), &torches(), &Data], LIT));
+    let (line, _, cause, _) = error(run_in(&folder.0, &[&torches(), &torches(), &Data], LIT));
     assert_eq!((line, cause), (4, Cause::Clash));
 }
 
 #[test]
 fn a_root_that_isnt_there_is_told_only_for_a_path() {
     let nowhere = std::path::Path::new("/there/is/no/such/folder");
-    let (line, _, cause, why) = mistake(run_in(nowhere, &[&torches(), &Data], LIT));
+    let (line, _, cause, why) = error(run_in(nowhere, &[&torches(), &Data], LIT));
     assert_eq!((line, cause), (4, Cause::UnknownVocabulary));
     assert!(why.contains("/there/is/no/such/folder"), "{why}");
     let without = "Feature: x\n  Uses:\n    data v0\n\nScenario: y\nThen 1 equals 1";

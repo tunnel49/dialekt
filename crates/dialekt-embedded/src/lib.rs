@@ -17,7 +17,7 @@
 //! {"run": 1, "ask": {"method": "POST", "path": "/scenario/1", "body": {...}}}
 //! {"passed": true}
 //! {"stopped": {"line": 9, "why": "..."}}
-//! {"mistakes": [{"line": 4, "why": "..."}]}
+//! {"errors": [{"line": 4, "why": "..."}]}
 //! {"error": "..."}                            the caller sent something else than the above
 //! ```
 //!
@@ -32,7 +32,7 @@ mod scenario;
 
 use std::collections::BTreeMap;
 
-use dialekt::Mistake;
+use dialekt::Error;
 use serde_json::{Value as Json, json};
 
 use scenario::{End, Scenario};
@@ -58,7 +58,7 @@ impl Dialekt {
                     let all = all.map(|s| json!({ "name": s.name, "line": s.line, "tags": s.tags }));
                     json!({ "scenarios": all.collect::<Vec<_>>() })
                 }
-                Err(all) => mistakes(&all),
+                Err(all) => errors(&all),
             });
         }
         if let (Some(feature), Some(line)) = (told["run"].as_str(), told["scenario"].as_u64()) {
@@ -69,7 +69,7 @@ impl Dialekt {
                     Ok(self.go(self.begun, Scenario::new(feature, line)))
                 }
                 Ok(_) => Err(format!("there is no scenario on line {line}")),
-                Err(all) => Ok(mistakes(&all)),
+                Err(all) => Ok(errors(&all)),
             };
         }
         if let (Some(run), Some(answer)) = (told["continue"].as_u64(), told.get("answer")) {
@@ -92,12 +92,12 @@ impl Dialekt {
             }
             End::Passed => json!({ "passed": true }),
             End::Stopped(line, why) => json!({ "stopped": { "line": line, "why": why } }),
-            End::Mistakes(all) => mistakes(&all),
+            End::Errors(all) => errors(&all),
         }
     }
 }
 
-fn mistakes(all: &[Mistake]) -> Json {
-    let one = |m: &Mistake| json!({ "line": m.line, "why": format!("{}: {}: {}", m.at, m.cause, m.why) });
-    json!({ "mistakes": all.iter().map(one).collect::<Vec<_>>() })
+fn errors(all: &[Error]) -> Json {
+    let one = |m: &Error| json!({ "line": m.line, "why": format!("{}: {}: {}", m.at, m.cause, m.why) });
+    json!({ "errors": all.iter().map(one).collect::<Vec<_>>() })
 }

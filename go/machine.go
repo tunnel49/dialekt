@@ -56,8 +56,8 @@ type reply struct {
 	Read      string
 	Ask       *question
 	Passed    bool
-	Stopped   *mistake
-	Mistakes  []mistake
+	Stopped   *place
+	Errors    []place
 	Error     string
 }
 
@@ -70,8 +70,8 @@ type question struct {
 	}
 }
 
-// mistake is a line of a feature and what is wrong there.
-type mistake struct {
+// place is a line of a feature and what is wrong there.
+type place struct {
 	Line int
 	Why  string
 }
@@ -122,7 +122,7 @@ func (m *machine) call(function string, args ...uint64) (uint64, error) {
 	return results[0], nil
 }
 
-// scenarios gives those of one feature, or its mistakes as an error.
+// scenarios gives those of one feature, or its errors as one.
 func (m *machine) scenarios(folder, file string) ([]scenario, error) {
 	text, err := read(folder, file)
 	if err != nil {
@@ -135,11 +135,11 @@ func (m *machine) scenarios(folder, file string) ([]scenario, error) {
 	for i := range r.Scenarios {
 		r.Scenarios[i].file, r.Scenarios[i].text = file, text
 	}
-	return r.Scenarios, wrong(file, r.Mistakes)
+	return r.Scenarios, wrong(file, r.Errors)
 }
 
 // run answers dialekt's questions until the scenario is over. If it doesn't pass, the error says where and why.
-func (m *machine) run(at place, s scenario, languages Languages) error {
+func (m *machine) run(at layout, s scenario, languages Languages) error {
 	r, err := m.tell(object{"run": s.text, "scenario": s.Line})
 	for err == nil && r.Run != 0 {
 		r, err = m.tell(object{"continue": r.Run, "answer": answer(at, r, languages)})
@@ -148,23 +148,23 @@ func (m *machine) run(at place, s scenario, languages Languages) error {
 	case err != nil:
 		return err
 	case r.Stopped != nil:
-		return wrong(s.file, []mistake{*r.Stopped})
-	case !r.Passed && len(r.Mistakes) == 0:
+		return wrong(s.file, []place{*r.Stopped})
+	case !r.Passed && len(r.Errors) == 0:
 		return errors.New("dialekt didn't say how the scenario ended")
 	}
-	return wrong(s.file, r.Mistakes)
+	return wrong(s.file, r.Errors)
 }
 
-func wrong(file string, mistakes []mistake) error {
+func wrong(file string, places []place) error {
 	var all []error
-	for _, m := range mistakes {
-		all = append(all, fmt.Errorf("%s:%d: %s", file, m.Line, m.Why))
+	for _, p := range places {
+		all = append(all, fmt.Errorf("%s:%d: %s", file, p.Line, p.Why))
 	}
 	return errors.Join(all...)
 }
 
 // answer finds the answer to a question. What can't be sent as JSON is an error too.
-func answer(at place, r reply, languages Languages) json.RawMessage {
+func answer(at layout, r reply, languages Languages) json.RawMessage {
 	found, err := find(at, r, languages)
 	if err == nil {
 		var text []byte
@@ -176,7 +176,7 @@ func answer(at place, r reply, languages Languages) json.RawMessage {
 	return text
 }
 
-func find(at place, r reply, languages Languages) (any, error) {
+func find(at layout, r reply, languages Languages) (any, error) {
 	if r.Ask == nil {
 		if err := at.follows(filepath.Join(at.root, r.Read)); err != nil {
 			return nil, err

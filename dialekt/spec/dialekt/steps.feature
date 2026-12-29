@@ -13,6 +13,7 @@ Feature: steps
     thing of a kind that doesn't fit there, is refused before anything runs.
 
     # From OpenSpec: dialekt / Two things of one kind
+    @task_3
     Scenario: Two things of one kind
       Given a specification: -> $S
         ```
@@ -32,6 +33,7 @@ Feature: steps
       Then $S passes
 
     # From OpenSpec: dialekt / Names that are refused
+    @task_15
     Scenario: Names that are refused
       Given a specification: -> $S
         ```
@@ -64,7 +66,7 @@ Feature: steps
             And the lamp $A isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                           | word | cause        |
         |------------------------------|------|--------------|
         | $B isn't lit                 | $B   | unknown name |
@@ -77,6 +79,7 @@ Feature: steps
         | the lamp $A isn't lit        | lamp | unknown word |
 
     # From OpenSpec: dialekt / The ways to introduce a thing
+    @task_42
     Scenario: The ways to introduce a thing
       Given a vocabulary: -> $V
         ```
@@ -118,7 +121,7 @@ Feature: steps
               Then $C is open
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at             | word | cause        |
         |----------------|------|--------------|
         | a office -> $C | a    | unknown word |
@@ -130,6 +133,7 @@ Feature: steps
     when there is one, and a name is refused.
 
     # From OpenSpec: dialekt / None, one and several
+    @task_15
     Scenario: None, one and several
       Given a specification: -> $S
         ```
@@ -172,10 +176,11 @@ Feature: steps
   Rule: A step has exactly one meaning
     A vocabulary in which one clause can be read in two ways SHALL be refused before anything runs, wherever the two
     readings come from: an action, a check, or the introduction of a thing. A name in a clause can stand for a thing of
-    any kind. A step that fits no pattern is a mistake that names the word where it went wrong. Neither the keyword nor
+    any kind. A step that fits no pattern is an error that names the word where it went wrong. Neither the keyword nor
     the steps around it change what a step means, but a step under Then that isn't a check is refused.
 
     # From OpenSpec: dialekt / One clause, two patterns
+    @task_34
     Scenario: One clause, two patterns
       Given a vocabulary: -> $V
         ```
@@ -240,6 +245,7 @@ Feature: steps
       And $Y is sound
 
     # From OpenSpec: dialekt / Words that don't fit
+    @task_19
     Scenario: Words that don't fit
       Given a specification: -> $S
         ```
@@ -255,7 +261,7 @@ Feature: steps
             And $A.label equals $A
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word | cause        |
         |--------------------|------|--------------|
         | $A isn't litt      | litt | unknown word |
@@ -264,6 +270,7 @@ Feature: steps
         | $A.label equals $A | $A   | wrong kind   |
 
     # From OpenSpec: dialekt / The keyword doesn't change what a step does
+    @task_3
     Scenario: The keyword doesn't change what a step does
       Given a specification: -> $S
         ```
@@ -286,6 +293,7 @@ Feature: steps
         | a check after Given   | isn't so | $A is lit |
 
     # From OpenSpec: dialekt / Something is done under Then
+    @task_3
     Scenario: Something is done under Then
       Given a specification: -> $S
         ```
@@ -307,20 +315,21 @@ Feature: steps
             Then $A is lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                | word | cause      |
         |-------------------|------|------------|
         | $A is switched on |      | stray line |
         | a lamp -> $B      |      | stray line |
 
   Rule: Nothing is passed over
-    A specification with a mistake SHALL be refused as a whole, and none of its steps run. A mistake is a step without a
+    A specification with an error SHALL be refused as a whole, and none of its steps run. An error is a step without a
     meaning, a line that isn't a step where steps are, a scenario without a check, or a form that dialekt doesn't have
-    yet. Every mistake is named with its line, but lines that aren't steps come first: the steps are read once those are
+    yet. Every error is named with its line, but lines that aren't steps come first: the steps are read once those are
     right.
 
     # From OpenSpec: dialekt / One mistake stops everything
-    Scenario: One mistake stops everything
+    @task_3
+    Scenario: One error stops everything
       Given a specification: -> $S
         ```
         scenarios: |
@@ -337,7 +346,8 @@ Feature: steps
       And $S runs 0 steps
 
     # From OpenSpec: dialekt / A line that isn't a step comes before every other mistake
-    Scenario: A line that isn't a step comes before every other mistake
+    @task_3
+    Scenario: A line that isn't a step comes before every other error
       Given a specification: -> $S
         ```
         scenarios: |
@@ -347,12 +357,13 @@ Feature: steps
             Then the moon is full
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                    | word | cause      |
         |-----------------------|------|------------|
         | Adn $A is switched on |      | stray line |
 
     # From OpenSpec: dialekt / What Gherkin would let pass
+    @task_15
     Scenario: What Gherkin would let pass
       Given a specification: -> $S
         ```
@@ -371,7 +382,7 @@ Feature: steps
               | 40    |
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                                           | word | cause      |
         |--------------------------------------------------------------|------|------------|
         | Givn a lamp -> $A                                            |      | stray line |
@@ -379,6 +390,7 @@ Feature: steps
         | "Examples:"                                                  |      | stray line |
 
     # From OpenSpec: dialekt / A scenario that checks nothing
+    @task_3
     Scenario: A scenario that checks nothing
       Given a specification: -> $S
         ```
@@ -388,7 +400,7 @@ Feature: steps
             When $A is switched on
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                   | word | cause         |
         |----------------------|------|---------------|
         | "Scenario: no check" |      | missing check |
