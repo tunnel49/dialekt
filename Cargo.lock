@@ -19,6 +19,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dialekt-embedded"
+version = "0.0.0"
+dependencies = [
+ "dialekt",
+ "dialekt-http",
+ "serde_json",
+]
+
+[[package]]
 name = "dialekt-http"
 version = "0.0.0"
 dependencies = [

@@ -23,8 +23,8 @@ pub use code::{Code, texts};
 pub use data::Data;
 pub use page::{Flaw, Sort, Wrong};
 pub use root::root;
-pub use run::{Answer, Module, Outcome, Part, Scene, Stop, Stopped, With, run, run_in, run_only};
-pub use specification::{check, check_in};
+pub use run::{Answer, Module, Outcome, Part, Ready, Running, Scene, Stop, Stopped, With, run, run_in, run_only};
+pub use specification::{check, check_in, paths, scenarios};
 pub use vocabulary::Vocabulary;
 
 /// What kind of mistake a specification has.

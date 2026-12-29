@@ -9,7 +9,8 @@ in the [decision records](decisions/README.md).
 ## The parts
 
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
-specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust.
+specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
+puts all of it into one WebAssembly file, for a program in another language.
 
 ## From a specification to a result
 
@@ -41,8 +42,8 @@ marks a scenario that takes long. dialekt itself gives no tag a meaning.
 
 `cargo test --test spec` runs dialekt's own specifications, each scenario as a test. The ordinary tests are apart from
 them. `task_55` behind the command runs one Task's scenarios, and a Task that no scenario names is an error, so that a
-run of nothing never passes. A feature that no test would run is an error too. The scenarios of `gherkin` are prose with
-ordinary tests, until a language has their sentences.
+run of nothing never passes. A feature that no test would run is an error too. The scenarios of `gherkin` and
+`embedded` are prose with ordinary tests, until a language has their sentences.
 
 ## Changing a specification
 
@@ -51,7 +52,23 @@ the new text, or says what doesn't fit.
 
 ## Code in another language
 
-It can answer over HTTP, as a program of its own beside the code. dialekt asks it the same questions as code in Rust.
+It gets the same questions as code in Rust, in one of two ways. Over HTTP, it answers as a program of its own beside
+the code, which is for a system that already runs. Or dialekt is inside the program that runs the tests, and the code
+answers in that same process.
+
+## dialekt inside another program
+
+`crates/dialekt-embedded` is built as one WebAssembly file, which is never on `main`. It asks for nothing by itself: no
+files, no network. It hands back a question, and the caller goes on with the answer when it has one, so the code behind
+a sentence can be async. A question is for the text of a file that the specification names, or is one that a testbed
+gets over HTTP. All of it is JSON, and `src/lib.rs` there has the form.
+
+A scenario runs a step at a time. A step whose question has no answer yet is left, and done again once the answer is
+there, with the answers that it already had. So the caller gets no question twice, and a long scenario never starts
+over. The same goes for what comes before the first step and for the end.
+
+What every language needs belongs in this core. A package for a language only passes on questions and answers, and names
+the tests. There is no such package yet.
 
 ## OpenSpec
 

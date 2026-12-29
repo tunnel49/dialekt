@@ -1,4 +1,4 @@
-//! Asks a testbed once, and takes only a JSON object for an answer.
+//! Asks a testbed once over HTTP, and takes only a JSON object for an answer.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -41,13 +41,18 @@ fn read(raw: &str) -> Result<Json, String> {
     let status = head.split(' ').nth(1).unwrap_or_default();
     let answer: Result<Json, _> = serde_json::from_str(body);
     match answer {
-        Ok(answer) if answer.get("error").is_some() => Err(match answer["error"].as_str() {
-            Some(why) if !why.is_empty() => why.to_string(),
-            _ => format!("the testbed says {answer}"),
-        }),
-        _ if status != "200" => Err(format!("the testbed says {status}: {}", body.trim())),
-        Ok(answer) if answer.is_object() => Ok(answer),
-        Ok(answer) => Err(format!("the testbed's answer isn't an object: {answer}")),
-        Err(why) => Err(format!("the testbed's answer can't be read: {why}")),
+        Ok(answer) if status == "200" || answer.get("error").is_some() => without_error(answer),
+        Err(why) if status == "200" => Err(format!("the testbed's answer can't be read: {why}")),
+        _ => Err(format!("the testbed says {status}: {}", body.trim())),
+    }
+}
+
+/// An answer is an object, and one with an error in it is that error.
+pub fn without_error(answer: Json) -> Result<Json, String> {
+    match answer.get("error") {
+        Some(Json::String(why)) if !why.is_empty() => Err(why.clone()),
+        Some(_) => Err(format!("the testbed says {answer}")),
+        None if answer.is_object() => Ok(answer),
+        None => Err(format!("the testbed's answer isn't an object: {answer}")),
     }
 }

@@ -5,6 +5,7 @@ as the test. It knows no domain: the words of a domain come from vocabularies. I
 specification.
 
 - `crates/dialekt` is the language, and `crates/dialekt-http` asks modules in other languages for it.
+  `crates/dialekt-embedded` is dialekt as WebAssembly, inside a program in another language.
   `crates/dialekt-command` is the command `dialekt`. `crates/gherkin` reads Gherkin, and knows nothing about dialekt.
   `dialekt/spec/` says what they do, in the languages in `dialekt/dsl/`.
 - Rust. Run the tests with `cargo test --workspace`, and check with

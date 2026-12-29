@@ -39,6 +39,13 @@ pub struct Specification {
 /// Where paths begin, or why nobody knows.
 pub type Root = Result<PathBuf, String>;
 
+/// Gives the text of a file that a specification names, by its path from the root.
+pub type Files<'a> = dyn Fn(&str) -> Result<String, String> + 'a;
+
+pub fn in_folder(root: &Root) -> impl Fn(&str) -> Result<String, String> {
+    |path| root::read(root.as_ref().map_err(String::clone)?, path)
+}
+
 pub fn here() -> Root {
     root::root(None, &std::env::current_dir().map_err(|e| e.to_string())?)
 }
@@ -46,45 +53,89 @@ pub fn here() -> Root {
 /// Reads a specification and runs nothing. The vocabularies are those there are, and it lists the ones that it uses.
 /// None of their functions are needed for this.
 pub fn check(there: &[Vocabulary], text: &str) -> Result<(), Vec<Mistake>> {
-    read(&here(), there, false, text).map(|_| ())
+    read(&in_folder(&here()), there, false, text).map(|_| ())
 }
 
 /// The same, with the root that is given.
 pub fn check_in(root: &Path, there: &[Vocabulary], text: &str) -> Result<(), Vec<Mistake>> {
-    read(&Ok(root.to_path_buf()), there, false, text).map(|_| ())
+    read(&in_folder(&Ok(root.to_path_buf())), there, false, text).map(|_| ())
 }
 
 /// Whether it is to run too, for which each page needs its code.
-pub fn read(root: &Root, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
-    let feature = if openspec::is_openspec(text) {
+pub fn read(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
+    as_gherkin(text)
+        .and_then(|f| read_feature(files, there, runs, &f))
+        .map_err(|mistakes| told(mistakes, text))
+}
+
+/// The scenarios of a feature in their order, without a look at its languages or its steps.
+pub fn scenarios(text: &str) -> Result<Vec<gherkin::Scenario>, Vec<Mistake>> {
+    let all = as_gherkin(text).and_then(|f| parse(&f)).and_then(|feature| {
+        let groups = std::iter::once(feature.outside).chain(feature.rules);
+        let all: Vec<_> = groups.flat_map(|group| group.scenarios).collect();
+        if all.is_empty() {
+            return Err(vec![no_scenario(feature.line)]);
+        }
+        Ok(all)
+    });
+    all.map_err(|mistakes| told(mistakes, text))
+}
+
+/// The files that a specification names, each once. There are none if it can't be read.
+pub fn paths(text: &str) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    let Ok(text) = as_gherkin(text) else { return all };
+    let Ok(feature) = parse(&text) else { return all };
+    for u in uses(above(&feature, &text)).1 {
+        if u.version.is_empty() && !all.iter().any(|path| path == u.name) {
+            all.push(u.name.to_string());
+        }
+    }
+    all
+}
+
+fn as_gherkin(text: &str) -> Result<String, Vec<Mistake>> {
+    if openspec::is_openspec(text) {
         openspec::to_gherkin(text)
     } else {
         Ok(text.to_string())
-    };
-    feature
-        .and_then(|f| read_feature(root, there, runs, &f))
-        .map_err(|mut mistakes| {
-            mistakes.sort_by_key(|m| m.line);
-            mistakes.dedup_by_key(|m| m.line);
-            for m in mistakes.iter_mut().filter(|m| m.at.is_empty()) {
-                m.at = text
-                    .lines()
-                    .nth(m.line.saturating_sub(1))
-                    .unwrap_or_default()
-                    .trim()
-                    .to_string();
-            }
-            mistakes
-        })
+    }
 }
 
-fn read_feature(root: &Root, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
-    let feature = gherkin::parse(text).map_err(|mistakes| {
+/// The mistakes in the order of their lines, one for each, with the text that they are about.
+fn told(mut mistakes: Vec<Mistake>, text: &str) -> Vec<Mistake> {
+    mistakes.sort_by_key(|m| m.line);
+    mistakes.dedup_by_key(|m| m.line);
+    for m in mistakes.iter_mut().filter(|m| m.at.is_empty()) {
+        m.at = text
+            .lines()
+            .nth(m.line.saturating_sub(1))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+    }
+    mistakes
+}
+
+fn parse(text: &str) -> Result<gherkin::Feature, Vec<Mistake>> {
+    gherkin::parse(text).map_err(|mistakes| {
         let stray = |m: gherkin::Mistake| Mistake::new(Cause::StrayLine, "", m.why).on(m.line);
-        mistakes.into_iter().map(stray).collect::<Vec<_>>()
-    })?;
-    let above = feature.first.map_or(usize::MAX, |first| first - 1);
-    let (list, files) = find(root, there, runs, text.lines().take(above))?;
+        mistakes.into_iter().map(stray).collect()
+    })
+}
+
+/// The lines above the first background, scenario or rule.
+fn above<'a>(feature: &gherkin::Feature, text: &'a str) -> impl Iterator<Item = &'a str> {
+    text.lines().take(feature.first.map_or(usize::MAX, |first| first - 1))
+}
+
+fn no_scenario(line: usize) -> Mistake {
+    Mistake::new(Cause::MissingCheck, "", "there is no scenario").on(line)
+}
+
+fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
+    let feature = parse(text)?;
+    let (list, files) = find(files, there, runs, above(&feature, text))?;
     let all: Vec<&Vocabulary> = there.iter().chain(files.iter().map(|(_, page)| page)).collect();
     let (languages, uses) = languages(&all, &list)?;
 
@@ -102,7 +153,7 @@ fn read_feature(root: &Root, there: &[Vocabulary], runs: bool, text: &str) -> Re
         }
     }
     if scenarios.is_empty() {
-        mistakes.push(Mistake::new(Cause::MissingCheck, "", "there is no scenario").on(feature.line));
+        mistakes.push(no_scenario(feature.line));
     }
     if mistakes.is_empty() {
         Ok(Specification {
@@ -138,7 +189,7 @@ struct List {
 /// Finds the vocabularies on the list, and gives the pages among them that are files.
 #[expect(clippy::type_complexity)]
 fn find<'a>(
-    root: &Root,
+    texts: &Files,
     there: &[Vocabulary],
     runs: bool,
     above: impl Iterator<Item = &'a str>,
@@ -163,7 +214,7 @@ fn find<'a>(
             if !u.version.is_empty() {
                 return brought(there, u);
             }
-            let (code, page) = file(root, there, runs, u.name)?;
+            let (code, page) = file(texts, there, runs, u.name)?;
             if ahead.is_none() {
                 is_new(&page.name)?;
             }
@@ -199,10 +250,9 @@ fn find<'a>(
 }
 
 /// The page that a path leads to, and the number of the vocabulary that has its code.
-fn file(root: &Root, there: &[Vocabulary], runs: bool, path: &str) -> Result<(usize, Vocabulary), Mistake> {
+fn file(texts: &Files, there: &[Vocabulary], runs: bool, path: &str) -> Result<(usize, Vocabulary), Mistake> {
     let unknown = |why: String| Mistake::new(Cause::UnknownVocabulary, path, why);
-    let root = root.as_ref().map_err(|why| unknown(why.clone()))?;
-    let mut page = Vocabulary::new(&root::read(root, path).map_err(unknown)?);
+    let mut page = Vocabulary::new(&texts(path).map_err(unknown)?);
     let flaws = page.flaws();
     if page.name.is_empty() {
         let why: Vec<String> = flaws.iter().map(ToString::to_string).collect();
@@ -482,7 +532,7 @@ mod tests {
         let with = |uses: &str| {
             let data = [Vocabulary::new(include_str!("../../../dialekt/dsl/data.yaml"))];
             let text = format!("Feature: x\n  Uses:\n    {uses}\n\nScenario: y\nThen 1 equals 1");
-            read(&nowhere, &data, false, &text)
+            read(&in_folder(&nowhere), &data, false, &text)
                 .map(|_| ())
                 .map_err(|m| m[0].why.clone())
         };
