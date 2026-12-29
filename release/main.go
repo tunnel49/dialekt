@@ -3,6 +3,7 @@
 //
 //	release try <file>      makes a release that goes nowhere and uses it in a small Go repository
 //	release publish <file>  does the same with the next version, and then pushes its two tags
+//	release tell <title>    says what a pull request with this title releases when it is merged
 //
 // docs/design.md says how a release is made up.
 package main
@@ -22,7 +23,7 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) != 2 {
-		return fmt.Errorf("it takes try or publish, and the WebAssembly file")
+		return fmt.Errorf("it takes try or publish and the WebAssembly file, or tell and a title")
 	}
 	r := repository{folder: ".", out: out, check: useIt}
 	switch args[0] {
@@ -30,6 +31,8 @@ func run(args []string, out io.Writer) error {
 		return r.try(args[1])
 	case "publish":
 		return r.publish(args[1])
+	case "tell":
+		return r.tell(args[1])
 	}
 	return fmt.Errorf("it can't %s", args[0])
 }
