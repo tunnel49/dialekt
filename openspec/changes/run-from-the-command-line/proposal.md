@@ -16,11 +16,12 @@ Task: [dialekt#11](https://github.com/tunnel49/dialekt/issues/11), part of
 A command, `dialekt`, that runs specifications:
 
 ```
-dialekt specs/lamps/spec.md specs/rooms/spec.md --vocabularies specs/vocabularies -- go run ./testbed
+dialekt run specs/lamps/spec.md specs/rooms/spec.md -- go run ./testbed
 ```
 
-It reads the specifications and the vocabularies, starts the testbed with the command after `--`, runs every scenario,
-and ends the testbed. It prints what stopped a scenario, with the file and the line, and how many scenarios pass.
+It reads the specifications and the pages that they name by path, starts the testbed with the command after `--`, runs
+every scenario, and ends the testbed. It prints what stopped a scenario, with the file and the line, and how many
+scenarios pass.
 
 | Status | Meaning |
 |---|---|
@@ -50,9 +51,11 @@ None.
   It has to be read all the time, or a testbed that prints a lot would stand still.
 - Mistakes in a specification are found without a testbed, so they are told before it is started. The functions are
   compared when it runs.
-- The same testbed runs for all specifications of one command, and has all the vocabularies in the folder.
-- A file in the folder of vocabularies whose name doesn't end in `.yaml` is an error, since it would otherwise be
-  passed over.
+- The same testbed runs for all specifications of one command. It answers for every page that one of them names by its
+  path. Two different pages with the same name are an error, since their code can't be told apart.
+- A testbed that is given is always started, also when no specification needs it.
+- Only `data v0` is there without a path.
+- The command needs a root even when no specification names a path.
 - A reason that comes from the system, such as "No such file or directory", is shown as it is.
 - The test of this spec reads `openspec/specs/dialekt-command/spec.md`. The change is archived in the pull request that
   builds it.
@@ -61,6 +64,8 @@ None.
 ## Impact
 
 - `crates/dialekt-command`, which comes with this change without any code, and `README.md`.
-- In `crates/dialekt`, only what is needed to show a stopped step without the scenario's name before it.
+- In `crates/dialekt`, only what is needed to show a stopped step without the scenario's name before it, and to give the
+  pages that a specification names by path.
 - The tests can share the testbed for lamps that the tests of `crates/dialekt-http` have.
-- Not in this change: a program to download, reading a specification without running it, and choosing single scenarios.
+- Not in this change: a program to download, reading a specification without running it, choosing single scenarios, and
+  putting a Task's change into a specification. The word `run` leaves room for others beside it.

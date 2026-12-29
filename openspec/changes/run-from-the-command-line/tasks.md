@@ -13,6 +13,8 @@ The test list, from the scenarios of the spec, in the order they will be taken.
 
 - [ ] 2.1 Scenario "Mistakes in two specifications"
 - [ ] 2.2 Scenario "A testbed with other words"
+- [ ] 2.3 Scenario "Nobody to answer for a page"
+- [ ] 2.4 Scenario "Another root"
 
 ## 3. A testbed is a program that says where it is
 
@@ -28,7 +30,7 @@ The test list, from the scenarios of the spec, in the order they will be taken.
 Ordinary tests, not written in dialekt.
 
 - [ ] 5.1 The specification of `dialekt-command` gives a result for each of its scenarios, and one with a false sentence fails
-- [ ] 5.2 A file or a folder that isn't there, and a file in the folder of vocabularies with another kind of name, are told by name, and nothing runs
+- [ ] 5.2 A file that isn't there, two pages with the same name, and a folder without a root are told, and nothing runs
 - [ ] 5.3 A mistake in a specification is told without starting the testbed
 - [ ] 5.4 A testbed that prints more than a pipe holds, before and after a question, doesn't stand still
 - [ ] 5.5 The testbed has ended when the command has, also after a testbed with other words
