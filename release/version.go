@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // version is one that is released, such as v0.4.0. The zero one stands for no release yet.
@@ -39,30 +40,23 @@ func latest(tags []string) (last version) {
 	return last
 }
 
-// The form that pr-title checks: a type, perhaps a scope, and a ! for a breaking change.
-var title = regexp.MustCompile(`^([a-z]+)(?:\([^)]*\))?(!)?: `)
+var checkedIn = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
 
-// next gives the version after this one for commits with these titles, and whether they need one at all. The biggest
-// change among them decides. A breaking change is a minor version, since only a person decides on a major one.
-func (v version) next(titles []string) (version, bool) {
-	minor, patch := false, false
-	for _, t := range titles {
-		m := title.FindStringSubmatch(t)
-		if m == nil {
-			continue
-		}
-		switch {
-		case m[2] != "", m[1] == "feat", m[1] == "revert":
-			minor = true
-		case m[1] == "fix", m[1] == "perf":
-			patch = true
-		}
+// next gives the version after this one. Its major and minor are those that are checked in, such as 0.4, and it is the
+// first patch of them that is free.
+func (v version) next(number string) (version, error) {
+	m := checkedIn.FindStringSubmatch(strings.TrimSpace(number))
+	if m == nil {
+		return v, fmt.Errorf("%s has %q, and not a major and a minor such as 0.4", numberFile, number)
 	}
-	switch {
-	case minor:
-		return version{v.major, v.minor + 1, 0}, true
-	case patch:
-		return version{v.major, v.minor, v.patch + 1}, true
+	var next version
+	next.major, _ = strconv.Atoi(m[1])
+	next.minor, _ = strconv.Atoi(m[2])
+	if next.major == v.major && next.minor == v.minor {
+		next.patch = v.patch + 1
 	}
-	return v, false
+	if next.less(v) {
+		return v, fmt.Errorf("%s has %s, which is lower than the last version, %s", numberFile, m[0], v)
+	}
+	return next, nil
 }

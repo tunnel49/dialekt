@@ -88,19 +88,28 @@ package.
 
 ## Releases
 
-Every merge to `main` that changes something for users is a version. Nobody starts a release: it is the last job of ci
-on `main`, and the program in `release/` does it. The titles of the commits since the last release give the number,
-and the biggest change among them decides:
+Every merge to `main` that changes what dialekt ships is a version. Nobody starts a release: it is the last job of ci
+on `main`, and the program in `release/` does it.
 
-| Title | Version |
-|---|---|
-| `feat`, `revert`, or any kind with `!` | the next minor, v0.3.1 → v0.4.0 |
-| `fix`, `perf` | the next patch, v0.3.1 → v0.3.2 |
-| the others | none, and the change comes along with the next release |
+**Whether there is one** depends on what is shipped, and not on the title. The job compares two things with the last
+version: the Go package with its WebAssembly file, and the Rust crates. The file alone isn't enough, since it leaves out
+what only Rust repositories use. Tests in their own files and Markdown files don't count. The same code always gives the
+same file, but even a new comment changes it, because it holds line numbers for its error messages.
+
+**The number** has its major and minor checked in, in `release/version`. A pull request that adds or breaks something
+raises it. The patch is the first one that is free:
+
+| `release/version` | Last version | Next version |
+|---|---|---|
+| `0.3` | v0.3.1 | v0.3.2 |
+| raised to `0.4` | v0.3.1 | v0.4.0 |
+
+A raised number alone releases nothing: the next change that is shipped gets it. ci refuses a number that is lower than
+the last version, on the pull request already. Nothing notices when a number should have been raised and wasn't.
 
 A version has two tags, which are pushed together or not at all. `v0.4.0` is on the commit on `main`. `go/v0.4.0` is
 on a commit that no branch has, which adds the WebAssembly file to the Go package. The tags are the only place with
-the number. Version 1 is never reached this way: a person decides on it.
+the patch number.
 
 Before the tags are pushed, the release is made in a copy, and a small Go repository gets the package from there and
 runs its specification. The file is the one that ci's tests used. A failure leaves no tag, and the next release makes

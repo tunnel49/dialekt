@@ -13,6 +13,9 @@ specification.
   `cargo clippy --workspace --all-targets -- --deny warnings` and `cargo fmt --all --check`.
 - The Go package needs the WebAssembly file first: the commands are in `README.md`. Then run `go test ./...` in `go/`.
   In `release/` it runs without it.
+- `release/version` has the major and minor of the next version. Raise the minor in a change that adds something for the
+  repositories that use dialekt, or breaks something for them. Nothing else notices when it is forgotten. A person
+  decides on the major.
 - `cargo test --test spec` runs the specifications, with each scenario as a test. With `task_55` behind it, only those
   with the tag `@task_55` run, and with `-- --skip slow`, all but those with `@slow`, which take long.
 - Keep the Rust plain and small, and add no package: the code is to be written again in another language one day. What
