@@ -10,6 +10,8 @@ The lines above are all that the factory's own agents get. What follows is for e
   `dialekt/spec/`, with the marks `+`, `~` and `x`, and its pull request writes that into `dialekt/spec/`. The
   scenarios that it replaces are taken out of `openspec/specs/` in the same pull request, until `openspec/` is gone.
   No new OpenSpec Change is written.
+- How dialekt works now: `docs/design.md`. A pull request that changes the design updates it. What is planned stays in
+  its issue until it is built.
 - Choices and their reasons: `docs/decisions/README.md`. Read the list when you design a Change.
 - What the language lacks goes on its own backlog: https://github.com/tunnel49/loom/issues/284
 - Pull requests: https://github.com/tunnel49/loom/blob/main/docs/conventions.md
