@@ -1,7 +1,7 @@
 //! Lets dialekt ask a program in any language over HTTP. That program is a testbed: it stands beside the code that a
 //! specification is about, and answers for the words of its domain.
 //!
-//! What it is asked, and what counts as an answer, is written in `openspec/specs/dialekt-http/spec.md`. Nothing is
+//! What it is asked, and what counts as an answer, is written in `dialekt/spec/testbeds/testbeds.feature`. Nothing is
 //! decided here: whatever isn't a clear answer is an error.
 
 mod client;

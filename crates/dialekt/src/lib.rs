@@ -1,7 +1,7 @@
 //! Runs specifications. It knows no domain: modules bring the words of theirs and answer for them.
 //!
 //! A specification is a feature in Gherkin or an OpenSpec `spec.md`. [`run`] reads all of it first and runs nothing if
-//! there is a mistake in it. What the sentences mean is written in `openspec/specs/dialekt/spec.md`, in dialekt.
+//! there is a mistake in it. What the sentences mean is written in `dialekt/spec/dialekt/`, in dialekt.
 
 mod change;
 mod clash;

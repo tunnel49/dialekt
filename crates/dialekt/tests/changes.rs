@@ -1,11 +1,11 @@
-//! Runs openspec/specs/changes-in-a-task/spec.md. The code behind the words of `changes v0` is here.
+//! Runs dialekt/spec/changes/changes.feature. The code behind the words of `changes v0` is here.
 
 use std::path::Path;
 
 use dialekt::{Code, Data, Module, Part, change, run_in, texts};
 use yaml_serde::{Mapping, Value};
 
-const PAGE: &str = include_str!("../../../languages/changes.yaml");
+const PAGE: &str = include_str!("../../../dialekt/dsl/changes.yaml");
 
 /// The functions that `changes v0` calls. A specification is known by its place in the list.
 fn changes() -> Code<Vec<String>> {
@@ -42,10 +42,9 @@ fn row(columns: impl IntoIterator<Item = (&'static str, impl Into<Value>)>) -> V
     Value::Mapping(all.collect::<Mapping>())
 }
 
-#[test]
-fn it_runs_the_specification_of_changes() {
+fn passes(path: &str, scenario: &str) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = std::fs::read_to_string(root.join("openspec/specs/changes-in-a-task/spec.md")).unwrap();
+    let text = std::fs::read_to_string(root.join(path)).unwrap();
     let outcomes = match run_in(&root, &[&changes(), &Data], &text) {
         Ok(outcomes) => outcomes,
         Err(mistakes) => panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()),
@@ -54,9 +53,20 @@ fn it_runs_the_specification_of_changes() {
     let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
     assert!(stopped.is_empty(), "{stopped}");
     // A run that leaves out scenarios would pass too, so they are counted in another way.
-    let headings = text.lines().filter(|l| l.starts_with("#### Scenario: ")).count();
+    let headings = text.lines().filter(|l| l.starts_with(scenario)).count();
     assert!(headings > 0);
     assert_eq!(outcomes.len(), headings);
+}
+
+#[test]
+fn it_runs_the_specification_of_changes() {
+    passes("dialekt/spec/changes/changes.feature", "    Scenario: ");
+}
+
+// Until openspec/ is gone, both are run.
+#[test]
+fn it_runs_what_it_came_from() {
+    passes("openspec/specs/changes-in-a-task/spec.md", "#### Scenario: ");
 }
 
 #[test]

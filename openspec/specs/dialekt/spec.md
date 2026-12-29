@@ -33,8 +33,8 @@ A specification that is run has results, one for each scenario: "passes", "isn't
 kept a step from being answered or done, and at which step.
 
 Uses:
-  /languages/data.yaml
-  /languages/dialekt.yaml
+  /dialekt/dsl/data.yaml
+  /dialekt/dsl/dialekt.yaml
 
 ## Requirements
 

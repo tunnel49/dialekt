@@ -105,9 +105,9 @@ Feature: lamps
 ```
 
 `dialekt::change` takes the specification and such a change. It gives the new text, or everything in the change that
-doesn't fit. [The specification of changes](openspec/specs/changes-in-a-task/spec.md) says the rest.
+doesn't fit. [The specification of changes](dialekt/spec/changes/changes.feature) says the rest.
 
-dialekt runs [its own specification](openspec/specs/dialekt/spec.md), which says all that the language can do. The test
+dialekt runs [its own specification](dialekt/spec/dialekt/README.md), which says all that the language can do. The test
 that does it is `crates/dialekt/tests/itself.rs`. The code is a proof of concept, and will be written again from the
 specification.
 
@@ -121,8 +121,8 @@ POST /scenario/1
 {"so": true}
 ```
 
-[The specification of `dialekt-http`](openspec/specs/dialekt-http/spec.md) has all the questions, and what counts as an
-answer.
+[The specification of `dialekt-http`](dialekt/spec/testbeds/testbeds.feature) has all the questions, and what counts
+as an answer.
 
 `crates/gherkin` reads Gherkin files, and knows nothing about dialekt. [Its
-specification](openspec/specs/gherkin/spec.md) says which part of Gherkin.
+specification](dialekt/spec/gherkin/gherkin.feature) says which part of Gherkin.

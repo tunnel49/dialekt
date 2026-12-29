@@ -478,13 +478,13 @@ mod tests {
     fn only_a_path_needs_a_root() {
         let nowhere = Err("there is no git root here".to_string());
         let with = |uses: &str| {
-            let data = [Vocabulary::new(include_str!("../../../languages/data.yaml"))];
+            let data = [Vocabulary::new(include_str!("../../../dialekt/dsl/data.yaml"))];
             let text = format!("Feature: x\n  Uses:\n    {uses}\n\nScenario: y\nThen 1 equals 1");
             read(&nowhere, &data, false, &text)
                 .map(|_| ())
                 .map_err(|m| m[0].why.clone())
         };
         assert_eq!(with("data v0"), Ok(()));
-        assert_eq!(with("/languages/data.yaml"), nowhere.clone().map(|_: PathBuf| ()));
+        assert_eq!(with("/dialekt/dsl/data.yaml"), nowhere.clone().map(|_: PathBuf| ()));
     }
 }
