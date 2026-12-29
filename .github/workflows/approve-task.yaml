@@ -1,0 +1,20 @@
+# approve-task: a comment that starts with /approve on a Task has a copy of the Task signed. Only starts loom's workflow,
+# which reads the comment, its author and the Task itself, and decides what is signed (tunnel49/loom#839).
+# For the trial: an App for the whole organization takes over from this file.
+name: "Agent · Approve a Task"
+on:
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  approve-task:
+    if: ${{ !github.event.issue.pull_request && startsWith(github.event.comment.body, '/approve') }}
+    permissions:
+      contents: read
+      issues: write # the answer on the Task
+      id-token: write # the certificate of the signature
+      attestations: write # keep the signature with this repository
+    uses: tunnel49/loom/.github/workflows/approve-task.yaml@main
+    with:
+      repository: ${{ github.repository }}
+      comment: ${{ github.event.comment.id }}
