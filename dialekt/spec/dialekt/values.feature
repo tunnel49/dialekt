@@ -12,6 +12,7 @@ Feature: values
     same function, which gets the value and can't tell which way it was written.
 
     # From OpenSpec: dialekt / The three ways to give a value
+    @task_18
     Scenario: The three ways to give a value
       Given a specification: -> $S
         ```
@@ -53,6 +54,7 @@ Feature: values
     "equals" comes from the data vocabulary, which gives an error when two types meet inside a seq or a map.
 
     # From OpenSpec: dialekt / Types that don't fit
+    @task_18
     Scenario: Types that don't fit
       Given a specification: -> $S
         """
@@ -104,6 +106,7 @@ Feature: values
         | "$A.label equals:"                |        | wrong kind |
 
     # From OpenSpec: dialekt / Whole numbers and decimals
+    @task_3
     Scenario: Whole numbers and decimals
       Given a specification: -> $S
         ```
@@ -124,6 +127,7 @@ Feature: values
     can't hold, such as `.nan`, is refused.
 
     # From OpenSpec: dialekt / The same value in other forms
+    @task_15
     Scenario: The same value in other forms
       Given a specification: -> $S
         """
@@ -159,6 +163,7 @@ Feature: values
       Then $S passes
 
     # From OpenSpec: dialekt / Another value
+    @task_18
     Scenario: Another value
       Given a specification: -> $S
         """
@@ -230,6 +235,7 @@ Feature: values
         | a text where the number was | "couldn't be answered: an int can't be compared with a str" | "$B.timer equals:" |
 
     # From OpenSpec: dialekt / Blocks that can't be read
+    @task_18
     Scenario: Blocks that can't be read
       Given a specification: -> $S
         """
@@ -283,6 +289,7 @@ Feature: values
         | "$C.label equals:" |      | unreadable block |
 
     # From OpenSpec: dialekt / A sentence with a block is another sentence
+    @task_24
     Scenario: A sentence with a block is another sentence
       Given a vocabulary: -> $V
         ```
@@ -340,6 +347,7 @@ Feature: values
     nothing.
 
     # From OpenSpec: dialekt / The list that a table stands for
+    @task_15
     Scenario: The list that a table stands for
       Given a specification: -> $S
         """
@@ -373,6 +381,7 @@ Feature: values
       Then $S passes
 
     # From OpenSpec: dialekt / Tables that can't be read
+    @task_15
     Scenario: Tables that can't be read
       Given a specification: -> $S
         ```
@@ -414,6 +423,7 @@ Feature: values
     unknown word.
 
     # From OpenSpec: dialekt / On the line, in a block and held by a name
+    @task_18
     Scenario: On the line, in a block and held by a name
       Given a specification: -> $S
         """
@@ -468,6 +478,7 @@ Feature: values
       Then $S passes
 
     # From OpenSpec: dialekt / Maps that don't fit
+    @task_15
     Scenario: Maps that don't fit
       Given a specification: -> $S
         ```
@@ -509,6 +520,7 @@ Feature: values
     and a map have no such answer.
 
     # From OpenSpec: dialekt / Lists with and without elements
+    @task_19
     Scenario: Lists with and without elements
       Given a specification: -> $S
         ```
@@ -549,6 +561,7 @@ Feature: values
         | a text                              | "couldn't be answered: $B.timer[0].at is a str, and a seq belongs here"    | "$B.timer[0].at isn't empty" |
 
     # From OpenSpec: dialekt / What can't be empty
+    @task_19
     Scenario: What can't be empty
       Given a specification: -> $S
         ```
@@ -566,6 +579,7 @@ Feature: values
         | $A.label is empty | $A.label | wrong kind |
 
     # From OpenSpec: dialekt / A vocabulary with the same words
+    @task_42
     Scenario: A vocabulary with the same words
       Given a vocabulary: -> $V
         ```

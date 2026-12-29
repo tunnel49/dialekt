@@ -13,6 +13,7 @@ Feature: pages
     used and not brought, is refused.
 
     # From OpenSpec: dialekt / The vocabularies that the examples use
+    @task_42
     Scenario: The vocabularies that the examples use
       When the vocabulary "lamps v0" is read -> $l
       Then $l equals:
@@ -128,6 +129,7 @@ Feature: pages
         ```
 
     # From OpenSpec: dialekt / The vocabulary that these scenarios are written in
+    @task_26
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "dialekt v0" is read -> $v
       Then $v equals:
@@ -219,6 +221,7 @@ Feature: pages
     isn't checked. What is unknown, missing or there twice on a page is a flaw, and a vocabulary with flaws isn't sound.
 
     # From OpenSpec: dialekt / A value under another name, and two things of one kind
+    @task_24
     Scenario: A value under another name, and two things of one kind
       Given a vocabulary: -> $V
         ```
@@ -267,6 +270,7 @@ Feature: pages
         | $A is brighter than 0.2 | "0.2" | unknown word |
 
     # From OpenSpec: dialekt / Pages with a flaw
+    @task_34
     Scenario: Pages with a flaw
       When each page is read: -> $flaws
         | entries                                                                                                                          |
@@ -309,6 +313,7 @@ Feature: pages
     sort is a flaw.
 
     # From OpenSpec: dialekt / The page and the code don't agree
+    @task_24
     Scenario: The page and the code don't agree
       Given a vocabulary: -> $V
         ```
@@ -331,6 +336,7 @@ Feature: pages
         |                       | lose      | unused function  |
 
     # From OpenSpec: dialekt / A kind that can't be introduced, and one that can't be read
+    @task_24
     Scenario: A kind that can't be introduced, and one that can't be read
       Given a vocabulary: -> $V
         ```
@@ -382,6 +388,7 @@ Feature: pages
     in what a step gives when the step gives it.
 
     # From OpenSpec: dialekt / The vocabulary of bills
+    @task_38
     Scenario: The vocabulary of bills
       When the vocabulary "bills v0" is read -> $v
       Then $v equals:
@@ -413,6 +420,7 @@ Feature: pages
         ```
 
     # From OpenSpec: dialekt / The value as a whole, and what is in it
+    @task_20
     Scenario: The value as a whole, and what is in it
       Given a specification: -> $S
         """
@@ -465,6 +473,7 @@ Feature: pages
       Then $S passes
 
     # From OpenSpec: dialekt / What is told before anything runs
+    @task_20
     Scenario: What is told before anything runs
       Given a specification: -> $S
         ```
@@ -503,6 +512,7 @@ Feature: pages
         | $bill.lines[0].lamp.length equals 4   | "$bill.lines[0].lamp.length" | wrong kind   |
 
     # From OpenSpec: dialekt / What is told in the run
+    @task_20
     Scenario: What is told in the run
       Given a specification: -> $S
         """
@@ -550,6 +560,7 @@ Feature: pages
         | a position behind the end           | "couldn't be answered: $result.lines has no [0]"                                                                        | "$result.lines[0].price equals 30" |
 
     # From OpenSpec: dialekt / Fields and items with a flaw
+    @task_38
     Scenario: Fields and items with a flaw
       When each page is read: -> $flaws
         | entries                                                                                           |
@@ -579,6 +590,7 @@ Feature: pages
     told like a misspelled field: before anything runs where it is written, and in the run where a step gives it.
 
     # From OpenSpec: dialekt / Lists of texts, of a value and of anything
+    @task_38
     Scenario: Lists of texts, of a value and of anything
       Given a vocabulary: -> $V
         ```
@@ -634,6 +646,7 @@ Feature: pages
         | '$result[0].color equals "white"' | "$result[0].color" | wrong kind |
 
     # From OpenSpec: dialekt / Types with a flaw
+    @task_38
     Scenario: Types with a flaw
       When each page is read: -> $flaws
         | entries                                                                                 |

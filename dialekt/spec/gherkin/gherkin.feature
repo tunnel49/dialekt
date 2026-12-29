@@ -8,6 +8,7 @@ Feature: gherkin
     to the caller. Every scenario and step has its line and its text. Empty lines and comments mean nothing.
 
     # From OpenSpec: gherkin / A feature with a background and a rule
+    @task_2
     Scenario: A feature with a background and a rule
       When this text is read:
         ```
@@ -39,6 +40,7 @@ Feature: gherkin
     the same scenario or background. The first step there counts as Given if it begins with one of those two.
 
     # From OpenSpec: gherkin / What And and But stand for
+    @task_2
     Scenario: What And and But stand for
       When a scenario has steps that begin with Given, And, When, Then, But and And
       Then their keywords are Given, Given, When, Then, Then and Then
@@ -50,6 +52,7 @@ Feature: gherkin
     cells as its first.
 
     # From OpenSpec: gherkin / A block keeps its own spaces
+    @task_2
     Scenario: A block keeps its own spaces
       When this text is read:
         ```
@@ -66,6 +69,7 @@ Feature: gherkin
       Then the step has a block with the four lines `Open`, `  from nine`, an empty one and `# to five`
 
     # From OpenSpec: gherkin / What a cell can hold
+    @task_2
     Scenario: What a cell can hold
       When a step has a table with the row `| a \| b | \\ | two\nlines |  |`
       Then the row has four cells: `a | b`, one backslash, two lines, and an empty text
@@ -76,6 +80,7 @@ Feature: gherkin
     that doesn't end, and where something else stands before the feature, since nothing after that can be told apart.
 
     # From OpenSpec: gherkin / Two misspelled keywords and a short row
+    @task_2
     Scenario: Two misspelled keywords and a short row
       When this text is read:
         ```
@@ -90,6 +95,7 @@ Feature: gherkin
       Then the mistakes are on the lines 3, 6 and 7, and the one on line 6 says that the row has too few cells
 
     # From OpenSpec: gherkin / Lines in the wrong place
+    @task_2
     Scenario: Lines in the wrong place
       When features are read that each have one of these mistakes
       Then each is told on the line in the table:
@@ -106,6 +112,7 @@ Feature: gherkin
         | a scenario, but no feature above it                    | the scenario's heading   |
 
     # From OpenSpec: gherkin / A text without a feature
+    @task_2
     Scenario: A text without a feature
       When an empty text is read, and one with only a comment
       Then each has one mistake, on line 1
@@ -117,6 +124,7 @@ Feature: gherkin
     other words for Feature and Scenario, a media type on a block, and every language but English.
 
     # From OpenSpec: gherkin / English is named
+    @task_2
     Scenario: English is named
       When a feature begins with the line `# language: en`
       Then it is read as it is without that line
@@ -141,12 +149,14 @@ Feature: gherkin
     refuses.
 
     # From OpenSpec: gherkin / Cucumber's good files
+    @task_2
     Scenario: Cucumber's good files
       When each file in Cucumber's folder `good` is read
       Then what comes out is what the file beside it says, or the file is refused
       And these 13 are read: `background`, `datatables`, `datatables_with_new_lines`, `escaped_pipes`, `incomplete_feature_1`, `incomplete_feature_2`, `language`, `minimal`, `minimal.crlf`, `rule_without_name_and_description`, `trim_space`, `trim_tab` and `very_long`
 
     # From OpenSpec: gherkin / Cucumber's bad files
+    @task_2
     Scenario: Cucumber's bad files
       When each file in Cucumber's folder `bad` is read
       Then every one is refused
