@@ -1,0 +1,26 @@
+name: Try signed-task
+on:
+  push:
+    branches: [try-signed-task]
+permissions:
+  attestations: read
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        number: [93, 94]
+    steps:
+      - id: task
+        uses: tunnel49/loom/.github/actions/signed-task@30a3492fd658acfafef4c23b702bc741440706214a3647329f76310476c8404d
+        with:
+          number: ${{ matrix.number }}
+      - env:
+          FILE: ${{ steps.task.outputs.file }}
+          TITLE: ${{ steps.task.outputs.title }}
+        run: |
+          echo "$TITLE"
+          { printf '%s\n\n' "$TITLE"; cat "$FILE"; } | sha256sum
