@@ -19,6 +19,7 @@ pub struct Step {
 }
 
 pub struct Scenario {
+    pub tags: Vec<String>,
     pub line: usize,
     pub name: String,
     pub steps: Vec<Step>,
@@ -366,6 +367,7 @@ fn scenario<'a>(
         mistakes.push(Mistake::new(Cause::MissingCheck, "", "this scenario checks nothing").on(scenario.line));
     }
     Scenario {
+        tags: scenario.tags.clone(),
         line: scenario.line,
         name: scenario.name.clone(),
         steps: read,
