@@ -1,4 +1,4 @@
-//! The scenarios of openspec/specs/gherkin/spec.md, but for those about Cucumber's own files.
+//! The scenarios of specs/gherkin/gherkin.feature, but for those about Cucumber's own files.
 
 use gherkin::{Feature, Keyword, Mistake, Step, parse};
 

@@ -15,7 +15,7 @@ has results, as in dialekt's own specification.
 
 Uses:
   /languages/data.yaml
-  /languages/testbeds.yaml
+  /specs/testbeds/testbeds.yaml
 
 ## Requirements
 

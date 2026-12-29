@@ -15,7 +15,7 @@ use yaml_serde::Value;
 #[path = "../../dialekt/tests/lamps/mod.rs"]
 mod lamps;
 
-const PAGE: &str = include_str!("../../../languages/testbeds.yaml");
+const PAGE: &str = include_str!("../../../specs/testbeds/testbeds.yaml");
 
 const USES: &str = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n  Scenario: x\n";
 
@@ -279,11 +279,7 @@ impl Beds {
 }
 
 fn specification() -> String {
-    std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../openspec/specs/dialekt-http/spec.md"
-    ))
-    .unwrap()
+    std::fs::read_to_string(root().join("specs/testbeds/testbeds.feature")).unwrap()
 }
 
 /// Where the paths under its `Uses:` begin.
@@ -291,17 +287,27 @@ fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
-#[test]
-fn it_runs_its_own_specification() {
-    let text = specification();
-    let outcomes = run_in(root(), &[&testbeds(), &Data], &text)
+fn passes(text: &str, scenario: &str) {
+    let outcomes = run_in(root(), &[&testbeds(), &Data], text)
         .unwrap_or_else(|mistakes| panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()));
     let stopped = outcomes.iter().filter(|o| o.stopped.is_some());
     let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
     assert!(stopped.is_empty(), "{stopped}");
-    let headings = text.lines().filter(|l| l.starts_with("#### Scenario: ")).count();
+    let headings = text.lines().filter(|l| l.starts_with(scenario)).count();
     assert!(headings > 0);
     assert_eq!(outcomes.len(), headings);
+}
+
+#[test]
+fn it_runs_its_own_specification() {
+    passes(&specification(), "    Scenario: ");
+}
+
+// Until openspec/ is gone, both are run.
+#[test]
+fn it_runs_what_it_came_from() {
+    let text = std::fs::read_to_string(root().join("openspec/specs/dialekt-http/spec.md")).unwrap();
+    passes(&text, "#### Scenario: ");
 }
 
 #[test]

@@ -20,7 +20,7 @@ it is, and one of these causes:
 
 Uses:
   /languages/data.yaml
-  /languages/changes.yaml
+  /specs/changes/changes.yaml
 
 ## Requirements
 
