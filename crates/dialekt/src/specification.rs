@@ -94,6 +94,62 @@ pub fn paths(text: &str) -> Vec<String> {
     all
 }
 
+/// The files that its steps take a block from, each once. There are none if it can't be read.
+pub fn blocks(text: &str) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    let Ok(feature) = as_gherkin(text).and_then(|text| parse(&text)) else {
+        return all;
+    };
+    for group in std::iter::once(&feature.outside).chain(&feature.rules) {
+        let steps = group.scenarios.iter().flat_map(|s| &s.steps);
+        for s in group.background.iter().flatten().chain(steps) {
+            if let Ok((_, Some(path))) = without_file(&s.text)
+                && !all.contains(&path)
+            {
+                all.push(path);
+            }
+        }
+    }
+    all
+}
+
+/// The step without `<- "/a/file"`, and that path. It stands right behind the colon.
+fn without_file(text: &str) -> Result<(String, Option<String>), String> {
+    let words = words(text);
+    let Some(at) = words.iter().position(|w| *w == "<-") else {
+        return Ok((text.to_string(), None));
+    };
+    let wrong = || "a file stands behind the colon, as in `: <- \"/a/file\"`, and a name behind that".to_string();
+    let path = words.get(at + 1).ok_or_else(wrong)?;
+    let Some(Value::String(file)) = value::word(path) else {
+        return Err(wrong());
+    };
+    if words[..at].contains(&"->") {
+        return Err(
+            "a name for the result stands at the end, behind the file, as in `: <- \"/a/file\" -> $x`".to_string(),
+        );
+    }
+    if at == 0 || words[at - 1] != ":" || !matches!(words[at + 2..], [] | ["->", _]) {
+        return Err(wrong());
+    }
+    if !root::is_path(&file) {
+        return Err(format!("{file} is no path from the root, as in \"/a/file\""));
+    }
+    let offset = |word: &str| word.as_ptr() as usize - text.as_ptr() as usize;
+    let sentence = text[..offset(words[at])].trim_end();
+    Ok((format!("{sentence}{}", &text[offset(path) + path.len()..]), Some(file)))
+}
+
+/// What a file holds: the value in it if it is YAML by its name, and else its text.
+fn from_file(files: &Files, path: &str) -> Result<Value, String> {
+    let text = files(path)?;
+    if path.ends_with(".yaml") {
+        value::parse(&text).map_err(|why| format!("{path}: {why}"))
+    } else {
+        Ok(text.into())
+    }
+}
+
 fn as_gherkin(text: &str) -> Result<String, Vec<Error>> {
     if openspec::is_openspec(text) {
         openspec::to_gherkin(text)
@@ -135,8 +191,8 @@ fn no_scenario(line: usize) -> Error {
 
 fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Error>> {
     let feature = parse(text)?;
-    let (list, files) = find(files, there, runs, above(&feature, text))?;
-    let all: Vec<&Vocabulary> = there.iter().chain(files.iter().map(|(_, page)| page)).collect();
+    let (list, pages) = find(files, there, runs, above(&feature, text))?;
+    let all: Vec<&Vocabulary> = there.iter().chain(pages.iter().map(|(_, page)| page)).collect();
     let (languages, uses) = languages(&all, &list)?;
 
     let (mut scenarios, mut errors) = (Vec::new(), Vec::new());
@@ -145,6 +201,7 @@ fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> 
         let shared: Vec<&gherkin::Step> = outer.chain(&group.background).flatten().collect();
         for s in &group.scenarios {
             scenarios.push(scenario(
+                files,
                 &languages,
                 s,
                 shared.iter().copied().chain(&s.steps),
@@ -160,7 +217,7 @@ fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> 
             scenarios,
             kinds: languages[""].seen.clone(),
             uses,
-            files,
+            files: pages,
         })
     } else {
         Err(errors)
@@ -380,6 +437,7 @@ fn is_version(word: &str) -> bool {
 // ---- Scenarios and steps
 
 fn scenario<'a>(
+    files: &Files,
     languages: &BTreeMap<String, Language>,
     scenario: &gherkin::Scenario,
     steps: impl Iterator<Item = &'a gherkin::Step>,
@@ -391,7 +449,7 @@ fn scenario<'a>(
     let mut unsure: Vec<&str> = Vec::new();
     let mut read = Vec::new();
     for s in steps {
-        match step(languages, s, &mut names) {
+        match step(files, languages, s, &mut names) {
             Ok(node) => read.push(Step {
                 line: s.line,
                 text: s.text.clone(),
@@ -431,14 +489,30 @@ fn does_something(step: &Node) -> bool {
     matches!(step.form, Form::New | Form::Do)
 }
 
-fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut Names) -> Result<Node, Error> {
+fn step(
+    files: &Files,
+    languages: &BTreeMap<String, Language>,
+    s: &gherkin::Step,
+    names: &mut Names,
+) -> Result<Node, Error> {
     let unreadable = |why: String| Error::new(Cause::UnreadableBlock, "", why);
+    let (text, file) = without_file(&s.text).map_err(|why| Error::new(Cause::UnreadableBlock, "<-", why))?;
+    if file.is_some() && (s.block.is_some() || !s.table.is_empty()) {
+        return Err(unreadable(
+            "a step has its block from a file or under it, not both".to_string(),
+        ));
+    }
+    let from = file
+        .as_ref()
+        .map(|path| from_file(files, path).map_err(|why| Error::new(Cause::UnreadableBlock, path, why)));
+    let from = from.transpose()?;
     let block = match &s.block {
+        _ if from.is_some() => from.map(Ok),
         Some(text) => Some(value::parse(text)),
         None if !s.table.is_empty() => Some(list(&s.table)),
         None => None,
     };
-    let words = words(&s.text);
+    let words = words(&text);
     if let [.., "->", name, ":"] = words[..] {
         return Err(unreadable(format!(
             "the name stands after the colon, as in `: -> {name}`"
@@ -454,7 +528,7 @@ fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut N
         ));
     }
     let block = block.transpose().map_err(unreadable)?;
-    let (listed_as, text) = topic(&s.text).unwrap_or(("", &s.text));
+    let (listed_as, text) = topic(&text).unwrap_or(("", &text));
     let Some(language) = languages.get(listed_as) else {
         let why = format!("no vocabulary is listed as {listed_as}");
         return Err(Error::new(Cause::UnknownVocabulary, listed_as, why));

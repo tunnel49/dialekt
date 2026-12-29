@@ -340,6 +340,68 @@ Feature: values
         | $A shows "Open" | Open | unknown word |
         | "$A says:"      | ":"  | unknown word |
 
+  Rule: A block can come from a file
+    `<-` with a path behind the colon of a step SHALL bring in the file as the step's block. The path stands in quotes
+    and begins at the root of the repository, and a name for the result stands behind it. A file whose name ends in
+    `.yaml` is read as a block is. Any other file is a text, just as it is. A file that can't be read is told before
+    anything runs.
+
+    @task_100
+    Scenario: A text and a map from files
+      Given a folder: -> $F
+        ```
+        files:
+          snippets/hall.txt: Hall
+          snippets/lamp.yaml: "{label: Hall, watts: 40}"
+        ```
+      And a specification: -> $S
+        ```
+        scenarios: |
+          Scenario: the label
+            Given a lamp: <- "/snippets/lamp.yaml" -> $A
+            When the label of $A is read
+            Then $result equals: <- "/snippets/hall.txt"
+            And $A.watts equals 40
+        ```
+      When $S is run in $F
+      Then $S.errors is empty
+      And $S passes
+
+    @task_100
+    Scenario: Files that can't be a block
+      Given a folder: -> $F
+        ```
+        files:
+          snippets/hall.txt: Hall
+          snippets/broken.yaml: "{label: Hall"
+        ```
+      And a specification: -> $S
+        """
+        scenarios: |
+          Scenario: a file for each step
+            Given a lamp: <- "/snippets/none.yaml"
+            And a lamp: <- "/snippets/broken.yaml"
+            And a lamp: <- "/snippets/hall.txt"
+            And a lamp: <- "/../hall.txt"
+            And a lamp <- "/snippets/hall.txt"
+            And a lamp: -> $A <- "/snippets/hall.txt"
+            And a lamp: <- "/snippets/hall.txt"
+              ```
+              label: Hall
+              ```
+        """
+      When $S is read in $F
+      Then $S.errors equals:
+        | at                                          | word                   | cause            |
+        |---------------------------------------------|------------------------|------------------|
+        | 'a lamp: <- "/snippets/none.yaml"'          | /snippets/none.yaml    | unreadable block |
+        | 'a lamp: <- "/snippets/broken.yaml"'        | /snippets/broken.yaml  | unreadable block |
+        | 'a lamp: <- "/snippets/hall.txt"'           |                        | wrong kind       |
+        | 'a lamp: <- "/../hall.txt"'                 | <-                     | unreadable block |
+        | a lamp <- "/snippets/hall.txt"              | <-                     | unreadable block |
+        | 'a lamp: -> $A <- "/snippets/hall.txt"'     | <-                     | unreadable block |
+        | 'a lamp: <- "/snippets/hall.txt"'           |                        | unreadable block |
+
   Rule: A table under a step is a list
     Rows between `|` directly under a step SHALL be read as the YAML list that they stand for, and that list is the last
     value of the step. The first row has the names, and every other row is a mapping. An empty cell is YAML's null. A

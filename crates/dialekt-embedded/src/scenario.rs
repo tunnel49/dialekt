@@ -76,15 +76,25 @@ impl Scenario {
     }
 
     fn read(&self) -> Result<At, End> {
-        let paths = dialekt::paths(&self.feature).into_iter();
-        let files: BTreeMap<_, _> = paths.map(|path| (path.clone(), self.caller.read(&path))).collect();
+        let ask = |path: String| (path.clone(), self.caller.read(&path));
+        let mut files: BTreeMap<_, _> = dialekt::paths(&self.feature).into_iter().map(ask).collect();
+        let named: Vec<String> = files.keys().cloned().collect();
+        for path in dialekt::blocks(&self.feature) {
+            if !named.contains(&path) {
+                files.insert(path.clone(), self.caller.read(&path));
+            }
+        }
         if !self.caller.settled() {
             return Err(End::Waits);
         }
         // dialekt brings the code for its own language, and the caller has that for the others.
         let own = Data.vocabularies();
         let mut languages: Vec<Vocabulary> = Vec::new();
-        for page in files.values().flatten().map(|text| Vocabulary::new(text)) {
+        for page in named
+            .iter()
+            .filter_map(|path| files[path].as_ref().ok())
+            .map(|text| Vocabulary::new(text))
+        {
             let known = |v: &Vocabulary| v.called() == page.called();
             if !page.name.is_empty() && !own.iter().chain(&languages).any(known) {
                 languages.push(page);

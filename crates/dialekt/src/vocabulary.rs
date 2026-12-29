@@ -208,6 +208,7 @@ pub fn words(text: &str) -> Vec<&str> {
     let (mut words, mut rest) = (Vec::new(), text.trim_start());
     while let Some(first) = rest.chars().next() {
         let whole = match first {
+            '<' if rest.starts_with("<-") => Some(2),
             '<' => rest.find('>').map(|i| i + 1),
             '"' => end_of_quotes(rest),
             '{' => crate::map::end(rest),
