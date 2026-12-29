@@ -33,9 +33,9 @@ no area, since several can use it.
 
 ## Tags
 
-A scenario names the Task that last changed what it says, such as `@task_55`. The tag stays, so whoever reads the
-scenario can find the reasoning. A Task that only rewrites the form keeps the old tag. Scenarios from before the tags have
-none yet. `@slow` marks a scenario that takes long. dialekt itself gives no tag a meaning.
+A scenario names the Task that last changed what it says, such as `@task_55`, so whoever reads it can find the
+reasoning. A Task that only rewrites the form keeps the tag that is there. Not every scenario has a tag yet. `@slow`
+marks a scenario that takes long. dialekt itself gives no tag a meaning.
 
 ## One test for each scenario
 
@@ -55,5 +55,5 @@ It can answer over HTTP, as a program of its own beside the code. dialekt asks i
 
 ## OpenSpec
 
-It is still here beside the new folder until the move is done
-([dialekt#52](https://github.com/tunnel49/dialekt/issues/52)). Both sides run, and the old one only shrinks.
+`openspec/specs/` has the same specifications in OpenSpec's form, and both are run. A scenario that is changed is taken
+out there. [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.
