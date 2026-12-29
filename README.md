@@ -124,5 +124,15 @@ POST /scenario/1
 [The specification of `dialekt-http`](dialekt/spec/testbeds/testbeds.feature) has all the questions, and what counts
 as an answer.
 
+dialekt can also be inside a program in another language, as one WebAssembly file that needs no files and no network. It
+hands back each question, and the program goes on with the answer:
+
+```
+cargo build --release --package dialekt-embedded --target wasm32-unknown-unknown
+```
+
+[Its specification](dialekt/spec/embedded/embedded.feature) says what such a program gets, and
+[the code](crates/dialekt-embedded/src/lib.rs) shows the messages. There is no package for a language yet.
+
 `crates/gherkin` reads Gherkin files, and knows nothing about dialekt. [Its
 specification](dialekt/spec/gherkin/gherkin.feature) says which part of Gherkin.

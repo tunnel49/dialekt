@@ -8,6 +8,14 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+# The WebAssembly file is carried by every package that has dialekt inside.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
 [workspace.dependencies]
 dialekt = { path = "crates/dialekt" }
 dialekt-http = { path = "crates/dialekt-http" }

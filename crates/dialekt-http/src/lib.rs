@@ -2,18 +2,37 @@
 //! specification is about, and answers for the words of its domain.
 //!
 //! What it is asked, and what counts as an answer, is written in `dialekt/spec/testbeds/testbeds.feature`. Nothing is
-//! decided here: whatever isn't a clear answer is an error.
+//! decided here: whatever isn't a clear answer is an error. The same questions can travel in another way, on a [`Line`]
+//! of its own.
 
 mod client;
 
-use client::ask;
+use std::rc::Rc;
+
+pub use client::without_error;
 use dialekt::{Answer, Module, Part, Scene, Vocabulary, With};
 use serde_json::{Value as Json, json};
+
+/// How a question gets to a testbed, and its answer back.
+pub trait Line: std::fmt::Debug {
+    /// Asks once. What the testbed tells as an error is one here.
+    fn ask(&self, method: &str, path: &str, body: Option<&Json>) -> Result<Json, String>;
+}
+
+/// A host and a port, which are asked over HTTP.
+#[derive(Debug)]
+struct Address(String);
+
+impl Line for Address {
+    fn ask(&self, method: &str, path: &str, body: Option<&Json>) -> Result<Json, String> {
+        client::ask(&self.0, method, path, body)
+    }
+}
 
 /// A module that asks a testbed. It has the vocabularies that a person approved, and never the testbed's own.
 #[derive(Debug)]
 pub struct Testbed {
-    address: String,
+    line: Rc<dyn Line>,
     vocabularies: Vec<Vocabulary>,
 }
 
@@ -50,10 +69,14 @@ impl std::fmt::Display for Refused {
 }
 
 impl Testbed {
-    /// The only way to get one, so nothing is asked of a testbed whose functions weren't compared. The address is a host
-    /// and a port, such as "127.0.0.1:8080".
+    /// The address is a host and a port, such as "127.0.0.1:8080".
     pub fn connect(address: &str, vocabularies: Vec<Vocabulary>) -> Result<Testbed, Refused> {
-        let answer = ask(address, "GET", "/", None).map_err(Refused::Unanswered)?;
+        Testbed::on(Rc::new(Address(address.to_string())), vocabularies)
+    }
+
+    /// The only way to get one, so nothing is asked of a testbed whose functions weren't compared.
+    pub fn on(line: Rc<dyn Line>, vocabularies: Vec<Vocabulary>) -> Result<Testbed, Refused> {
+        let answer = line.ask("GET", "/", None).map_err(Refused::Unanswered)?;
         let mut different = Vec::new();
         for vocabulary in &vocabularies {
             let name = vocabulary.called();
@@ -83,10 +106,7 @@ impl Testbed {
             }
         }
         if different.is_empty() {
-            Ok(Testbed {
-                address: address.to_string(),
-                vocabularies,
-            })
+            Ok(Testbed { line, vocabularies })
         } else {
             Err(Refused::Different(different))
         }
@@ -99,14 +119,14 @@ impl Module for Testbed {
     }
 
     fn begin(&self) -> Result<Box<dyn Scene>, String> {
-        let answer = ask(&self.address, "POST", "/scenario", None)?;
+        let answer = self.line.ask("POST", "/scenario", None)?;
         let id = text(only(&answer, "scenario")?)?;
         // It becomes a part of the path.
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_graphic()) {
             return Err(format!("the testbed's scenario can't stand in a path: {id:?}"));
         }
         Ok(Box::new(Asked {
-            address: self.address.clone(),
+            line: Rc::clone(&self.line),
             path: format!("/scenario/{id}"),
         }))
     }
@@ -114,7 +134,7 @@ impl Module for Testbed {
 
 /// One scenario at a testbed.
 struct Asked {
-    address: String,
+    line: Rc<dyn Line>,
     path: String,
 }
 
@@ -122,7 +142,7 @@ impl Scene for Asked {
     fn call(&mut self, vocabulary: &str, function: &str, args: &[Part]) -> Result<Answer, String> {
         let args: Vec<Json> = args.iter().map(told).collect();
         let body = json!({ "vocabulary": vocabulary, "call": function, "args": args });
-        let answer = ask(&self.address, "POST", &self.path, Some(&body))?;
+        let answer = self.line.ask("POST", &self.path, Some(&body))?;
         let kind = answer.as_object().and_then(|a| a.keys().next()).map(String::as_str);
         match kind {
             Some("done") => done(&answer).map(|()| Answer::Done),
@@ -143,7 +163,7 @@ impl Scene for Asked {
     }
 
     fn end(&mut self) -> Result<(), String> {
-        done(&ask(&self.address, "DELETE", &self.path, None)?)
+        done(&self.line.ask("DELETE", &self.path, None)?)
     }
 }
 

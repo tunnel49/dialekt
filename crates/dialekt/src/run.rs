@@ -2,13 +2,14 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::rc::Rc;
 
 use yaml_serde::Value;
 
 use crate::inside::Shape;
-use crate::specification::{self, Root, Scenario, Specification};
+use crate::specification::{self, Files, Specification};
 use crate::step::{Form, Node};
-use crate::vocabulary::{Kinds, MARK, article, bare, parts_of_path};
+use crate::vocabulary::{MARK, article, bare, parts_of_path};
 use crate::{Mistake, Vocabulary, value};
 
 /// What goes to a module and comes back from it.
@@ -105,6 +106,22 @@ pub struct Stopped {
     pub why: Stop,
 }
 
+/// The step, why it stopped, and the values that a check was about.
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}: {}", self.at, self.why)?;
+        let Stop::NotSo(values) = &self.why else {
+            return Ok(());
+        };
+        for (word, value) in values {
+            let value = yaml_serde::to_string(value).map_err(|_| std::fmt::Error)?;
+            let gap = if value.trim_end().contains('\n') { "\n" } else { " " };
+            write!(f, "\n  {word}:{gap}{}", value.trim_end())?;
+        }
+        Ok(())
+    }
+}
+
 /// What came of a scenario. It passes if nothing stopped it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Outcome {
@@ -117,30 +134,22 @@ pub struct Outcome {
 
 impl std::fmt::Display for Outcome {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let Some(stopped) = &self.stopped else {
-            return write!(f, "{}: passes", self.scenario);
-        };
-        write!(
-            f,
-            "{}: line {}: {}: {}",
-            self.scenario, stopped.line, stopped.at, stopped.why
-        )?;
-        let Stop::NotSo(values) = &stopped.why else {
-            return Ok(());
-        };
-        for (word, value) in values {
-            let value = yaml_serde::to_string(value).map_err(|_| std::fmt::Error)?;
-            let gap = if value.trim_end().contains('\n') { "\n" } else { " " };
-            write!(f, "\n  {word}:{gap}{}", value.trim_end())?;
+        match &self.stopped {
+            None => write!(f, "{}: passes", self.scenario),
+            Some(stopped) => write!(f, "{}: line {}: {stopped}", self.scenario, stopped.line),
         }
-        Ok(())
     }
 }
 
 /// Runs every scenario of a specification, or tells its mistakes and runs none.
 /// The paths on its list begin at the git root of the current folder.
 pub fn run(modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
-    run_from(&specification::here(), modules, text, |_, _| true)
+    run_from(
+        &specification::in_folder(&specification::here()),
+        modules,
+        text,
+        |_, _| true,
+    )
 }
 
 /// The same, with the root that is given.
@@ -155,89 +164,78 @@ pub fn run_only(
     text: &str,
     wanted: impl FnMut(&str, &[String]) -> bool,
 ) -> Result<Vec<Outcome>, Vec<Mistake>> {
-    run_from(&Ok(root.to_path_buf()), modules, text, wanted)
+    run_from(
+        &specification::in_folder(&Ok(root.to_path_buf())),
+        modules,
+        text,
+        wanted,
+    )
 }
 
 fn run_from(
-    root: &Root,
+    files: &Files,
     modules: &[&dyn Module],
     text: &str,
     mut wanted: impl FnMut(&str, &[String]) -> bool,
 ) -> Result<Vec<Outcome>, Vec<Mistake>> {
-    let brought = modules
-        .iter()
-        .enumerate()
-        .flat_map(|(i, m)| m.vocabularies().into_iter().map(move |v| (i, v)));
-    let (mut owners, mut vocabularies): (Vec<usize>, Vec<Vocabulary>) = brought.unzip();
-    let specification = specification::read(root, &vocabularies, true, text)?;
-    for (code, page) in &specification.files {
-        owners.push(owners[*code]);
-        vocabularies.push(page.clone());
-    }
-    let stage = Stage {
-        modules,
-        owners,
-        vocabularies,
-        specification: &specification,
-    };
-    let all = specification.scenarios.iter().filter(|s| wanted(&s.name, &s.tags));
-    Ok(all.map(|s| stage.run(s)).collect())
+    let brought: Vec<_> = modules.iter().map(|m| m.vocabularies()).collect();
+    let ready = Ready::read(files, &brought, text)?;
+    let all = ready.0.specification.scenarios.iter().enumerate();
+    let wanted = all.filter(|(_, s)| wanted(&s.name, &s.tags));
+    // Nobody waits here, so each goes on to its end.
+    Ok(wanted
+        .filter_map(|(i, _)| ready.scenario(i, modules).go(&mut || true))
+        .collect())
 }
 
+/// A specification without mistakes, whose scenarios can be run one by one. [`run`] does this for all of them.
+pub struct Ready(Rc<Stage>);
+
 /// What all scenarios have in common.
-struct Stage<'a> {
-    modules: &'a [&'a dyn Module],
+struct Stage {
     /// For each vocabulary, the number of the module that brings it.
     owners: Vec<usize>,
     vocabularies: Vec<Vocabulary>,
-    specification: &'a Specification,
+    specification: Specification,
 }
 
-impl Stage<'_> {
-    fn run(&self, scenario: &Scenario) -> Outcome {
-        let mut scenes = BTreeMap::new();
-        for owner in self.specification.uses.iter().map(|v| self.owners[*v]) {
-            scenes.entry(owner).or_insert_with(|| self.modules[owner].begin());
+impl Ready {
+    /// Reads a specification for modules that bring these vocabularies, a list for each module.
+    pub fn read(files: &Files, brought: &[Vec<Vocabulary>], text: &str) -> Result<Ready, Vec<Mistake>> {
+        let all = brought.iter().enumerate();
+        let all = all.flat_map(|(i, of_module)| of_module.iter().map(move |v| (i, v.clone())));
+        let (mut owners, mut vocabularies): (Vec<usize>, Vec<Vocabulary>) = all.unzip();
+        let specification = specification::read(files, &vocabularies, true, text)?;
+        for (code, page) in &specification.files {
+            owners.push(owners[*code]);
+            vocabularies.push(page.clone());
         }
-        let mut running = Running {
-            stage: self,
-            kinds: &self.specification.kinds,
+        Ok(Ready(Rc::new(Stage {
+            owners,
+            vocabularies,
+            specification,
+        })))
+    }
+
+    /// Begins the scenario on this line, if there is one. The modules stand in the order of their vocabularies.
+    pub fn begin(&self, line: usize, modules: &[&dyn Module]) -> Option<Running> {
+        let at = self.0.specification.scenarios.iter().position(|s| s.line == line)?;
+        Some(self.scenario(at, modules))
+    }
+
+    fn scenario(&self, scenario: usize, modules: &[&dyn Module]) -> Running {
+        let mut scenes = BTreeMap::new();
+        for owner in self.0.specification.uses.iter().map(|v| self.0.owners[*v]) {
+            scenes.entry(owner).or_insert_with(|| modules[owner].begin());
+        }
+        Running {
+            stage: Rc::clone(&self.0),
+            scenario,
             scenes,
             names: BTreeMap::new(),
             shown: Vec::new(),
-        };
-        let (mut steps, mut stopped) = (0, None);
-        for step in &scenario.steps {
-            steps += 1;
-            running.shown.clear();
-            if let Err(why) = running.step(&step.node) {
-                stopped = Some(Stopped {
-                    line: step.line,
-                    at: step.text.clone(),
-                    why,
-                });
-                break;
-            }
-        }
-        // Every scene ends, and the first reason why a scenario stopped is the one that is told.
-        for why in running
-            .scenes
-            .values_mut()
-            .flatten()
-            .filter_map(|scene| scene.end().err())
-        {
-            let (line, at) = (scenario.line, "the end of the scenario".to_string());
-            stopped.get_or_insert(Stopped {
-                line,
-                at,
-                why: Stop::Undone(why),
-            });
-        }
-        Outcome {
-            scenario: scenario.name.clone(),
-            line: scenario.line,
-            steps,
-            stopped,
+            steps: 0,
+            stopped: None,
         }
     }
 }
@@ -250,16 +248,60 @@ enum Held {
 }
 
 /// One scenario on its way.
-struct Running<'a> {
-    stage: &'a Stage<'a>,
-    kinds: &'a Kinds,
+pub struct Running {
+    stage: Rc<Stage>,
+    /// Its number in the specification.
+    scenario: usize,
     scenes: BTreeMap<usize, Result<Box<dyn Scene>, String>>,
     names: BTreeMap<String, Held>,
     /// The value of every name and property in the step.
     shown: Vec<(String, Value)>,
+    /// How many steps have run.
+    steps: usize,
+    stopped: Option<Stopped>,
 }
 
-impl Running<'_> {
+impl Running {
+    /// Goes on until the scenario is over. After each step, and after the end, it asks whether that is settled. If a
+    /// module still waits for something, it isn't: what the step did is left out, there is no outcome yet, and the same
+    /// step comes again the next time. The module is then asked the same as before, from the first question of the step.
+    pub fn go(&mut self, settled: &mut dyn FnMut() -> bool) -> Option<Outcome> {
+        let stage = Rc::clone(&self.stage);
+        let scenario = &stage.specification.scenarios[self.scenario];
+        while self.stopped.is_none()
+            && let Some(step) = scenario.steps.get(self.steps)
+        {
+            self.shown.clear();
+            let ran = self.step(&step.node);
+            if !settled() {
+                return None;
+            }
+            self.steps += 1;
+            self.stopped = ran.err().map(|why| Stopped {
+                line: step.line,
+                at: step.text.clone(),
+                why,
+            });
+        }
+        // Every scene ends, and the first reason why a scenario stopped is the one that is told.
+        let scenes = self.scenes.values_mut().flatten();
+        let ends: Vec<String> = scenes.filter_map(|scene| scene.end().err()).collect();
+        if !settled() {
+            return None;
+        }
+        let at_the_end = ends.into_iter().next().map(|why| Stopped {
+            line: scenario.line,
+            at: "the end of the scenario".to_string(),
+            why: Stop::Undone(why),
+        });
+        Some(Outcome {
+            scenario: scenario.name.clone(),
+            line: scenario.line,
+            steps: self.steps,
+            stopped: self.stopped.clone().or(at_the_end),
+        })
+    }
+
     fn step(&mut self, step: &Node) -> Result<(), Stop> {
         match step.form {
             Form::New => self.introduce(step).map_err(Stop::Undone),
@@ -279,7 +321,8 @@ impl Running<'_> {
     }
 
     fn introduce(&mut self, step: &Node) -> Result<(), String> {
-        let kinds = self.kinds;
+        let stage = Rc::clone(&self.stage);
+        let kinds = &stage.specification.kinds;
         let call = kinds.get(&step.kind).and_then(|k| k.calls.as_ref());
         let call = call.ok_or_else(|| format!("nothing introduces a {}", bare(&step.kind)))?;
         let mut with = self.with(step)?;
@@ -428,7 +471,8 @@ impl Running<'_> {
                     .ok_or_else(|| format!("{word} has no {property}"));
             }
         };
-        let kinds = self.kinds;
+        let stage = Rc::clone(&self.stage);
+        let kinds = &stage.specification.kinds;
         let known = kinds.get(&kind).and_then(|k| Some((k, k.properties.get(property)?)));
         let (k, wanted) = known.ok_or_else(|| format!("a {} has no {property}", bare(&kind)))?;
         let reads = || format!("nothing reads the {property} of a {}", bare(&kind));

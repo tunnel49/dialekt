@@ -1,0 +1,16 @@
+[package]
+name = "dialekt-embedded"
+description = "Runs specifications inside a program in any language."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The first is the WebAssembly file, and the second is for the tests.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dialekt.workspace = true
+dialekt-http.workspace = true
+serde_json.workspace = true

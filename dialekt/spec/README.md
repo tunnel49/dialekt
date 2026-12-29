@@ -6,6 +6,7 @@ that led to it. Its README says what the area is about.
 - [dialekt](dialekt/README.md): the language itself
 - [changes](changes/README.md): what a Task changes in a specification
 - [testbeds](testbeds/README.md): asking a program in any language
+- [embedded](embedded/README.md): running inside a program in any language
 - [gherkin](gherkin/README.md): reading Gherkin
 
 The languages that the features are written in are in the folder [dsl](../dsl), beside this one. An area can use
