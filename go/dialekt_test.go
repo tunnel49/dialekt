@@ -224,6 +224,82 @@ func TestAChangedSpecification(t *testing.T) {
 	again("changed code")
 }
 
+// inFolder gives a git repository that has the Go repository in its folder tally, whose specification names its language
+// from the git root.
+func inFolder(t *testing.T) (git, tally string) {
+	t.Helper()
+	git = t.TempDir()
+	tally = filepath.Join(git, "tally")
+	if err := os.Rename(repository(t), tally); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(git, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	change(t, tally, feature, "/dialekt/dsl/", "/tally/dialekt/dsl/")
+	return git, tally
+}
+
+// Scenario: Specifications in a folder of the repository
+func TestSpecificationsInAFolderOfTheRepository(t *testing.T) {
+	t.Parallel()
+	git, tally := inFolder(t)
+	out, passed := goTest(t, tally, "-v")
+	if !passed {
+		t.Fatal(out)
+	}
+	equal(t, tests(out, "PASS"), emptyInput, twoLines, oneLine)
+	// In a worktree, .git is a file.
+	if err := os.Remove(filepath.Join(git, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, git, ".git", "gitdir: elsewhere\n")
+	if out, passed := goTest(t, tally, "-count=1"); !passed {
+		t.Error(out)
+	}
+	// Go's cache follows a file that is named from above the module too.
+	goTest(t, tally, "./...")
+	if out, _ := goTest(t, tally, "./..."); !strings.Contains(out, "(cached)") {
+		t.Fatalf("nothing is in the cache: %s", out)
+	}
+	change(t, tally, language, "Counts lines", "Counts all lines")
+	if out, passed := goTest(t, tally, "./..."); strings.Contains(out, "(cached)") || !passed {
+		t.Errorf("after a changed language: %s", out)
+	}
+}
+
+// Scenario: A copy without git
+func TestACopyWithoutGit(t *testing.T) {
+	t.Parallel()
+	repo := repository(t)
+	if root := above(repo, ".git"); root != "" {
+		t.Skipf("the folder for tests is in the git repository %s", root)
+	}
+	if out, passed := goTest(t, repo); !passed {
+		t.Error(out)
+	}
+}
+
+// Scenario: A language file outside the Go module
+func TestALanguageFileOutsideTheModule(t *testing.T) {
+	t.Parallel()
+	git, tally := inFolder(t)
+	text, err := os.ReadFile(filepath.Join(tally, language))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, git, "words/tally.yaml", string(text))
+	change(t, tally, feature, "/tally/dialekt/dsl/", "/words/")
+	if out, passed := goTest(t, tally); passed {
+		t.Error("Go's cache would hide a change, and the run passes")
+	} else {
+		contains(t, out, filepath.Join("words", "tally.yaml")+" is outside the Go module", "-count=1")
+	}
+	if out, passed := goTest(t, tally, "-count=1"); !passed {
+		t.Error(out)
+	}
+}
+
 func TestSpecificationsOutsideTheModule(t *testing.T) {
 	t.Parallel()
 	repo := repository(t)

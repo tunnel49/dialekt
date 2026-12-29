@@ -77,11 +77,14 @@ the tests.
 upwards, and runs each scenario as a subtest. A subtest's name begins with the scenario's tags, so Go's own `-run` picks
 a Task. A Task that no scenario names is an error here too.
 
+A path in a specification begins at the git root, as in Rust. Where there is none, Rust asks for a root, but `go test`
+has no place to give one. So the package then takes the folder that has `dialekt/spec/`.
+
 [wazero](https://github.com/tetratelabs/wazero) runs the file, and is the only package that this one needs. What it
 compiles is kept in the user's cache folder, since that takes a third of a second.
 
 Go runs a test again only when something changed that it read in its own module. So the package refuses specifications
-outside the module, unless `-count=1` turns that cache off.
+and language files outside the module, unless `-count=1` turns that cache off.
 
 `go/dialekt.wasm` is ignored by git, so the package can't be fetched from `main`. ci builds the file before it tests the
 package.
