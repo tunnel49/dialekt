@@ -5,7 +5,7 @@ use std::path::Path;
 use dialekt::{Code, Data, Module, Part, change, run_in, texts};
 use yaml_serde::{Mapping, Value};
 
-const PAGE: &str = include_str!("../../../languages/changes.yaml");
+const PAGE: &str = include_str!("../../../dialekt/changes.yaml");
 
 /// The functions that `changes v0` calls. A specification is known by its place in the list.
 fn changes() -> Code<Vec<String>> {

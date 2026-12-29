@@ -3,8 +3,8 @@ Feature: uses
   these features share is in [README.md](README.md).
 
   Uses:
-    /languages/data.yaml
-    /languages/dialekt.yaml
+    /dialekt/data.yaml
+    /dialekt/dialekt.yaml
 
   Rule: A specification names its vocabularies
     A specification SHALL list the vocabularies that its sentences come from, under a line `Uses:` above its first

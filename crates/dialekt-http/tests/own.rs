@@ -15,7 +15,7 @@ use yaml_serde::Value;
 #[path = "../../dialekt/tests/lamps/mod.rs"]
 mod lamps;
 
-const PAGE: &str = include_str!("../../../languages/testbeds.yaml");
+const PAGE: &str = include_str!("../../../dialekt/testbeds.yaml");
 
 const USES: &str = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n  Scenario: x\n";
 

@@ -9,7 +9,7 @@ use crate::{Code, Module, Part, Scene, Vocabulary};
 pub struct Data;
 
 fn code() -> Code<()> {
-    Code::new(include_str!("../../../languages/data.yaml"), || ())
+    Code::new(include_str!("../../../dialekt/data.yaml"), || ())
         .checks("compare", compare)
         .checks("check_empty", check_empty)
 }

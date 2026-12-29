@@ -16,8 +16,8 @@ Feature: changes
   - stray line: a line that isn't what belongs in its place.
 
   Uses:
-    /languages/data.yaml
-    /languages/changes.yaml
+    /dialekt/data.yaml
+    /dialekt/changes.yaml
 
   Rule: The vocabulary of changes
     The scenarios of this specification SHALL use one vocabulary beside the one for data. A specification in them is
