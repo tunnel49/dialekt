@@ -26,40 +26,41 @@ Feature: changes
     the errors in the change, each with its line.
 
     # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
-    @task_93
+    @task_99
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "changes v0" is read
       Then $result equals:
         ```
-        language: changes
-        version: v0
-        about: What a Task changes in a specification. A specification and a change are texts here, and nobody runs them.
-        values:
-          - name: error
-            means: The line of the change that is wrong, and the cause.
-            fields: {at: str, cause: str}
-          - name: outcome
-            means: The specification afterwards, and the errors in the change. With an error, the text is the original one.
-            fields: {text: str, errors: seq(error)}
-        actions:
-          - sentence: this specification
-            takes: str
-            gives: str
-            means: Gives the text as it stands there.
-            calls: same(str)
-          - sentence: there is no specification yet
-            gives: str
-            means: Gives an empty text.
-            calls: nothing()
-          - sentence: <specification:str> is changed by
-            takes: change:str
-            gives: outcome
-            means: The change is put into the specification, unless there is an error in it.
-            calls: change(specification, change)
-          - sentence: the vocabulary <str> is read
-            gives: map(any)
-            means: Gives its page.
-            calls: read_page(str)
+        |
+          language: changes
+          version: v0
+          about: What a Task changes in a specification. A specification and a change are texts here, and nobody runs them.
+          values:
+            - name: error
+              means: The line of the change that is wrong, and the cause.
+              fields: {at: str, cause: str}
+            - name: outcome
+              means: The specification afterwards, and the errors in the change. With an error, the text is the original one.
+              fields: {text: str, errors: seq(error)}
+          actions:
+            - sentence: this specification
+              takes: str
+              gives: str
+              means: Gives the text as it stands there.
+              calls: same(str)
+            - sentence: there is no specification yet
+              gives: str
+              means: Gives an empty text.
+              calls: nothing()
+            - sentence: <specification:str> is changed by
+              takes: change:str
+              gives: outcome
+              means: The change is put into the specification, unless there is an error in it.
+              calls: change(specification, change)
+            - sentence: the vocabulary <str> is read
+              gives: str
+              means: Gives the text of its file, without the line break at the end.
+              calls: read_page(str)
         ```
 
   Rule: A mark says what happens to a rule or a scenario

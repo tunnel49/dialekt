@@ -22,34 +22,51 @@ Feature: testbeds
     connection and says nothing.
 
     # From OpenSpec: dialekt-http / The vocabulary that these scenarios are written in
-    @task_38
+    @task_99
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "testbeds v0" is read -> $v
       Then $v equals:
         ```
-        language: testbeds
-        version: v0
-        about: Programs that answer for a domain over HTTP.
-        kinds:
-          - name: testbed
-            means: A program that answers for the words of its vocabularies.
-            fields: {words: map(any), calls: seq(any), results: seq(any), differences: seq(any)}
-            calls: add_testbed(words, calls, results, differences)
-            reads: read_testbed(testbed, field)
-        actions:
-          - sentence: the vocabulary <str> is read
-            gives: map(any)
-            means: Gives its page.
-            calls: read_page(str)
-          - sentence: <testbed> answers for
-            takes: str
-            means: The specification runs, and the testbed answers.
-            calls: answer_for(testbed, str)
-          - sentence: each reply is tried
-            takes: replies:seq(any)
-            gives: seq(any)
-            means: Gives what came of a step that got this reply.
-            calls: try_replies(replies)
+        |
+          language: testbeds
+          version: v0
+          about: Programs that answer for a domain over HTTP.
+          values:
+            - name: names
+              means: The functions of a vocabulary, by their names.
+              type: seq(str)
+            - name: call
+              means: What was asked, with which body, and what was answered. What is in the last two differs from call to call.
+              fields: {asked: str, body: map(any), answer: map(any)}
+            - name: result
+              means: What came of a scenario, and the step where it stopped if it didn't pass.
+              fields: {scenario: str, result: str, at: str}
+            - name: difference
+              means: A function that only one side has, the page or the testbed, and its vocabulary.
+              fields: {vocabulary: str, function: str, only_in: str}
+            - name: reply
+              means: The step that gets it, its status and its text.
+              fields: {to: str, status: int, text: str}
+          kinds:
+            - name: testbed
+              means: A program that answers for the words of its vocabularies.
+              fields: {words: map(names), calls: seq(call), results: seq(result), differences: seq(difference)}
+              calls: add_testbed(words, calls, results, differences)
+              reads: read_testbed(testbed, field)
+          actions:
+            - sentence: the vocabulary <str> is read
+              gives: str
+              means: Gives the text of its file, without the line break at the end.
+              calls: read_page(str)
+            - sentence: <testbed> answers for
+              takes: str
+              means: The specification runs, and the testbed answers.
+              calls: answer_for(testbed, str)
+            - sentence: each reply is tried
+              takes: replies:seq(reply)
+              gives: seq(str)
+              means: Gives what came of a step that got this reply.
+              calls: try_replies(replies)
         ```
 
   Rule: A step is one question
@@ -349,7 +366,7 @@ Feature: testbeds
     only the testbed has is left alone.
 
     # From OpenSpec: dialekt-http / A testbed with other words
-    @task_42
+    @task_99
     Scenario: A testbed with other words
       Given a testbed: -> $T
         ```
@@ -369,7 +386,7 @@ Feature: testbeds
               Then $A isn't lit
         ```
       Then $T.differences equals:
-        | vocabulary | function   | only in     |
+        | vocabulary | function   | only_in     |
         |------------|------------|-------------|
         | lamps v0   | check_lit  | the page    |
         | lamps v0   | is_bright  | the testbed |

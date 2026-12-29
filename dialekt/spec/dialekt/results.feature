@@ -102,7 +102,7 @@ Feature: results
       Then $S passes
 
     # From OpenSpec: dialekt / The name stands after the colon
-    @task_38
+    @task_99
     Scenario: The name stands after the colon
       Given a vocabulary: -> $V
         ```
@@ -110,10 +110,14 @@ Feature: results
           language: lists
           version: v0
           about: Putting things in order.
+          values:
+            - name: row
+              means: One label.
+              fields: {label: str}
           actions:
             - sentence: the labels are sorted
-              takes: labels:seq(any)
-              gives: seq(any)
+              takes: labels:seq(row)
+              gives: seq(row)
               means: Gives them from A to Z.
               calls: sort_labels(labels)
         ```

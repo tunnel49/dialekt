@@ -189,7 +189,7 @@ pub fn testbeds() -> Code<Beds> {
         .introduces("add_testbed", Beds::add)
         .reads("read_testbed", Beds::read)
         .gives("read_page", |_, args| match texts(args)? {
-            ["testbeds v0"] => Ok(Part::Value(yaml_serde::from_str(PAGE).unwrap())),
+            ["testbeds v0"] => Ok(Part::Value(PAGE.trim_end().into())),
             other => Err(format!("{other:?} isn't there")),
         })
         .acts("answer_for", Beds::answer_for)
@@ -267,7 +267,7 @@ impl Beds {
                 .collect(),
             ("differences", Err(Refused::Different(all))) => all
                 .iter()
-                .map(|d| json!({ "vocabulary": d.vocabulary, "function": d.function, "only in": d.only_in }))
+                .map(|d| json!({ "vocabulary": d.vocabulary, "function": d.function, "only_in": d.only_in }))
                 .collect(),
             _ => return Err(format!("there are no {property}")),
         };

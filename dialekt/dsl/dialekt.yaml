@@ -5,6 +5,21 @@ values:
   - name: root
     means: The folder where paths begin, or the reason why there is none.
     fields: {path: str, reason: str}
+  - name: error
+    means: The step or the line of the specification that is wrong, the word where it went wrong, and the cause.
+    fields: {at: str, word: str, cause: str}
+  - name: result
+    means: What came of a scenario, and the step where it stopped if it didn't pass.
+    fields: {scenario: str, result: str, at: str}
+  - name: shown
+    means: The values in a check that isn't so, each by its name in the step.
+    type: map(any)
+  - name: flaw
+    means: The place on a page that is wrong, the word there, and what is wrong with it.
+    fields: {at: str, word: str, flaw: str}
+  - name: page
+    means: A language file, of which only the entries are given.
+    fields: {entries: str}
   - name: is
     means: Whether it is so.
     choice: {is: true, isn't: false}
@@ -14,7 +29,7 @@ values:
 kinds:
   - name: vocabulary
     means: A page in YAML, with the code behind it.
-    fields: {text: str, entries: str, functions: seq(str), flaws: seq(any)}
+    fields: {text: str, entries: str, functions: seq(str), flaws: seq(flaw)}
     calls: add_vocabulary(text, entries, functions, flaws)
     reads: read_vocabulary(vocabulary, field)
   - name: specification
@@ -23,24 +38,24 @@ kinds:
       text: str
       scenarios: str
       openspec_text: str
-      errors: seq(any)
-      results: seq(any)
-      shown_values: seq(any)
-      lines: seq(any)
+      errors: seq(error)
+      results: seq(result)
+      shown_values: seq(shown)
+      lines: seq(int)
     calls: add_specification(text, scenarios, openspec_text, errors, results, shown_values, lines)
     reads: read_specification(specification, field)
   - name: folder
     means: Files and links by their paths, in a folder of their own.
-    fields: {files: map(any), links: map(any), root: str}
+    fields: {files: map(str), links: map(str), root: str}
     calls: add_folder(files, links, root)
 actions:
   - sentence: the vocabulary <str> is read
-    gives: map(any)
-    means: Gives its page.
+    gives: str
+    means: Gives the text of its file, without the line break at the end.
     calls: read_page(str)
   - sentence: each page is read
-    takes: pages:seq(any)
-    gives: seq(any)
+    takes: pages:seq(page)
+    gives: seq(flaw)
     means: Gives the first flaw of each.
     calls: read_pages(pages)
   - sentence: <specification> is read

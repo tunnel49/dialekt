@@ -13,9 +13,7 @@ pub fn changes() -> Code<()> {
             let [name] = texts(args)?;
             let all = changes().vocabularies();
             let found = all.iter().find(|v| v.called() == name).ok_or("it isn't there")?;
-            Ok(Part::Value(
-                yaml_serde::from_str(&found.text).map_err(|e| e.to_string())?,
-            ))
+            Ok(Part::Value(found.text.trim_end().into()))
         })
         .gives("nothing", |_, _| Ok(Part::Value("".into())))
         .gives("change", |_, args| {
