@@ -50,7 +50,8 @@ checks:
 `<first:lamp> is brighter than <second:lamp>`.
 
 A page can also have `values`: types of YAML's under a name of their own. A map says its `fields`, so a misspelled field,
-such as `$bill.totl`, is told before anything runs. A list says what is in it, as in `type: seq(bill)` or `seq(any)`:
+such as `$bill.totl`, is told before anything runs. A list says what is in it, as in `type: seq(bill)` or `seq(any)`, and
+so does a map whose names can be anything, as in `map(str)`:
 
 ```yaml
 values:
