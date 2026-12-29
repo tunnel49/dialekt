@@ -1,9 +1,10 @@
-//! Runs every scenario as a test of its own, in place of Cargo's harness. It takes the words behind
-//! `cargo test --tests --` as that one does, and besides them tags:
+//! Runs every scenario as a test of its own, in place of Cargo's harness. Its name is written as Rust writes one, with
+//! the tags in front: `task_55::dialekt::runs::it_stops_at_the_first_failure`. It takes the words of `cargo test` as
+//! Cargo's harness does, but a tag is compared whole:
 //!
-//! - `"One of each"` runs the scenarios with that in their name.
-//! - `@task-55` runs those with that tag, and a second word adds those that it fits.
-//! - `--skip @slow` leaves those out.
+//! - `cargo test first_failure` runs the scenarios with that in their name.
+//! - `cargo test task_55` runs those with the tag `@task_55`, and not those with `@task_551`.
+//! - `cargo test -- --skip slow` leaves out those with the tag `@slow`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -41,28 +42,65 @@ impl Asked {
         asked
     }
 
-    /// A tag is compared whole, and anything else can be a part of the name.
-    pub fn wants(&self, name: &str, tags: &[String]) -> bool {
-        let fits = |word: &String| match word.strip_prefix('@') {
-            Some(tag) => tags.iter().any(|t| t == tag),
-            None if self.exact => name == word,
-            None => name.contains(word.as_str()),
+    /// Whether a scenario with this name and these tags runs. The other tags are those that a word can also mean.
+    pub fn wants(&self, name: &str, tags: &[String], all: &BTreeSet<String>) -> bool {
+        let fits = |word: &String| {
+            let tag = word.trim_end_matches("::");
+            if tag == "slow" || is_task(tag) || all.contains(tag) {
+                return tags.iter().any(|t| t == tag);
+            }
+            let full = full_name(name, tags);
+            if self.exact {
+                full == *word
+            } else {
+                full.contains(word.as_str())
+            }
         };
         // No scenario is ever ignored, so there is none to run where only those are asked for.
         !self.ignored && (self.words.is_empty() || self.words.iter().any(fits)) && !self.skip.iter().any(fits)
     }
 
-    /// The first tag that was asked for and that no scenario has. Running nothing would pass.
-    pub fn unknown_tag(&self, tags: &BTreeSet<String>) -> Option<&str> {
-        let mut asked = self.words.iter().filter_map(|w| w.strip_prefix('@'));
-        asked.find(|t| !tags.contains(*t))
+    /// The first Task that was asked for and that no scenario names. Running nothing would pass.
+    pub fn unknown_task(&self, all: &BTreeSet<String>) -> Option<&str> {
+        let mut words = self.words.iter().map(|w| w.trim_end_matches("::"));
+        words.find(|w| is_task(w) && !all.contains(*w))
+    }
+}
+
+fn is_task(word: &str) -> bool {
+    let number = word.strip_prefix("task_");
+    number.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The name with its tags in front, each of them once.
+fn full_name(name: &str, tags: &[String]) -> String {
+    let once = tags.iter().enumerate().filter(|(i, t)| !tags[..*i].contains(t));
+    once.map(|(_, t)| format!("{t}::")).collect::<String>() + name
+}
+
+/// The words of a scenario's name, as a function in Rust is named.
+fn snake(name: &str) -> String {
+    let name = name.to_lowercase().replace('\'', "");
+    let words = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    words.collect::<Vec<_>>().join("_")
+}
+
+/// Where a specification stands, as a module: `dialekt/spec/changes/changes.feature` is `changes::changes`.
+fn module(path: &Path) -> String {
+    let parts: Vec<_> = path.iter().map(|p| p.to_string_lossy()).collect();
+    match &parts[..] {
+        [_, _, area, file] if file != "spec.md" => format!("{area}::{}", file.trim_end_matches(".feature")),
+        // Until openspec/ is gone, both are run.
+        [openspec, _, area, _] => format!("{openspec}::{}", snake(area)),
+        _ => panic!("{} isn't the path of a specification", path.display()),
     }
 }
 
 /// Runs the specifications at these paths, each with its modules. The root is that of the repository.
 pub fn suite(root: &Path, asked: &Asked, specifications: &[(PathBuf, &[&dyn Module])]) -> ExitCode {
-    if let Some(tag) = asked.unknown_tag(&all_tags(root)) {
-        println!("\nno scenario in {SPECIFICATIONS} has the tag @{tag}\n");
+    let all = all_tags(root);
+    if let Some(task) = asked.unknown_task(&all) {
+        println!("\nno scenario in {SPECIFICATIONS} has the tag @{task}\n");
         return ExitCode::FAILURE;
     }
     let (mut passed, mut left_out, mut failed) = (0, 0, Vec::new());
@@ -71,19 +109,14 @@ pub fn suite(root: &Path, asked: &Asked, specifications: &[(PathBuf, &[&dyn Modu
         let (mut names, mut seen) = (Vec::new(), 0);
         let outcomes = run_only(root, modules, &text, |scenario, tags| {
             seen += 1;
-            let tagged: String = tags
-                .iter()
-                .collect::<BTreeSet<_>>()
-                .iter()
-                .map(|t| format!(" @{t}"))
-                .collect();
-            let name = format!("{}: {scenario}", path.display());
-            let wanted = asked.wants(&name, tags);
+            let name = format!("{}::{}", module(path), snake(scenario));
+            let wanted = asked.wants(&name, tags, &all);
             left_out += usize::from(!wanted);
+            let name = full_name(&name, tags);
             if wanted && asked.list {
-                println!("{name}{tagged}: test");
+                println!("{name}: test");
             } else if wanted {
-                names.push(name + &tagged);
+                names.push(name);
             }
             wanted && !asked.list
         });
