@@ -33,7 +33,7 @@ struct Group {
 /// The specification with the change in it, or every error in the change. Nothing else in the text is touched.
 pub fn change(specification: &str, change: &str) -> Result<String, Vec<Error>> {
     let changes = groups(change, true)?;
-    if changes[0].head.mark.is_some() {
+    if changes[0].head.mark == Some('+') {
         return whole(specification, &changes).map_err(|errors| at_lines(errors, change));
     }
     let mut all = groups(specification, false).map_err(|mut errors| {
@@ -302,11 +302,12 @@ fn groups(text: &str, marked: bool) -> Result<Vec<Group>, Vec<Error>> {
             None => inside = ["\"\"\"", "```"].into_iter().find(|m| trimmed.starts_with(m)),
         }
         let heading = HEADINGS.iter().find(|h| inside.is_none() && trimmed.starts_with(**h));
-        let whole = heading == Some(&"Feature:") && mark == Some('+');
-        if mark.is_some() && !whole && matches!(heading, Some(&("Feature:" | "Background:"))) {
-            let why = "only a rule, a scenario or a new feature has a mark";
-            errors.push(Error::new(Cause::StrayLine, "", why).on(i + 1));
-        }
+        let why = match (heading, mark) {
+            (Some(&"Feature:"), Some('x')) => Some("a whole specification can't go away"),
+            (Some(&"Background:"), Some(_)) => Some("a background is changed with its feature, by a ~ there"),
+            _ => None,
+        };
+        errors.extend(why.map(|why| Error::new(Cause::StrayLine, "", why).on(i + 1)));
         if let Some(&kind @ ("Rule:" | "Scenario:")) = heading {
             let last = pieces.last_mut().expect("there is one");
             let above = last
