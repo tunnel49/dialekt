@@ -140,15 +140,30 @@ impl std::fmt::Display for Outcome {
 /// Runs every scenario of a specification, or tells its mistakes and runs none.
 /// The paths on its list begin at the git root of the current folder.
 pub fn run(modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
-    run_from(&specification::here(), modules, text)
+    run_from(&specification::here(), modules, text, |_, _| true)
 }
 
 /// The same, with the root that is given.
 pub fn run_in(root: &Path, modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
-    run_from(&Ok(root.to_path_buf()), modules, text)
+    run_only(root, modules, text, |_, _| true)
 }
 
-fn run_from(root: &Root, modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
+/// Runs only the scenarios that are wanted, by their name and their tags. A mistake in any of them is told all the same.
+pub fn run_only(
+    root: &Path,
+    modules: &[&dyn Module],
+    text: &str,
+    wanted: impl FnMut(&str, &[String]) -> bool,
+) -> Result<Vec<Outcome>, Vec<Mistake>> {
+    run_from(&Ok(root.to_path_buf()), modules, text, wanted)
+}
+
+fn run_from(
+    root: &Root,
+    modules: &[&dyn Module],
+    text: &str,
+    mut wanted: impl FnMut(&str, &[String]) -> bool,
+) -> Result<Vec<Outcome>, Vec<Mistake>> {
     let brought = modules
         .iter()
         .enumerate()
@@ -165,7 +180,8 @@ fn run_from(root: &Root, modules: &[&dyn Module], text: &str) -> Result<Vec<Outc
         vocabularies,
         specification: &specification,
     };
-    Ok(specification.scenarios.iter().map(|s| stage.run(s)).collect())
+    let all = specification.scenarios.iter().filter(|s| wanted(&s.name, &s.tags));
+    Ok(all.map(|s| stage.run(s)).collect())
 }
 
 /// What all scenarios have in common.

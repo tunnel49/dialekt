@@ -1,9 +1,14 @@
 //! Runs dialekt/spec/changes/changes.feature. The code behind the words of `changes v0` is here.
 
 use std::path::Path;
+use std::process::ExitCode;
 
-use dialekt::{Code, Data, Module, Part, change, run_in, texts};
+use dialekt::{Code, Data, Module, Part, change, texts};
 use yaml_serde::{Mapping, Value};
+
+#[allow(dead_code)]
+mod suite;
+use suite::{Asked, suite};
 
 const PAGE: &str = include_str!("../../../dialekt/dsl/changes.yaml");
 
@@ -42,63 +47,15 @@ fn row(columns: impl IntoIterator<Item = (&'static str, impl Into<Value>)>) -> V
     Value::Mapping(all.collect::<Mapping>())
 }
 
-fn passes(path: &str, scenario: &str) {
+fn main() -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = std::fs::read_to_string(root.join(path)).unwrap();
-    let outcomes = match run_in(&root, &[&changes(), &Data], &text) {
-        Ok(outcomes) => outcomes,
-        Err(mistakes) => panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()),
-    };
-    let stopped = outcomes.iter().filter(|o| o.stopped.is_some());
-    let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
-    assert!(stopped.is_empty(), "{stopped}");
-    // A run that leaves out scenarios would pass too, so they are counted in another way.
-    let headings = text.lines().filter(|l| l.starts_with(scenario)).count();
-    assert!(headings > 0);
-    assert_eq!(outcomes.len(), headings);
-}
-
-#[test]
-fn it_runs_the_specification_of_changes() {
-    passes("dialekt/spec/changes/changes.feature", "    Scenario: ");
-}
-
-// Until openspec/ is gone, both are run.
-#[test]
-fn it_runs_what_it_came_from() {
-    passes("openspec/specs/changes-in-a-task/spec.md", "#### Scenario: ");
-}
-
-#[test]
-fn a_change_that_mentions_nothing_changes_nothing() {
-    let all = [
-        "\n# a\r\nFeature: a\r\n  Scenario: b  \r\n\r\n",
-        "Feature: a",
-        "Feature: a\n\n\n",
-        "Feature: a\n\tRule: b\n# c\n\n",
+    // Until openspec/ is gone, both are run.
+    let paths = [
+        "dialekt/spec/changes/changes.feature",
+        "openspec/specs/changes-in-a-task/spec.md",
     ];
-    for text in all {
-        assert_eq!(change(text, "Feature: a").unwrap(), text);
-    }
-}
-
-#[test]
-fn what_is_added_and_taken_away_leaves_no_trace() {
-    let before = "Feature: a\n  Rule: b\n    Scenario: c\n      Given d\n";
-    let scenario = "    + Scenario: e\n      Given f";
-    for (new, gone) in [
-        (format!("  Rule: b\n{scenario}"), "  Rule: b\n    x Scenario: e"),
-        (format!("  + Rule: g\n{scenario}"), "  x Rule: g"),
-    ] {
-        let after = change(before, &format!("Feature: a\n{new}")).unwrap();
-        assert!(after.ends_with("\n\n    Scenario: e\n      Given f\n") || after.contains("\n\n  Rule: g\n"));
-        assert_eq!(change(&after, &format!("Feature: a\n{gone}")).unwrap(), before);
-    }
-}
-
-#[test]
-fn a_specification_that_cant_be_read_is_told_as_such() {
-    let mistakes = change("Feature: a\n  Scenario: b\n    Givn c", "Feature: a").unwrap_err();
-    assert_eq!((mistakes.len(), mistakes[0].line), (1, 3));
-    assert!(mistakes[0].why.starts_with("the specification itself can't be read"));
+    let changes = changes();
+    let modules: &[&dyn Module] = &[&changes, &Data];
+    let all = paths.map(|path| (path.into(), modules));
+    suite(&root, &Asked::new(std::env::args().skip(1)), &all)
 }

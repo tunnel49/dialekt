@@ -6,6 +6,19 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+# rustdoc takes a tag behind `cargo test --`, such as @task-55, for the name of a file.
+[lib]
+doctest = false
+
 [dependencies]
 gherkin.workspace = true
 yaml_serde.workspace = true
+
+# These bring a `main` of their own, where each scenario is a test.
+[[test]]
+name = "itself"
+harness = false
+
+[[test]]
+name = "changes"
+harness = false

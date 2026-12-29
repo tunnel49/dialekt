@@ -4,16 +4,21 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
+use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-use dialekt::{Answer, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, With, run, run_in, texts};
+use dialekt::{Answer, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, With, run, texts};
 use dialekt_http::{Refused, Testbed};
 use lamps::lamps;
 use serde_json::{Value as Json, json};
+use suite::{Asked, suite};
 use yaml_serde::Value;
 
 #[path = "../../dialekt/tests/lamps/mod.rs"]
 mod lamps;
+#[allow(dead_code)]
+#[path = "../../dialekt/tests/suite/mod.rs"]
+mod suite;
 
 const PAGE: &str = include_str!("../../../dialekt/dsl/testbeds.yaml");
 
@@ -187,7 +192,7 @@ struct Ran {
 }
 
 /// The functions that `testbeds v0` calls.
-fn testbeds() -> Code<Beds> {
+pub fn testbeds() -> Code<Beds> {
     Code::new(PAGE, Beds::default)
         .introduces("add_testbed", Beds::add)
         .reads("read_testbed", Beds::read)
@@ -206,7 +211,7 @@ fn testbeds() -> Code<Beds> {
 
 /// The testbeds of a scenario, each with its words and with what it answered for last.
 #[derive(Default)]
-struct Beds(Vec<(Json, Option<Ran>)>);
+pub struct Beds(Vec<(Json, Option<Ran>)>);
 
 /// Runs a small specification in which the testbed gives this reply, and tells what came of it.
 fn tried(row: &Value) -> Value {
@@ -278,45 +283,15 @@ impl Beds {
     }
 }
 
-fn specification() -> String {
-    std::fs::read_to_string(root().join("dialekt/spec/testbeds/testbeds.feature")).unwrap()
-}
-
-/// Where the paths under its `Uses:` begin.
-fn root() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
-
-fn passes(text: &str, scenario: &str) {
-    let outcomes = run_in(root(), &[&testbeds(), &Data], text)
-        .unwrap_or_else(|mistakes| panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()));
-    let stopped = outcomes.iter().filter(|o| o.stopped.is_some());
-    let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
-    assert!(stopped.is_empty(), "{stopped}");
-    let headings = text.lines().filter(|l| l.starts_with(scenario)).count();
-    assert!(headings > 0);
-    assert_eq!(outcomes.len(), headings);
-}
-
-#[test]
-fn it_runs_its_own_specification() {
-    passes(&specification(), "    Scenario: ");
-}
-
-// Until openspec/ is gone, both are run.
-#[test]
-fn it_runs_what_it_came_from() {
-    let text = std::fs::read_to_string(root().join("openspec/specs/dialekt-http/spec.md")).unwrap();
-    passes(&text, "#### Scenario: ");
-}
-
-#[test]
-fn a_false_sentence_in_the_specification_fails() {
-    let text = specification();
-    let wrong = text.replacen("{so: true}", "{so: false}", 1);
-    assert_ne!(wrong, text);
-    let outcomes = run_in(root(), &[&testbeds(), &Data], &wrong).unwrap();
-    let stopped: Vec<_> = outcomes.iter().filter(|o| o.stopped.is_some()).collect();
-    assert_eq!(stopped.len(), 1, "{stopped:?}");
-    assert_eq!(stopped[0].scenario, "The five questions");
+fn main() -> ExitCode {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // Until openspec/ is gone, both are run.
+    let paths = [
+        "dialekt/spec/testbeds/testbeds.feature",
+        "openspec/specs/dialekt-http/spec.md",
+    ];
+    let testbeds = testbeds();
+    let modules: &[&dyn Module] = &[&testbeds, &Data];
+    let all = paths.map(|path| (path.into(), modules));
+    suite(&root, &Asked::new(std::env::args().skip(1)), &all)
 }

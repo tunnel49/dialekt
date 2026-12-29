@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dialekt::{
@@ -13,7 +14,9 @@ use dialekt::{
 use yaml_serde::{Mapping, Value};
 
 mod lamps;
+mod suite;
 use lamps::lamps;
+use suite::{Asked, features, suite};
 
 const PAGE: &str = include_str!("../../../dialekt/dsl/dialekt.yaml");
 
@@ -388,41 +391,13 @@ fn row(columns: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Value {
     )
 }
 
-/// Runs one of its specifications. A run that leaves out scenarios would pass too, so they are counted in another way.
-fn passes(path: &Path, scenario: &str) {
+fn main() -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = std::fs::read_to_string(root.join(path)).unwrap();
-    let path = path.display();
-    let outcomes = match run_in(&root, &[&itself(), &Data], &text) {
-        Ok(outcomes) => outcomes,
-        Err(mistakes) => panic!(
-            "{path}{}",
-            mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()
-        ),
-    };
-    let stopped = outcomes.iter().filter(|o| o.stopped.is_some());
-    let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
-    assert!(stopped.is_empty(), "{path}{stopped}");
-    let headings = text.lines().filter(|l| l.starts_with(scenario)).count();
-    assert!(headings > 0);
-    assert_eq!(outcomes.len(), headings, "{path}");
-}
-
-#[test]
-fn it_runs_its_own_specification() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dialekt/spec/dialekt");
-    let files = std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path());
-    let features: Vec<PathBuf> = files
-        .filter(|f| f.extension().is_some_and(|e| e == "feature"))
-        .collect();
-    assert!(!features.is_empty());
-    for feature in features {
-        passes(&feature, "    Scenario: ");
-    }
-}
-
-// Until openspec/ is gone, both are run.
-#[test]
-fn it_runs_what_it_came_from() {
-    passes(Path::new("openspec/specs/dialekt/spec.md"), "#### Scenario: ");
+    let mut all = features(&root, "dialekt/spec/dialekt");
+    // Until openspec/ is gone, both are run.
+    all.push("openspec/specs/dialekt/spec.md".into());
+    let itself = itself();
+    let modules: &[&dyn Module] = &[&itself, &Data];
+    let all: Vec<_> = all.into_iter().map(|path| (path, modules)).collect();
+    suite(&root, &Asked::new(std::env::args().skip(1)), &all)
 }
