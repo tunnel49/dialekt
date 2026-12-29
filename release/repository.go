@@ -93,8 +93,11 @@ func (r repository) prepare(file, version string) ([]string, error) {
 	if _, err := r.git("-C", from, "config", "receive.shallowUpdate", "true"); err != nil {
 		return nil, err
 	}
-	if _, err := r.git(append([]string{"push", "--quiet", "--atomic", from}, refs...)...); err != nil {
-		return nil, err
+	// One by one, since git fails with both at once from such a clone.
+	for _, ref := range refs {
+		if _, err := r.git("push", "--quiet", from, ref); err != nil {
+			return nil, err
+		}
 	}
 	return refs, r.check(from, version, r.out)
 }

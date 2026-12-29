@@ -191,6 +191,24 @@ func TestATagThatIsThereAlready(t *testing.T) {
 	h.tags("go/v0.1.0")
 }
 
+func TestATrialInACloneWithOnlyTheLastCommit(t *testing.T) {
+	h := begin(t)
+	h.merge("feat: x")
+	h.merge("feat: y")
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	h.do("clone", "--quiet", "--depth=1", "--branch=main", "file://"+h.origin, shallow)
+	h.folder = shallow
+	h.check = func(from, _ string, _ io.Writer) error {
+		if got := h.do("-C", from, "tag", "--list"); got != "go/v0.0.0-trial\nv0.0.0-trial" {
+			t.Errorf("the copy has the tags %q", got)
+		}
+		return nil
+	}
+	if err := h.try(h.file); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestATrialPushesNothing(t *testing.T) {
 	h := begin(t)
 	h.merge("feat: x")
