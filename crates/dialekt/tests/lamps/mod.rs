@@ -39,6 +39,10 @@ pub fn lamps() -> Code<Things> {
             let shown = all.get(&args[0])?.with.get("colour") == Some(&args[1]);
             Ok(shown == args[2].so()?)
         })
+        .language("torches")
+        .introduces("add_torch", |all, _| Ok(all.keep(With::new())))
+        .acts("light", Things::switch_on)
+        .checks("check_burning", Things::check_lit)
         .page(include_str!("bills.yaml"))
         .gives("make_bill", |_, args| make_bill(args))
         .gives("copy_bill", |_, args| Ok(args[0].clone()))

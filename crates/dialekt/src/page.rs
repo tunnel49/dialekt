@@ -138,7 +138,9 @@ pub fn read(text: &str) -> Page {
     };
     page.keys("", &map, &SECTIONS);
     page.name = page.text("", &map, "language");
-    page.version = page.text("", &map, "version");
+    if map.contains_key("version") {
+        page.version = page.text("", &map, "version");
+    }
     page.text("", &map, "about");
     if !page.name.is_empty() && !is_identifier(&page.name) {
         let name = page.name.clone();

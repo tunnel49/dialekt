@@ -4,7 +4,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use dialekt::{Answer, Cause, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, Wrong, check, run, texts};
+use dialekt::{
+    Answer, Cause, Code, Data, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, Wrong, check, check_in, run,
+    run_in, texts,
+};
 use yaml_serde::Value;
 
 mod short;
@@ -634,7 +637,6 @@ fn a_page_with_a_flaw_tells_where() {
     };
     for (page, word, wrong) in [
         ("version: v0\nabout: x".to_string(), "language", Wrong::Missing),
-        ("language: x\nabout: x".to_string(), "version", Wrong::Missing),
         ("language: x\nversion: v0".to_string(), "about", Wrong::Missing),
         (format!("{head}colours: {{}}"), "colours", Wrong::UnknownKey),
         (
@@ -954,4 +956,83 @@ fn every_pair_of_small_patterns_is_refused_exactly_when_a_sentence_fits_both() {
         "{} patterns, {clashes} clashes",
         patterns.len()
     );
+}
+
+// ---- Pages that are named by their path
+
+/// A folder with a page of torches in it, which goes away with the test.
+struct Folder(std::path::PathBuf);
+
+impl Folder {
+    fn new(name: &str, page: &str) -> Folder {
+        let folder = Folder(std::env::temp_dir().join(format!("dialekt-{name}-{}", std::process::id())));
+        std::fs::create_dir_all(&folder.0).unwrap();
+        std::fs::write(folder.0.join("torches.yaml"), page).unwrap();
+        folder
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const TORCHES: &str = "language: torches\nabout: Lights to carry.\n\
+                       actions: [{sentence: a match is lit, means: It burns., calls: light()}]";
+const LIT: &str = "Feature: x\n  Uses:\n    data v0\n    /torches.yaml\n\n\
+                   Scenario: y\nWhen a match is lit\nThen 1 equals 1";
+
+fn torches() -> Code<()> {
+    Code::of("torches", || ()).acts("light", |(), _| Ok(()))
+}
+
+/// The one mistake: its line, its word, its cause and why.
+fn mistake(ran: Result<Vec<Outcome>, Vec<Mistake>>) -> (usize, String, Cause, String) {
+    let mut mistakes = ran.unwrap_err();
+    assert_eq!(mistakes.len(), 1, "{mistakes:?}");
+    let m = mistakes.remove(0);
+    (m.line, m.word, m.cause, m.why)
+}
+
+#[test]
+fn a_page_and_its_code_are_compared() {
+    let folder = Folder::new("compared", TORCHES);
+    assert_eq!(run_in(&folder.0, &[&torches(), &Data], LIT).unwrap()[0].stopped, None);
+    let other = Code::of("torches", || ()).acts("throw", |(), _| Ok(()));
+    let (_, _, cause, why) = mistake(run_in(&folder.0, &[&other, &Data], LIT));
+    assert_eq!(cause, Cause::Clash);
+    assert!(
+        why.contains("torches") && why.contains("light") && why.contains("throw"),
+        "{why}"
+    );
+}
+
+#[test]
+fn only_a_run_needs_the_code_of_a_page() {
+    let folder = Folder::new("only-a-run", TORCHES);
+    assert_eq!(check_in(&folder.0, &Data.vocabularies(), LIT), Ok(()));
+    let (line, word, cause, why) = mistake(run_in(&folder.0, &[&Data], LIT));
+    assert_eq!(
+        (line, word.as_str(), cause),
+        (4, "/torches.yaml", Cause::UnknownVocabulary)
+    );
+    assert!(why.contains("nobody has the code for torches"), "{why}");
+}
+
+#[test]
+fn two_modules_with_code_for_one_page_are_refused() {
+    let folder = Folder::new("two-modules", TORCHES);
+    let (line, _, cause, _) = mistake(run_in(&folder.0, &[&torches(), &torches(), &Data], LIT));
+    assert_eq!((line, cause), (4, Cause::Clash));
+}
+
+#[test]
+fn a_root_that_isnt_there_is_told_only_for_a_path() {
+    let nowhere = std::path::Path::new("/there/is/no/such/folder");
+    let (line, _, cause, why) = mistake(run_in(nowhere, &[&torches(), &Data], LIT));
+    assert_eq!((line, cause), (4, Cause::UnknownVocabulary));
+    assert!(why.contains("/there/is/no/such/folder"), "{why}");
+    let without = "Feature: x\n  Uses:\n    data v0\n\nScenario: y\nThen 1 equals 1";
+    assert!(run_in(nowhere, &[&Data], without).is_ok());
 }
