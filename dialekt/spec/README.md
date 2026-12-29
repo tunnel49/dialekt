@@ -13,5 +13,8 @@ that led to it. Its README says what the area is about.
 The languages that the features are written in are in the folder [dsl](../dsl), beside this one. An area can use
 several of them, and a language can be used in several areas, and in other repositories.
 
-While `openspec/` is there, a comment above each scenario names the one that it came from, and both sides are run. A
-Change to a scenario is written here, and the old one is taken out of `openspec/` in the same pull request.
+A step that uses what the step before it gave says `$result`. An arrow with a name, such as `-> $original`, is only for
+what is needed later.
+
+`openspec/` still has the specifications as they were, and is frozen. What stands here holds. A comment above a scenario
+names the old one that it came from. The old ones are run too, as long as their words are still in the language.
