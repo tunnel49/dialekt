@@ -1,0 +1,36 @@
+language: gherkin
+version: v0
+about: What the parser makes of a feature, and what it can't read.
+values:
+  - name: reading
+    means: What is in the feature by line, or the lines that can't be read, and why.
+    fields:
+      first: int
+      scenarios: seq(any)
+      steps: seq(any)
+      blocks: seq(str)
+      tables: seq(any)
+      wrong_lines: seq(int)
+      mistakes: seq(any)
+  - name: files
+    means: The files that are read as Cucumber reads them, those that are refused, and those that are read in another way.
+    fields: {same: seq(str), refused: seq(str), different: seq(str)}
+actions:
+  - sentence: this text is read
+    takes: str
+    gives: reading
+    means: The parser reads it as a feature.
+    calls: read_text(str)
+  - sentence: each of these texts is read
+    takes: texts:map(any)
+    gives: map(any)
+    means: Gives the lines that can't be read, for each text under its name.
+    calls: read_each(texts)
+  - sentence: every file in <str> is read
+    gives: files
+    means: Each is compared with what Cucumber makes of it, which stands in the file beside it.
+    calls: read_files(str)
+checks:
+  - sentence: line <int> of <reading> is refused because of <str>
+    means: The mistake on that line has these words in it.
+    calls: mentions(int, reading, str)
