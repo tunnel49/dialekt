@@ -92,7 +92,7 @@ comparing values, comes with dialekt. There is no program to start from the comm
 
 What a Task changes in a specification is written like the specification, with marks: `+` for a new rule or scenario,
 `~` for one that replaces the one with the same name, and `x` for one that goes away. A whole new specification has
-only a `+` in front of `Feature:`.
+only a `+` in front of `Feature:`, and a `~` there replaces everything above the first rule and scenario.
 
 ```
 Feature: lamps
