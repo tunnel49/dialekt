@@ -243,9 +243,72 @@ fn a_text_without_a_feature() {
     }
 }
 
-// Scenario: A tag, an outline and another language
+// Scenario: Tags on a feature, a rule and a scenario
 #[test]
-fn a_tag_an_outline_and_another_language() {
+fn tags_on_a_feature_a_rule_and_a_scenario() {
+    let f = feature(
+        "@home
+Feature: lamps
+  @current @slow
+  # the first one
+  @indoors
+  Scenario: a dark lamp
+    Then the lamp is dark
+
+  @new
+  Rule: a lamp gives light
+
+    Scenario: a lit lamp
+      Then the lamp is lit
+
+    @slow
+    Scenario: a lamp that is lit for a year
+      Then the lamp is lit
+",
+    );
+    assert_eq!((f.line, f.first), (2, Some(6)));
+    assert_eq!(f.outside.scenarios[0].tags, ["home", "current", "slow", "indoors"]);
+    assert_eq!(f.rules[0].scenarios[0].tags, ["home", "new"]);
+    assert_eq!(f.rules[0].scenarios[1].tags, ["home", "new", "slow"]);
+}
+
+// As Cucumber reads its own file tags.feature, which has outlines and can't be read whole.
+#[test]
+fn tags_beside_each_other_and_a_comment() {
+    let tags = |line: &str| {
+        feature(&format!("Feature: x\n{line}\nScenario: y")).outside.scenarios[0]
+            .tags
+            .clone()
+    };
+    assert_eq!(tags("@a@b"), ["a", "b"]);
+    assert_eq!(tags("@a#2 #a comment"), ["a#2"]);
+}
+
+// The tags of a rule end with it.
+#[test]
+fn the_next_rule_has_tags_of_its_own() {
+    let f = feature("Feature: x\n@a\nRule: y\nScenario: y\nRule: z\nScenario: z");
+    assert!(f.rules[1].scenarios[0].tags.is_empty());
+}
+
+// Scenario: Tags that can't be read
+#[test]
+fn tags_that_cant_be_read() {
+    for (what, text, line) in [
+        ("a space", "@a tag\nScenario: y", 2),
+        ("no word", "@\nScenario: y", 2),
+        ("a background", "@a\nBackground:\nGiven b\nScenario: y", 2),
+        ("a step", "Scenario: y\n@a\nGiven b", 3),
+        ("free text", "@a\ntext\nScenario: y", 2),
+        ("nothing", "Scenario: y\n@a", 3),
+    ] {
+        assert_eq!(lines(&mistakes(&format!("Feature: x\n{text}"))), [line], "{what}");
+    }
+}
+
+// Scenario: An outline and another language
+#[test]
+fn an_outline_and_another_language() {
     let m = mistakes(
         "# language: no
 Feature: lamps
@@ -256,8 +319,8 @@ Feature: lamps
       | watts |
 ",
     );
-    assert_eq!(lines(&m), [1, 3, 4, 5, 6]);
-    for (mistake, part) in m.iter().zip(["language", "tag", "outline", "*", "examples"]) {
+    assert_eq!(lines(&m), [1, 4, 5, 6]);
+    for (mistake, part) in m.iter().zip(["language", "outline", "*", "examples"]) {
         assert!(mistake.why.contains(part), "{mistake:?}");
     }
 }

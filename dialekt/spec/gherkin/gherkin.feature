@@ -112,11 +112,15 @@ Feature: gherkin
 
   Rule: What isn't covered is refused by name
     The parser SHALL refuse the parts of Gherkin that it doesn't cover, wherever they stand, also in free text. The
-    mistake says which part it is. Those parts are tags, scenario outlines and their examples, steps that begin with
-    `*`, other words for Feature and Scenario, a media type on a block, and every language but English.
+    mistake says which part it is. Those parts are scenario outlines and their examples, steps that begin with `*`,
+    other words for Feature and Scenario, a media type on a block, and every language but English.
 
-    # From OpenSpec: gherkin / A tag, an outline and another language
-    Scenario: A tag, an outline and another language
+    # From OpenSpec: gherkin / English is named
+    Scenario: English is named
+      When a feature begins with the line `# language: en`
+      Then it is read as it is without that line
+
+    Scenario: An outline and another language
       When this text is read:
         ```
         # language: no
@@ -127,12 +131,7 @@ Feature: gherkin
             Examples:
               | watts |
         ```
-      Then there are mistakes on the lines 1, 3, 4, 5 and 6 that name the language, the tag, the outline, the `*` and the examples
-
-    # From OpenSpec: gherkin / English is named
-    Scenario: English is named
-      When a feature begins with the line `# language: en`
-      Then it is read as it is without that line
+      Then there are mistakes on the lines 1, 4, 5 and 6 that name the language, the outline, the `*` and the examples
 
   Rule: Nothing is read in another way than Cucumber reads it
     For every one of Cucumber's own test files, the parser SHALL either find the same backgrounds, rules, scenarios,
@@ -149,3 +148,45 @@ Feature: gherkin
     Scenario: Cucumber's bad files
       When each file in Cucumber's folder `bad` is read
       Then every one is refused
+
+  Rule: A tag counts for everything under it
+    The parser SHALL read tags above a feature, a rule or a scenario, on one line or several. A tag is `@` and a word. A
+    scenario has the tags of its feature and its rule, and its own. What a tag means is up to the caller. A tag with a
+    space in it is a mistake, and so is one above anything else.
+
+    Scenario: Tags on a feature, a rule and a scenario
+      When this text is read:
+        ```
+        @home
+        Feature: lamps
+          @current @slow
+          # the first one
+          @indoors
+          Scenario: a dark lamp
+            Then the lamp is dark
+
+          @new
+          Rule: a lamp gives light
+
+            Scenario: a lit lamp
+              Then the lamp is lit
+
+            @slow
+            Scenario: a lamp that is lit for a year
+              Then the lamp is lit
+        ```
+      Then the scenario "a dark lamp" has the tags home, current, slow and indoors
+      And the scenario "a lit lamp" has the tags home and new
+      And the scenario "a lamp that is lit for a year" has the tags home, new and slow
+
+    Scenario: Tags that can't be read
+      When features are read that each have one of these mistakes
+      Then each has one mistake, on the line of the tag:
+        | The mistake                              |
+        |------------------------------------------|
+        | a tag with a space in it                 |
+        | an `@` without a word                    |
+        | a tag above a background                 |
+        | a tag above a step                       |
+        | a tag above free text                    |
+        | a tag with nothing below it              |
