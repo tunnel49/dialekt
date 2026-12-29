@@ -1,26 +1,18 @@
-//! Runs the specification of dialekt-http, with a testbed for lamps and rooms that listens for real.
+//! The code behind the words of `testbeds v0`, which dialekt/spec/testbeds/testbeds.feature is written in, with a testbed for lamps and rooms that listens for real.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::Path;
-use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
 use dialekt::{Answer, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, With, run, texts};
 use dialekt_http::{Refused, Testbed};
-use lamps::lamps;
 use serde_json::{Value as Json, json};
-use suite::{Asked, suite};
 use yaml_serde::Value;
 
-#[path = "../../dialekt/tests/lamps/mod.rs"]
-mod lamps;
-#[allow(dead_code)]
-#[path = "../../dialekt/tests/suite/mod.rs"]
-mod suite;
+use crate::lamps::lamps;
 
-const PAGE: &str = include_str!("../../../dialekt/dsl/testbeds.yaml");
+const PAGE: &str = include_str!("../../../../dialekt/dsl/testbeds.yaml");
 
 const USES: &str = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n  Scenario: x\n";
 
@@ -281,17 +273,4 @@ impl Beds {
         };
         Ok(Part::Value(yaml_serde::to_value(rows).unwrap()))
     }
-}
-
-fn main() -> ExitCode {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    // Until openspec/ is gone, both are run.
-    let paths = [
-        "dialekt/spec/testbeds/testbeds.feature",
-        "openspec/specs/dialekt-http/spec.md",
-    ];
-    let testbeds = testbeds();
-    let modules: &[&dyn Module] = &[&testbeds, &Data];
-    let all = paths.map(|path| (path.into(), modules));
-    suite(&root, &Asked::new(std::env::args().skip(1)), &all)
 }

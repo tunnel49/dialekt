@@ -10,11 +10,7 @@ publish.workspace = true
 gherkin.workspace = true
 yaml_serde.workspace = true
 
-# These bring a `main` of their own, where each scenario is a test.
+# It has a `main` of its own, where each scenario is a test.
 [[test]]
-name = "itself"
-harness = false
-
-[[test]]
-name = "changes"
+name = "spec"
 harness = false

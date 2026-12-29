@@ -14,7 +14,7 @@ yaml_serde.workspace = true
 [dev-dependencies]
 gherkin.workspace = true
 
-# It brings a `main` of its own, where each scenario is a test.
+# It has a `main` of its own, where each scenario is a test.
 [[test]]
-name = "own"
+name = "spec"
 harness = false

@@ -1,17 +1,18 @@
 //! Which scenarios a test runs, by the words of `cargo test`.
 
 #[allow(dead_code)]
+#[path = "spec/suite.rs"]
 mod suite;
 use suite::Asked;
 
 /// Of four scenarios, the numbers of those that run.
 fn runs(words: &str) -> Vec<usize> {
-    let asked = Asked::new(words.split_terminator(' ').map(str::to_string));
+    let asked = Asked::new(words.split_terminator(',').map(str::to_string));
     let all: [(&str, &[&str]); 4] = [
-        ("changes::changes::one_of_each", &["task_55"]),
-        ("changes::changes::one_rule_goes_away", &["task_551", "slow"]),
-        ("dialekt::runs::a_slow_lamp", &["new"]),
-        ("dialekt::runs::a_new_lamp", &[]),
+        ("changes::One of each", &["task_55"]),
+        ("changes::One rule goes away", &["task_551", "slow"]),
+        ("dialekt::runs::A slow lamp", &["new"]),
+        ("dialekt::runs::A new lamp", &[]),
     ];
     let tags = |i: usize| all[i].1.iter().map(|t| t.to_string());
     let known = (0..4).flat_map(tags).collect();
@@ -22,16 +23,17 @@ fn runs(words: &str) -> Vec<usize> {
 #[test]
 fn all_run_if_nothing_is_asked_for() {
     assert_eq!(runs(""), [1, 2, 3, 4]);
-    assert_eq!(runs("--nocapture --test-threads 1"), [1, 2, 3, 4]);
+    assert_eq!(runs("--nocapture,--test-threads,1"), [1, 2, 3, 4]);
 }
 
 #[test]
 fn a_word_is_a_part_of_the_name() {
-    assert_eq!(runs("one_"), [1, 2]);
+    assert_eq!(runs("One "), [1, 2]);
     assert_eq!(runs("dialekt::runs"), [3, 4]);
-    assert_eq!(runs("each lamp"), [1, 3, 4]);
-    assert_eq!(runs("--exact task_55::changes::changes::one_of_each"), [1]);
-    assert_eq!(runs("--exact one_of_each"), [0; 0]);
+    assert_eq!(runs("each,lamp"), [1, 3, 4]);
+    assert_eq!(runs("spec::"), [1, 2, 3, 4]);
+    assert_eq!(runs("--exact,spec::task_55::changes::One of each"), [1]);
+    assert_eq!(runs("--exact,One of each"), [0; 0]);
 }
 
 #[test]
@@ -41,9 +43,9 @@ fn a_tag_is_compared_whole() {
     assert_eq!(runs("task_5"), [0; 0]);
     assert_eq!(runs("slow"), [2]);
     assert_eq!(runs("new"), [3]);
-    assert_eq!(runs("task_55 slow"), [1, 2]);
-    assert_eq!(runs("--skip slow"), [1, 3, 4]);
-    assert_eq!(runs("one_ --skip slow"), [1]);
+    assert_eq!(runs("task_55,slow"), [1, 2]);
+    assert_eq!(runs("--skip,slow"), [1, 3, 4]);
+    assert_eq!(runs("One ,--skip,slow"), [1]);
 }
 
 #[test]

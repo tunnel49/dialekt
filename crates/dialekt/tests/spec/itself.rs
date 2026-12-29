@@ -1,10 +1,8 @@
-//! dialekt runs its own specification, the features in dialekt/spec/dialekt.
-//! The code behind the words of `dialekt v0` is here.
+//! The code behind the words of `dialekt v0`, which the features in dialekt/spec/dialekt are written in.
 //! What dialekt can't notice about itself is in outside.rs.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dialekt::{
@@ -13,15 +11,12 @@ use dialekt::{
 };
 use yaml_serde::{Mapping, Value};
 
-mod lamps;
-mod suite;
-use lamps::lamps;
-use suite::{Asked, features, suite};
+use crate::lamps::lamps;
 
-const PAGE: &str = include_str!("../../../dialekt/dsl/dialekt.yaml");
+const PAGE: &str = include_str!("../../../../dialekt/dsl/dialekt.yaml");
 
 /// The functions that `dialekt v0` calls: about specifications, vocabularies, mistakes and results.
-fn itself() -> Code<Desk> {
+pub fn itself() -> Code<Desk> {
     Code::new(PAGE, Desk::default)
         .introduces("add_vocabulary", |desk, args| {
             desk.add(&["text", "entries", "functions", "flaws"], args)
@@ -127,7 +122,7 @@ impl Drop for Folder {
 
 /// Papers and folders are known by their numbers.
 #[derive(Default)]
-struct Desk(Vec<Paper>, Vec<Folder>);
+pub struct Desk(Vec<Paper>, Vec<Folder>);
 
 impl Desk {
     fn add(&mut self, fields: &[&'static str], args: &[Part]) -> Result<String, String> {
@@ -389,15 +384,4 @@ fn row(columns: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Value {
             .map(|(name, value)| (name.into().into(), value))
             .collect::<Mapping>(),
     )
-}
-
-fn main() -> ExitCode {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut all = features(&root, "dialekt/spec/dialekt");
-    // Until openspec/ is gone, both are run.
-    all.push("openspec/specs/dialekt/spec.md".into());
-    let itself = itself();
-    let modules: &[&dyn Module] = &[&itself, &Data];
-    let all: Vec<_> = all.into_iter().map(|path| (path, modules)).collect();
-    suite(&root, &Asked::new(std::env::args().skip(1)), &all)
 }

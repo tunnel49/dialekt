@@ -1,10 +1,11 @@
-//! Runs every scenario as a test of its own, in place of Cargo's harness. Its name is written as Rust writes one, with
-//! the tags in front: `task_55::dialekt::runs::it_stops_at_the_first_failure`. It takes the words of `cargo test` as
-//! Cargo's harness does, but a tag is compared whole:
+//! Runs every scenario as a test of its own, in place of Cargo's harness. Its name has the tags in front, and then stands
+//! as in the feature: `spec::task_55::dialekt::runs::It stops at the first failure`. It takes the words of `cargo test`
+//! as Cargo's harness does, but a tag is compared whole:
 //!
-//! - `cargo test first_failure` runs the scenarios with that in their name.
-//! - `cargo test task_55` runs those with the tag `@task_55`, and not those with `@task_551`.
-//! - `cargo test -- --skip slow` leaves out those with the tag `@slow`.
+//! - `cargo test --test spec` runs all scenarios, and nothing else.
+//! - `cargo test --test spec "first failure"` runs those with that in their name.
+//! - `cargo test --test spec task_55` runs those with the tag `@task_55`, and not those with `@task_551`.
+//! - `cargo test --test spec -- --skip slow` leaves out those with the tag `@slow`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -72,26 +73,23 @@ fn is_task(word: &str) -> bool {
     number.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// The name with its tags in front, each of them once.
+/// The name of the test: that of the scenario, with its tags in front, each of them once.
 fn full_name(name: &str, tags: &[String]) -> String {
     let once = tags.iter().enumerate().filter(|(i, t)| !tags[..*i].contains(t));
-    once.map(|(_, t)| format!("{t}::")).collect::<String>() + name
+    let tags: String = once.map(|(_, t)| format!("{t}::")).collect();
+    format!("spec::{tags}{name}")
 }
 
-/// The words of a scenario's name, as a function in Rust is named.
-fn snake(name: &str) -> String {
-    let name = name.to_lowercase().replace('\'', "");
-    let words = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
-    words.collect::<Vec<_>>().join("_")
-}
-
-/// Where a specification stands, as a module: `dialekt/spec/changes/changes.feature` is `changes::changes`.
+/// Where a specification stands: `dialekt::runs`, or only the area if its feature has the same name.
 fn module(path: &Path) -> String {
     let parts: Vec<_> = path.iter().map(|p| p.to_string_lossy()).collect();
     match &parts[..] {
-        [_, _, area, file] if file != "spec.md" => format!("{area}::{}", file.trim_end_matches(".feature")),
+        [_, _, area, file] if file != "spec.md" => match file.trim_end_matches(".feature") {
+            feature if feature == area => feature.to_string(),
+            feature => format!("{area}::{feature}"),
+        },
         // Until openspec/ is gone, both are run.
-        [openspec, _, area, _] => format!("{openspec}::{}", snake(area)),
+        [openspec, _, area, _] => format!("{openspec}::{}", area),
         _ => panic!("{} isn't the path of a specification", path.display()),
     }
 }
@@ -109,7 +107,7 @@ pub fn suite(root: &Path, asked: &Asked, specifications: &[(PathBuf, &[&dyn Modu
         let (mut names, mut seen) = (Vec::new(), 0);
         let outcomes = run_only(root, modules, &text, |scenario, tags| {
             seen += 1;
-            let name = format!("{}::{}", module(path), snake(scenario));
+            let name = format!("{}::{}", module(path), scenario);
             let wanted = asked.wants(&name, tags, &all);
             left_out += usize::from(!wanted);
             let name = full_name(&name, tags);
