@@ -119,28 +119,37 @@ package.
 
 ## Releases
 
-Every merge to `main` that changes what dialekt ships is a version. Nobody starts a release: it is the last job of ci
-on `main`, and the program in `release/` does it.
+A merge to `main` becomes a version when a title asks for one and something that dialekt ships has changed. Nobody starts a
+release: it is the last job of ci on `main`, and the program in `release/` does it.
 
-**Whether there is one** depends on what is shipped, and not on the title. The job compares two things with the last
-version: the Go package with its WebAssembly file, and the Rust crates. The file alone isn't enough, since it leaves out
-what only Rust repositories use. Tests in their own files and Markdown files don't count. The same code always gives the
-same file, but even a new comment changes it, because it holds line numbers for its error messages.
+**The titles** of the commits on `main` since the last version give the number, and the biggest change among them
+decides:
 
-**The number** has its major and minor checked in, in `release/version`. A pull request that adds or breaks something
-raises it. The patch is the first one that is free:
+| Title | Version |
+|---|---|
+| `feat`, `revert`, or any kind with `!` | the next minor, v0.3.1 → v0.4.0 |
+| `fix`, `perf` | the next patch, v0.3.1 → v0.3.2 |
+| the others | none |
 
-| `release/version` | Last version | Next version |
-|---|---|---|
-| `0.3` | v0.3.1 | v0.3.2 |
-| raised to `0.4` | v0.3.1 | v0.4.0 |
+The last version is the highest tag. Version 1 is never reached this way: a person decides on it.
 
-A raised number alone releases nothing: the next change that is shipped gets it. ci refuses a number that is lower than
-the last version, on the pull request already. Nothing notices when a number should have been raised and wasn't.
+**Something shipped must have changed**, whatever the titles say. The job compares two things with the last version: the
+Go package with its WebAssembly file, and the Rust crates. The file alone isn't enough, since it leaves out what only
+Rust repositories use. Tests in their own files and Markdown files don't count. The same code always gives the same
+file, but even a new comment changes it, because it holds line numbers for its error messages.
+
+**A merge without a version of its own** comes along with the next one: a refactoring, or a `fix` that only touched ci.
+The title of the second then still counts. When several merges reach `main` together, as from a merge queue, ci runs for
+the last one and they become one version. Merges that come one by one never get the same number: their releases run one
+after the other, and git refuses a tag that is there already.
+
+**On a pull request**, the check `what-it-releases` says which version its title gives, as `main` is then. It warns when
+something shipped changes under a title that asks for no version. It can't see that a title is too small, such as a
+`fix` without a `!` that breaks something: that is up to the review.
 
 A version has two tags, which are pushed together or not at all. `v0.4.0` is on the commit on `main`. `go/v0.4.0` is
 on a commit that no branch has, which adds the WebAssembly file to the Go package. The tags are the only place with
-the patch number.
+the number.
 
 Before the tags are pushed, the release is made in a copy, and a small Go repository gets the package from there and
 runs its specification. The file is the one that ci's tests used. A failure leaves no tag, and the next release makes
