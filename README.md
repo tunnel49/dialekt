@@ -91,7 +91,8 @@ specification, and gives the outcome of each scenario, or every error in the tex
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
 What a Task changes in a specification is written like the specification, with marks: `+` for a new rule or scenario,
-`~` for one that replaces the one with the same name, and `x` for one that goes away.
+`~` for one that replaces the one with the same name, and `x` for one that goes away. A whole new specification has
+only a `+` in front of `Feature:`.
 
 ```
 Feature: lamps

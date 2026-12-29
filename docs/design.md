@@ -83,7 +83,8 @@ prose with ordinary tests, until a language has their sentences.
 ## Changing a specification
 
 A Task holds what changes, written like the specification, with the marks `+`, `~` and `x`. `dialekt::change` works out
-the new text, or says what doesn't fit.
+the new text, or says what doesn't fit. A new specification stands in a Task as a whole, with one `+` in front of its
+feature.
 
 ## dialekt inside another program
 

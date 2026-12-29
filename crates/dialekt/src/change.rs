@@ -32,13 +32,16 @@ struct Group {
 
 /// The specification with the change in it, or every error in the change. Nothing else in the text is touched.
 pub fn change(specification: &str, change: &str) -> Result<String, Vec<Error>> {
+    let changes = groups(change, true)?;
+    if changes[0].head.mark.is_some() {
+        return whole(specification, &changes).map_err(|errors| at_lines(errors, change));
+    }
     let mut all = groups(specification, false).map_err(|mut errors| {
         for m in &mut errors {
             m.why = format!("the specification itself can't be read: {}", m.why);
         }
         errors
     })?;
-    let changes = groups(change, true)?;
     let end = last(&mut all).after.clone();
     let mut errors = Vec::new();
     let mut names = Vec::new();
@@ -60,6 +63,32 @@ pub fn change(specification: &str, change: &str) -> Result<String, Vec<Error>> {
     last(&mut all).after = end;
     let pieces = all.iter().flat_map(|g| std::iter::once(&g.head).chain(&g.scenarios));
     let lines: Vec<&str> = pieces
+        .flat_map(|p| p.lines.iter().chain(&p.after))
+        .map(String::as_str)
+        .collect();
+    Ok(lines.join("\n"))
+}
+
+/// A new specification, where there is none yet: what the change says, without the mark.
+fn whole(specification: &str, changes: &[Group]) -> Result<String, Vec<Error>> {
+    if !specification.trim().is_empty() {
+        let why = "the specification is there already";
+        return Err(vec![told(Cause::AlreadyThere, &changes[0].head, why)]);
+    }
+    let pieces = || {
+        changes
+            .iter()
+            .flat_map(|g| std::iter::once(&g.head).chain(&g.scenarios))
+    };
+    let marked: Vec<Error> = pieces()
+        .skip(1)
+        .filter(|p| p.mark.is_some())
+        .map(|p| told(Cause::StrayLine, p, "all of it is new, so nothing in it has a mark"))
+        .collect();
+    if !marked.is_empty() {
+        return Err(marked);
+    }
+    let lines: Vec<&str> = pieces()
         .flat_map(|p| p.lines.iter().chain(&p.after))
         .map(String::as_str)
         .collect();
@@ -273,8 +302,10 @@ fn groups(text: &str, marked: bool) -> Result<Vec<Group>, Vec<Error>> {
             None => inside = ["\"\"\"", "```"].into_iter().find(|m| trimmed.starts_with(m)),
         }
         let heading = HEADINGS.iter().find(|h| inside.is_none() && trimmed.starts_with(**h));
-        if mark.is_some() && matches!(heading, Some(&("Feature:" | "Background:"))) {
-            errors.push(Error::new(Cause::StrayLine, "", "only a rule or a scenario has a mark").on(i + 1));
+        let whole = heading == Some(&"Feature:") && mark == Some('+');
+        if mark.is_some() && !whole && matches!(heading, Some(&("Feature:" | "Background:"))) {
+            let why = "only a rule, a scenario or a new feature has a mark";
+            errors.push(Error::new(Cause::StrayLine, "", why).on(i + 1));
         }
         if let Some(&kind @ ("Rule:" | "Scenario:")) = heading {
             let last = pieces.last_mut().expect("there is one");
@@ -298,6 +329,7 @@ fn groups(text: &str, marked: bool) -> Result<Vec<Group>, Vec<Error>> {
         let piece = pieces.last_mut().expect("there is one");
         if heading == Some(&"Feature:") && piece.heading.is_empty() {
             piece.heading = trimmed.to_string();
+            piece.mark = mark;
             piece.line = i + 1;
             piece.column = bare.len() - bare.trim_start().len();
         }

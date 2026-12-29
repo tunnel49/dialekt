@@ -3,8 +3,8 @@ Feature: changes
   before the work on the Task begins. The scenarios are written in dialekt.
 
   The change is written like the specification, with a mark in front of a rule or a scenario: `+` for a new one, `~` for
-  one that replaces the one with the same name, and `x` for one that goes away. The marks stand only in a change, and
-  never in a specification.
+  one that replaces the one with the same name, and `x` for one that goes away. A whole new specification has a `+` in
+  front of its feature instead. The marks stand only in a change, and never in a specification.
 
   A change always gives the text of the specification afterwards and the errors in the change. With an error, the text
   is the original one. Each error says at which line of the change it is, and one of these causes:
@@ -300,9 +300,9 @@ Feature: changes
 
   Rule: A change that doesn't fit changes nothing
     A change with an error in it SHALL leave the specification as it was, and nothing of the change is put in. Every
-    error is told: each mark that doesn't fit the specification, and each line that a change can't hold. Only a rule or a
-    scenario has a mark. What else stands above the scenarios, such as the list of vocabularies, can be repeated from the
-    specification, but not changed.
+    error is told: each mark that doesn't fit the specification, and each line that a change can't hold. Only a rule, a
+    scenario or a whole new feature has a mark. What else stands above the scenarios, such as the list of vocabularies,
+    can be repeated from the specification, but not changed.
 
     # From OpenSpec: changes-in-a-task / Marks that don't fit
     @task_29
@@ -426,3 +426,82 @@ Feature: changes
       And $result.errors equals:
         | at               | cause     |
         | "Feature: rooms" | not there |
+
+  Rule: A change can bring a new specification
+    A feature with a `+` SHALL be a new specification, where there is none yet. All that stands under it is new, so no
+    rule and no scenario in it has a mark. The new text is what the change says, without the `+`.
+
+    @task_69
+    Scenario: A new specification
+      Given there is no specification yet
+      When $result is changed by:
+        ```
+        |
+          # Asked for by the caretakers.
+          + Feature: rooms
+            Uses:
+              rooms v0
+
+            Rule: A room is dark until it has a lamp
+
+              Scenario: an empty room
+                Given a room
+                Then $result isn't lit
+        ```
+      Then $result.text equals:
+        ```
+        |
+          # Asked for by the caretakers.
+          Feature: rooms
+            Uses:
+              rooms v0
+
+            Rule: A room is dark until it has a lamp
+
+              Scenario: an empty room
+                Given a room
+                Then $result isn't lit
+        ```
+      And $result.errors is empty
+
+    @task_69
+    Scenario: A new specification that is there already
+      Given this specification: -> $original
+        ```
+        |
+          Feature: rooms
+
+            Scenario: an empty room
+              Given a room
+              Then $result isn't lit
+        ```
+      When $original is changed by:
+        ```
+        |
+          + Feature: rooms
+
+            Scenario: another room
+              Given a room
+              Then $result isn't lit
+        ```
+      Then $result.text equals $original
+      And $result.errors equals:
+        | at                 | cause         |
+        | "+ Feature: rooms" | already there |
+
+    @task_69
+    Scenario: A mark in a new specification
+      Given there is no specification yet
+      When $result is changed by:
+        ```
+        |
+          + Feature: rooms
+
+            + Scenario: an empty room
+              Given a room
+              Then $result isn't lit
+        ```
+      Then $result.text equals ""
+      And $result.errors equals:
+        | at                          | cause      |
+        | "+ Scenario: an empty room" | stray line |
