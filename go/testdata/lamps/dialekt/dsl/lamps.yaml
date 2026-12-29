@@ -1,0 +1,30 @@
+language: lamps
+version: v0
+about: Lamps that can be switched on.
+values:
+  - name: is
+    means: Whether it is so.
+    choice: {is: true, isn't: false}
+  - name: has
+    means: Whether it is there.
+    choice: {has: true, doesn't have: false}
+kinds:
+  - name: lamp
+    means: Something that shines when it is switched on.
+    fields: {watts: number, label: str, more: seq(any)}
+    calls: add_lamp(watts, label, more)
+    reads: read_lamp(lamp, field)
+actions:
+  - sentence: <lamp> is switched on
+    means: It is lit from then on.
+    calls: switch_on(lamp)
+  - sentence: <first:lamp> gets <new second:lamp>
+    means: The new lamp stands beside it.
+    calls: add_neighbour(first, second)
+checks:
+  - sentence: <lamp> <is> lit
+    means: It has been switched on.
+    calls: check_lit(lamp, is)
+  - sentence: <first:lamp> <has> <new second:lamp>
+    means: A lamp with these properties stands beside it.
+    calls: find_neighbours(first, second)

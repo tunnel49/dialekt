@@ -124,15 +124,37 @@ POST /scenario/1
 [The specification of `dialekt-http`](dialekt/spec/testbeds/testbeds.feature) has all the questions, and what counts
 as an answer.
 
-dialekt can also be inside a program in another language, as one WebAssembly file that needs no files and no network. It
-hands back each question, and the program goes on with the answer:
+A Go repository runs its specifications with `go test`, each scenario as a subtest. One test file gives dialekt the code
+behind the sentences:
+
+```go
+func TestSpec(t *testing.T) {
+	dialekt.Run(t, func() dialekt.Languages {
+		return dialekt.Languages{"tally v0": {
+			"count": func(args []any) (dialekt.Answer, error) {
+				return dialekt.Answer{"value": strings.Count(args[0].(string), "\n")}, nil
+			},
+		}}
+	})
+}
+```
+
+- `go test -run 'TestSpec/\btask_55\b'` runs the scenarios of one Task.
+- `go test -short` leaves out those with the tag `@slow`.
+
+The package is `github.com/tunnel49/dialekt/go`, in the folder [go](go/dialekt.go), and
+[its specification](dialekt/spec/go/go.feature) says the rest. It isn't released yet. To work on it, build the file that
+it has inside first:
 
 ```
+rustup target add wasm32-unknown-unknown
 cargo build --release --package dialekt-embedded --target wasm32-unknown-unknown
+cp target/wasm32-unknown-unknown/release/dialekt_embedded.wasm go/dialekt.wasm
 ```
 
-[Its specification](dialekt/spec/embedded/embedded.feature) says what such a program gets, and
-[the code](crates/dialekt-embedded/src/lib.rs) shows the messages. There is no package for a language yet.
+That WebAssembly file can be inside a program in any language. It needs no files and no network: it hands back each
+question, and the program goes on with the answer. [Its specification](dialekt/spec/embedded/embedded.feature) says what
+such a program gets, and [the code](crates/dialekt-embedded/src/lib.rs) shows the messages.
 
 `crates/gherkin` reads Gherkin files, and knows nothing about dialekt. [Its
 specification](dialekt/spec/gherkin/gherkin.feature) says which part of Gherkin.

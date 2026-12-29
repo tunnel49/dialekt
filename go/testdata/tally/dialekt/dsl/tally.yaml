@@ -1,0 +1,8 @@
+language: tally
+version: v0
+about: Counts lines.
+actions:
+  - sentence: <str> is counted
+    gives: int
+    means: Gives how many lines there are.
+    calls: count(str)

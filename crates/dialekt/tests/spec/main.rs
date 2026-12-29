@@ -22,8 +22,8 @@ fn main() -> ExitCode {
         ("openspec/specs/changes-in-a-task/spec.md", changes),
     ];
     let areas = [("dialekt", language), ("changes", changes)];
-    // dialekt-http runs the testbeds. No language has the words of the other two yet, so they have ordinary tests.
-    let elsewhere = ["testbeds", "gherkin", "embedded"];
+    // dialekt-http runs the testbeds. No language has the words of the others yet, so they have ordinary tests.
+    let elsewhere = ["testbeds", "gherkin", "embedded", "go"];
     suite::suite(
         &root,
         &suite::Asked::new(std::env::args().skip(1)),
