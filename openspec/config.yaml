@@ -21,8 +21,8 @@ rules:
     - A new spec's delta begins with "## Purpose" and a sentence of at least 50 characters on what the spec is about
     - Describe what someone who writes or runs a specification sees, not code structure
   design:
-    - Start with "## Summary", under a minute when read aloud, then "## Script", a few short scenes of which at
-      least one goes wrong. Write more only for a real choice that the specs leave open
+    - Start with "## Summary", a few plain sentences on what will be different and what could go wrong. For a small
+      Change that is all of it. Write more only for a real choice that the specs leave open
   tasks:
     - The factory's agent does the whole list in one run, so every item is something it can do in its sandbox,
       under the paths its Step can change (config/sandbox/implement.yaml in tunnel49/loom)
