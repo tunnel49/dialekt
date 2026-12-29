@@ -11,7 +11,7 @@ in the [decision records](decisions/README.md).
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
 specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
-file inside.
+file inside, and `release/` releases it. `crates/dialekt-command` is empty: there is no command to start yet.
 
 ## From a specification to a result
 
@@ -19,6 +19,40 @@ A specification names its languages. A language is a file in YAML that gives eac
 first checks every step against those files, and runs nothing if one doesn't fit. Then it runs each scenario from an
 empty start, and asks the code behind the language one question for each step that needs an answer. A step that fails
 stops its scenario, and the result says where and why.
+
+## How a repository runs its specifications
+
+The repository's own test command does it, such as `cargo test` or `go test`, and nothing is set up before.
+dialekt is one of its test packages, with its version where the repository names all others. One test file starts
+dialekt and gives it the code behind the sentences. From there it goes like this:
+
+1. The features are found, and each scenario becomes a test of its own.
+2. dialekt checks a scenario's steps against the language files.
+3. It asks a question for each step, and the code behind the language answers.
+4. The scenario's test passes, or fails with the line of the step and why.
+
+dialekt decides what a sentence means and whether an answer will do, so 2 and the verdict in 4 are the same in every
+language. The rest differs:
+
+| | Rust | Go | Another language |
+|---|---|---|---|
+| dialekt is | the crate itself | the package in `go/`, with the WebAssembly file inside | the WebAssembly file, as there is no package yet |
+| The features are found by | the repository's test file | the package | the repository's test file |
+| A path in a specification begins at | the git root, or a root that the test file gives | the nearest folder with `dialekt/spec/` | what the test file makes of it |
+
+So in Rust and Go, a path means the same only when `dialekt/` is in the git root.
+
+## Where the code answers
+
+**Inside the test**, when the test is in the same language as the code. The test file gives dialekt a function for each
+one that the language file calls. It is the ordinary way, since nothing has to be started.
+
+**Over HTTP**, when the code is in another language than the test, or is a system that already runs. A program beside
+that code, a testbed, answers the questions. Only a test in Rust can ask one, with `dialekt-http` and the testbed's
+address, and starting it is up to that test. In Go, a function that the test file gives can call the system instead.
+
+The questions are the same both ways, and [the specification of testbeds](../dialekt/spec/testbeds/testbeds.feature) has
+them. A testbed never brings its own language files: those that a person approved are in the repository.
 
 ## The folders
 
@@ -51,12 +85,6 @@ prose with ordinary tests, until a language has their sentences.
 A Task holds what changes, written like the specification, with the marks `+`, `~` and `x`. `dialekt::change` works out
 the new text, or says what doesn't fit.
 
-## Code in another language
-
-It gets the same questions as code in Rust, in one of two ways. Over HTTP, it answers as a program of its own beside
-the code, which is for a system that already runs. Or dialekt is inside the program that runs the tests, and the code
-answers in that same process.
-
 ## dialekt inside another program
 
 `crates/dialekt-embedded` is built as one WebAssembly file, which is never on `main`. It asks for nothing by itself: no
@@ -88,19 +116,28 @@ package.
 
 ## Releases
 
-Every merge to `main` that changes something for users is a version. Nobody starts a release: it is the last job of ci
-on `main`, and the program in `release/` does it. The titles of the commits since the last release give the number,
-and the biggest change among them decides:
+Every merge to `main` that changes what dialekt ships is a version. Nobody starts a release: it is the last job of ci
+on `main`, and the program in `release/` does it.
 
-| Title | Version |
-|---|---|
-| `feat`, `revert`, or any kind with `!` | the next minor, v0.3.1 → v0.4.0 |
-| `fix`, `perf` | the next patch, v0.3.1 → v0.3.2 |
-| the others | none, and the change comes along with the next release |
+**Whether there is one** depends on what is shipped, and not on the title. The job compares two things with the last
+version: the Go package with its WebAssembly file, and the Rust crates. The file alone isn't enough, since it leaves out
+what only Rust repositories use. Tests in their own files and Markdown files don't count. The same code always gives the
+same file, but even a new comment changes it, because it holds line numbers for its error messages.
+
+**The number** has its major and minor checked in, in `release/version`. A pull request that adds or breaks something
+raises it. The patch is the first one that is free:
+
+| `release/version` | Last version | Next version |
+|---|---|---|
+| `0.3` | v0.3.1 | v0.3.2 |
+| raised to `0.4` | v0.3.1 | v0.4.0 |
+
+A raised number alone releases nothing: the next change that is shipped gets it. ci refuses a number that is lower than
+the last version, on the pull request already. Nothing notices when a number should have been raised and wasn't.
 
 A version has two tags, which are pushed together or not at all. `v0.4.0` is on the commit on `main`. `go/v0.4.0` is
 on a commit that no branch has, which adds the WebAssembly file to the Go package. The tags are the only place with
-the number. Version 1 is never reached this way: a person decides on it.
+the patch number.
 
 Before the tags are pushed, the release is made in a copy, and a small Go repository gets the package from there and
 runs its specification. The file is the one that ci's tests used. A failure leaves no tag, and the next release makes

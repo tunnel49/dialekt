@@ -1,6 +1,6 @@
 # ci: dialekt's own check on every pull request. It reads the pull request's own files only: no secrets,
 # and no token beyond reading the contents. The ruleset requires the job by its name, ci.
-# On main, the job release then gives the commit a version if it needs one. Only that job can write.
+# On main, the job release then gives the commit a version if what is shipped has changed. Only that job can write.
 name: ci
 on:
   pull_request:
