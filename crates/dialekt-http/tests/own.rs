@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use dialekt::{Answer, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, With, run, texts};
+use dialekt::{Answer, Code, Data, Module, Outcome, Part, Scene, Stop, Vocabulary, With, run, run_in, texts};
 use dialekt_http::{Refused, Testbed};
 use lamps::lamps;
 use serde_json::{Value as Json, json};
@@ -285,10 +286,15 @@ fn specification() -> String {
     .unwrap()
 }
 
+/// Where the paths under its `Uses:` begin.
+fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
 #[test]
 fn it_runs_its_own_specification() {
     let text = specification();
-    let outcomes = run(&[&testbeds(), &Data], &text)
+    let outcomes = run_in(root(), &[&testbeds(), &Data], &text)
         .unwrap_or_else(|mistakes| panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()));
     let stopped = outcomes.iter().filter(|o| o.stopped.is_some());
     let stopped: String = stopped.map(|o| format!("\n{o}")).collect();
@@ -303,7 +309,7 @@ fn a_false_sentence_in_the_specification_fails() {
     let text = specification();
     let wrong = text.replacen("{so: true}", "{so: false}", 1);
     assert_ne!(wrong, text);
-    let outcomes = run(&[&testbeds(), &Data], &wrong).unwrap();
+    let outcomes = run_in(root(), &[&testbeds(), &Data], &wrong).unwrap();
     let stopped: Vec<_> = outcomes.iter().filter(|o| o.stopped.is_some()).collect();
     assert_eq!(stopped.len(), 1, "{stopped:?}");
     assert_eq!(stopped[0].scenario, "The five questions");

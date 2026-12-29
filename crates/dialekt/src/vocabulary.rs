@@ -18,7 +18,7 @@ pub struct Vocabulary {
     pub name: String,
     /// The version of the language, such as "v0".
     pub version: String,
-    /// The page, in YAML.
+    /// The page, in YAML, or an empty text if only the code is here.
     pub text: String,
     /// The functions that the code behind it has, as far as that is known here.
     pub functions: Option<Vec<(String, Option<Sort>)>>,
@@ -35,9 +35,20 @@ impl Vocabulary {
         }
     }
 
-    /// Its name and its version, such as "lamps v0".
+    /// The name of a language whose page is a file in the repository, such as "lending". Only its code is here.
+    pub fn without_page(called: &str) -> Vocabulary {
+        let (name, version) = called.split_once(' ').unwrap_or((called, ""));
+        Vocabulary {
+            name: name.to_string(),
+            version: version.to_string(),
+            text: String::new(),
+            functions: None,
+        }
+    }
+
+    /// Its name and its version if it has one, such as "lamps v0".
     pub fn called(&self) -> String {
-        format!("{} {}", self.name, self.version)
+        format!("{} {}", self.name, self.version).trim_end().to_string()
     }
 
     /// What is wrong with it by itself, without another vocabulary.

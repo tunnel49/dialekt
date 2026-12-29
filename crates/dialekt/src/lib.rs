@@ -10,6 +10,7 @@ mod inside;
 mod map;
 mod openspec;
 mod page;
+mod root;
 mod run;
 mod specification;
 mod step;
@@ -19,8 +20,9 @@ mod vocabulary;
 pub use code::{Code, texts};
 pub use data::Data;
 pub use page::{Flaw, Sort, Wrong};
-pub use run::{Answer, Module, Outcome, Part, Scene, Stop, Stopped, With, run};
-pub use specification::check;
+pub use root::root;
+pub use run::{Answer, Module, Outcome, Part, Scene, Stop, Stopped, With, run, run_in};
+pub use specification::{check, check_in};
 pub use vocabulary::Vocabulary;
 
 /// What kind of mistake a specification has.

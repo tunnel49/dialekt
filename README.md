@@ -71,6 +71,18 @@ Code::new(include_str!("lamps.yaml"), Lamps::default)
 
 If the page calls a function that isn't there, or the other way round, nothing runs.
 
+A page in the same repository as the specification needs no version. The specification names it by its path from the
+root, and dialekt opens it:
+
+```
+Uses:
+  data v0
+  /words/lamps.yaml
+```
+
+Its code is then handed over with the name of the language alone, `Code::of("lamps", Lamps::default)`. The root is the
+git root, or the one that is given to `dialekt::run_in`.
+
 An arrow gives a name to what a step gives, and `$result` is always the latest result. A dot leads into
 a thing or a value, and brackets to a place in a list, as in `$loans[0].thing`.
 

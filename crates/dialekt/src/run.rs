@@ -1,11 +1,12 @@
 //! Runs a specification that has been read. What its sentences do is up to the modules.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use yaml_serde::Value;
 
 use crate::inside::Shape;
-use crate::specification::{self, Scenario, Specification};
+use crate::specification::{self, Root, Scenario, Specification};
 use crate::step::{Form, Node};
 use crate::vocabulary::{Kinds, MARK, article, bare, parts_of_path};
 use crate::{Mistake, Vocabulary, value};
@@ -137,13 +138,27 @@ impl std::fmt::Display for Outcome {
 }
 
 /// Runs every scenario of a specification, or tells its mistakes and runs none.
+/// The paths on its list begin at the git root of the current folder.
 pub fn run(modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
+    run_from(&specification::here(), modules, text)
+}
+
+/// The same, with the root that is given.
+pub fn run_in(root: &Path, modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
+    run_from(&Ok(root.to_path_buf()), modules, text)
+}
+
+fn run_from(root: &Root, modules: &[&dyn Module], text: &str) -> Result<Vec<Outcome>, Vec<Mistake>> {
     let brought = modules
         .iter()
         .enumerate()
         .flat_map(|(i, m)| m.vocabularies().into_iter().map(move |v| (i, v)));
-    let (owners, vocabularies): (Vec<usize>, Vec<Vocabulary>) = brought.unzip();
-    let specification = specification::read(&vocabularies, text)?;
+    let (mut owners, mut vocabularies): (Vec<usize>, Vec<Vocabulary>) = brought.unzip();
+    let specification = specification::read(root, &vocabularies, true, text)?;
+    for (code, page) in &specification.files {
+        owners.push(owners[*code]);
+        vocabularies.push(page.clone());
+    }
     let stage = Stage {
         modules,
         owners,

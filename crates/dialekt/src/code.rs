@@ -45,12 +45,25 @@ impl<S> Code<S> {
         Code { begin, pages }.page(page)
     }
 
+    /// The functions that follow belong to the language with this name, whose page is a file in the repository.
+    pub fn of(language: &str, begin: fn() -> S) -> Self {
+        let pages = Vec::new();
+        Code { begin, pages }.language(language)
+    }
+
     /// The functions that follow belong to another page.
-    pub fn page(mut self, page: &str) -> Self {
-        self.pages.push(Functions {
-            vocabulary: Vocabulary::new(page),
-            by_name: Vec::new(),
-        });
+    pub fn page(self, page: &str) -> Self {
+        self.behind(Vocabulary::new(page))
+    }
+
+    /// The functions that follow belong to another language, whose page is a file in the repository.
+    pub fn language(self, language: &str) -> Self {
+        self.behind(Vocabulary::without_page(language))
+    }
+
+    fn behind(mut self, vocabulary: Vocabulary) -> Self {
+        let by_name = Vec::new();
+        self.pages.push(Functions { vocabulary, by_name });
         self
     }
 

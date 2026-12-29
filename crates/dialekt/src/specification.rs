@@ -1,11 +1,13 @@
 //! Reads a whole specification, and tells all its mistakes before anything runs.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use gherkin::Keyword;
 use yaml_serde::{Mapping, Value};
 
 use crate::openspec;
+use crate::root;
 use crate::step::{self, Form, Names, Node};
 use crate::vocabulary::{Kinds, Language, Listed, MARK, Refused, is_identifier, learn_all, topic, words};
 use crate::{Cause, Mistake, Vocabulary, value};
@@ -28,42 +30,62 @@ pub struct Specification {
     pub kinds: Kinds,
     /// The numbers of the vocabularies on its list.
     pub uses: Vec<usize>,
+    /// The pages that it names by a path, numbered on from the last vocabulary there was. With each comes the number of
+    /// the one that has its code.
+    pub files: Vec<(usize, Vocabulary)>,
+}
+
+/// Where paths begin, or why nobody knows.
+pub type Root = Result<PathBuf, String>;
+
+pub fn here() -> Root {
+    root::root(None, &std::env::current_dir().map_err(|e| e.to_string())?)
 }
 
 /// Reads a specification and runs nothing. The vocabularies are those there are, and it lists the ones that it uses.
 /// None of their functions are needed for this.
 pub fn check(there: &[Vocabulary], text: &str) -> Result<(), Vec<Mistake>> {
-    read(there, text).map(|_| ())
+    read(&here(), there, false, text).map(|_| ())
 }
 
-pub fn read(there: &[Vocabulary], text: &str) -> Result<Specification, Vec<Mistake>> {
+/// The same, with the root that is given.
+pub fn check_in(root: &Path, there: &[Vocabulary], text: &str) -> Result<(), Vec<Mistake>> {
+    read(&Ok(root.to_path_buf()), there, false, text).map(|_| ())
+}
+
+/// Whether it is to run too, for which each page needs its code.
+pub fn read(root: &Root, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
     let feature = if openspec::is_openspec(text) {
         openspec::to_gherkin(text)
     } else {
         Ok(text.to_string())
     };
-    feature.and_then(|f| read_feature(there, &f)).map_err(|mut mistakes| {
-        mistakes.sort_by_key(|m| m.line);
-        mistakes.dedup_by_key(|m| m.line);
-        for m in mistakes.iter_mut().filter(|m| m.at.is_empty()) {
-            m.at = text
-                .lines()
-                .nth(m.line.saturating_sub(1))
-                .unwrap_or_default()
-                .trim()
-                .to_string();
-        }
-        mistakes
-    })
+    feature
+        .and_then(|f| read_feature(root, there, runs, &f))
+        .map_err(|mut mistakes| {
+            mistakes.sort_by_key(|m| m.line);
+            mistakes.dedup_by_key(|m| m.line);
+            for m in mistakes.iter_mut().filter(|m| m.at.is_empty()) {
+                m.at = text
+                    .lines()
+                    .nth(m.line.saturating_sub(1))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+            }
+            mistakes
+        })
 }
 
-fn read_feature(there: &[Vocabulary], text: &str) -> Result<Specification, Vec<Mistake>> {
+fn read_feature(root: &Root, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
     let feature = gherkin::parse(text).map_err(|mistakes| {
         let stray = |m: gherkin::Mistake| Mistake::new(Cause::StrayLine, "", m.why).on(m.line);
         mistakes.into_iter().map(stray).collect::<Vec<_>>()
     })?;
     let above = feature.first.map_or(usize::MAX, |first| first - 1);
-    let (languages, uses) = languages(there, text.lines().take(above))?;
+    let (list, files) = find(root, there, runs, text.lines().take(above))?;
+    let all: Vec<&Vocabulary> = there.iter().chain(files.iter().map(|(_, page)| page)).collect();
+    let (languages, uses) = languages(&all, &list)?;
 
     let (mut scenarios, mut mistakes) = (Vec::new(), Vec::new());
     for (i, group) in std::iter::once(&feature.outside).chain(&feature.rules).enumerate() {
@@ -86,6 +108,7 @@ fn read_feature(there: &[Vocabulary], text: &str) -> Result<Specification, Vec<M
             scenarios,
             kinds: languages[""].seen.clone(),
             uses,
+            files,
         })
     } else {
         Err(mistakes)
@@ -94,72 +117,155 @@ fn read_feature(there: &[Vocabulary], text: &str) -> Result<Specification, Vec<M
 
 // ---- The list of vocabularies
 
-/// A line of the list, such as `stage v0 as theatre`.
+/// A line of the list, such as `stage v0 as theatre` or `/lend/lending.yaml`.
 struct Use<'a> {
     line: usize,
+    /// The name, or the path.
     name: &'a str,
+    /// Empty behind a path.
     version: &'a str,
     /// The name behind "as", or an empty text.
     listed_as: &'a str,
 }
 
-impl Use<'_> {
-    /// The name that no other line of the list can have.
-    fn called(&self) -> &str {
-        if self.listed_as.is_empty() {
-            self.name
-        } else {
-            self.listed_as
+/// The list: the line of "Uses:", and each vocabulary by its number and the name that it is listed under.
+struct List {
+    heading: usize,
+    listed: Vec<(usize, String)>,
+}
+
+/// Finds the vocabularies on the list, and gives the pages among them that are files.
+#[expect(clippy::type_complexity)]
+fn find<'a>(
+    root: &Root,
+    there: &[Vocabulary],
+    runs: bool,
+    above: impl Iterator<Item = &'a str>,
+) -> Result<(List, Vec<(usize, Vocabulary)>), Vec<Mistake>> {
+    let (heading, uses, mut mistakes) = uses(above);
+    let (mut listed, mut files) = (Vec::new(), Vec::<(usize, Vocabulary)>::new());
+    let mut names: Vec<String> = Vec::new();
+    for u in &uses {
+        // The name of a page is known only once it has been read.
+        let ahead = match (u.listed_as, u.version) {
+            ("", "") => None,
+            ("", _) => Some(u.name.to_string()),
+            (listed_as, _) => Some(listed_as.to_string()),
+        };
+        let mut is_new = |name: &str| {
+            let taken = names.iter().any(|n| n == name);
+            names.push(name.to_string());
+            let mistake = || Mistake::new(Cause::TakenName, name, "this name is on the list already");
+            if taken { Err(mistake()) } else { Ok(()) }
+        };
+        let found = ahead.iter().try_for_each(|name| is_new(name)).and_then(|()| {
+            if !u.version.is_empty() {
+                return brought(there, u);
+            }
+            let (code, page) = file(root, there, runs, u.name)?;
+            if ahead.is_none() {
+                is_new(&page.name)?;
+            }
+            files.push((code, page));
+            Ok(there.len() + files.len() - 1)
+        });
+        let number = match found {
+            Ok(number) => number,
+            Err(mistake) => {
+                mistakes.push(mistake.on(u.line));
+                continue;
+            }
+        };
+        let page = there.get(number).unwrap_or_else(|| &files[number - there.len()].1);
+        let same = |(i, _): &(usize, String)| {
+            let other = there.get(*i).unwrap_or_else(|| &files[*i - there.len()].1);
+            other.called() == page.called()
+        };
+        if u.version.is_empty() && listed.iter().any(same) {
+            let why = format!(
+                "two pages are called {}, and their code can't be told apart",
+                page.called()
+            );
+            mistakes.push(Mistake::new(Cause::Clash, "", why).on(u.line));
+        }
+        listed.push((number, u.listed_as.to_string()));
+    }
+    if mistakes.is_empty() {
+        Ok((List { heading, listed }, files))
+    } else {
+        Err(mistakes)
+    }
+}
+
+/// The page that a path leads to, and the number of the vocabulary that has its code.
+fn file(root: &Root, there: &[Vocabulary], runs: bool, path: &str) -> Result<(usize, Vocabulary), Mistake> {
+    let unknown = |why: String| Mistake::new(Cause::UnknownVocabulary, path, why);
+    let root = root.as_ref().map_err(|why| unknown(why.clone()))?;
+    let mut page = Vocabulary::new(&root::read(root, path).map_err(unknown)?);
+    let flaws = page.flaws();
+    if page.name.is_empty() {
+        let why: Vec<String> = flaws.iter().map(ToString::to_string).collect();
+        return Err(unknown(format!("{path} is no page of a language: {}", why.join("; "))));
+    }
+    let mut code = (0..there.len()).filter(|i| there[*i].called() == page.called());
+    match (code.next(), code.next()) {
+        (Some(_), Some(_)) => {
+            let why = format!("two modules have code for {}", page.called());
+            Err(Mistake::new(Cause::Clash, "", why))
+        }
+        (Some(code), None) => {
+            page.functions = there[code].functions.clone();
+            Ok((code, page))
+        }
+        (None, _) if runs => Err(unknown(format!("nobody has the code for {}", page.called()))),
+        (None, _) => Ok((0, page)),
+    }
+}
+
+/// The number of a vocabulary that a module brings with its page.
+fn brought(there: &[Vocabulary], u: &Use) -> Result<usize, Mistake> {
+    let mut same = (0..there.len())
+        .filter(|i| there[*i].name == u.name && there[*i].version == u.version && !there[*i].text.is_empty());
+    match (same.next(), same.next()) {
+        (Some(number), None) => Ok(number),
+        (Some(_), Some(_)) => {
+            let why = format!("two modules bring the vocabulary {} {}", u.name, u.version);
+            Err(Mistake::new(Cause::Clash, "", why))
+        }
+        (None, _) => {
+            let word = if there.iter().any(|v| v.name == u.name && !v.text.is_empty()) {
+                u.version
+            } else {
+                u.name
+            };
+            let mut why = format!("there is no vocabulary {} {}", u.name, u.version);
+            for flaw in there.iter().filter(|v| v.name.is_empty()).flat_map(Vocabulary::flaws) {
+                why += &format!("; one that is there has no name: {flaw}");
+            }
+            Err(Mistake::new(Cause::UnknownVocabulary, word, why))
         }
     }
 }
 
-/// Finds the vocabularies on the list and reads them, each language by the name it is listed under.
+/// Reads the vocabularies on the list, each language by the name it is listed under.
 #[expect(clippy::type_complexity)]
-fn languages<'a>(
-    there: &[Vocabulary],
-    above: impl Iterator<Item = &'a str>,
-) -> Result<(BTreeMap<String, Language>, Vec<usize>), Vec<Mistake>> {
-    let (heading, list, mut mistakes) = uses(above);
-    let mut listed = Vec::new();
-    for u in &list {
-        let mut same = (0..there.len()).filter(|i| there[*i].name == u.name && there[*i].version == u.version);
-        match (same.next(), same.next()) {
-            (Some(vocabulary), None) => {
-                listed.push(Listed {
-                    vocabulary,
-                    of: &there[vocabulary],
-                    listed_as: u.listed_as,
-                });
-            }
-            (Some(_), Some(_)) => {
-                let why = format!("two modules bring the vocabulary {} {}", u.name, u.version);
-                mistakes.push(Mistake::new(Cause::Clash, "", why).on(u.line));
-            }
-            (None, _) => {
-                let word = if there.iter().any(|v| v.name == u.name) {
-                    u.version
-                } else {
-                    u.name
-                };
-                let mut why = format!("there is no vocabulary {} {}", u.name, u.version);
-                for flaw in there.iter().filter(|v| v.name.is_empty()).flat_map(Vocabulary::flaws) {
-                    why += &format!("; one that is there has no name: {flaw}");
-                }
-                mistakes.push(Mistake::new(Cause::UnknownVocabulary, word, why).on(u.line));
-            }
-        }
-    }
-    if !mistakes.is_empty() {
-        return Err(mistakes);
-    }
+fn languages(all: &[&Vocabulary], list: &List) -> Result<(BTreeMap<String, Language>, Vec<usize>), Vec<Mistake>> {
+    let listed: Vec<Listed> = list
+        .listed
+        .iter()
+        .map(|(vocabulary, listed_as)| Listed {
+            vocabulary: *vocabulary,
+            of: all[*vocabulary],
+            listed_as,
+        })
+        .collect();
     let languages = learn_all(&listed).map_err(|refused| {
         let why = refused.to_string();
         let mistake = match refused {
             Refused::UnknownKind(kind) => Mistake::new(Cause::UnknownKind, &kind, why),
             Refused::Clash(_) => Mistake::new(Cause::Clash, "", why),
         };
-        vec![mistake.on(heading)]
+        vec![mistake.on(list.heading)]
     })?;
     Ok((languages, listed.iter().map(|l| l.vocabulary).collect()))
 }
@@ -170,10 +276,10 @@ fn uses<'a>(above: impl Iterator<Item = &'a str>) -> (usize, Vec<Use<'a>>, Vec<M
     let (mut list, mut mistakes) = (Vec::<Use>::new(), Vec::new());
     for (i, line) in above.map(str::trim).enumerate() {
         let line_number = i + 1;
-        let mut mistake = |cause, word: &str, why: &str| mistakes.push(Mistake::new(cause, word, why).on(line_number));
+        let mut stray = |why: &str| mistakes.push(Mistake::new(Cause::StrayLine, "", why).on(line_number));
         if let Some(rest) = line.strip_prefix("Uses:") {
             if heading > 0 || !rest.is_empty() {
-                mistake(Cause::StrayLine, "", "\"Uses:\" stands once, and alone on its line");
+                stray("\"Uses:\" stands once, and alone on its line");
             }
             (heading, on) = (line_number, true);
             continue;
@@ -183,30 +289,27 @@ fn uses<'a>(above: impl Iterator<Item = &'a str>) -> (usize, Vec<Use<'a>>, Vec<M
             continue;
         }
         let parts: Vec<&str> = line.split_whitespace().collect();
-        let (name, version, listed_as) = match parts[..] {
-            [name, version] => (name, version, ""),
-            [name, version, "as", listed_as] if is_identifier(listed_as) => (name, version, listed_as),
-            _ => ("", "", ""),
+        let (of, listed_as) = match parts[..] {
+            [ref of @ .., "as", listed_as] if is_identifier(listed_as) => (of, listed_as),
+            _ => (&parts[..], ""),
         };
-        if !is_identifier(name) || !is_version(version) {
-            mistake(
-                Cause::StrayLine,
-                "",
-                "a vocabulary stands here with its version, as in \"lamps v0\"",
-            );
-            continue;
-        }
-        let new = Use {
+        let (name, version) = match of {
+            [name, version] if is_identifier(name) && is_version(version) => (*name, *version),
+            [path] if root::is_path(path) => (*path, ""),
+            _ => {
+                stray(
+                    "a vocabulary stands here with its version, as in \"lamps v0\", or by its path from the root, as in \
+                     \"/words/lamps.yaml\"",
+                );
+                continue;
+            }
+        };
+        list.push(Use {
             line: line_number,
             name,
             version,
             listed_as,
-        };
-        if list.iter().any(|u| u.called() == new.called()) {
-            mistake(Cause::TakenName, new.called(), "this name is on the list already");
-            continue;
-        }
-        list.push(new);
+        });
     }
     (heading, list, mistakes)
 }
@@ -365,4 +468,23 @@ fn list(rows: &[Vec<String>]) -> Result<Value, String> {
         list.push(Value::Mapping(map));
     }
     Ok(Value::Sequence(list))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_path_needs_a_root() {
+        let nowhere = Err("there is no git root here".to_string());
+        let with = |uses: &str| {
+            let data = [Vocabulary::new(include_str!("../../../languages/data.yaml"))];
+            let text = format!("Feature: x\n  Uses:\n    {uses}\n\nScenario: y\nThen 1 equals 1");
+            read(&nowhere, &data, false, &text)
+                .map(|_| ())
+                .map_err(|m| m[0].why.clone())
+        };
+        assert_eq!(with("data v0"), Ok(()));
+        assert_eq!(with("/languages/data.yaml"), nowhere.clone().map(|_: PathBuf| ()));
+    }
 }

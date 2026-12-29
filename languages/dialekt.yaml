@@ -2,6 +2,9 @@ language: dialekt
 version: v0
 about: The language itself, and what it makes of a specification.
 values:
+  - name: root
+    means: The folder where paths begin, or the reason why there is none.
+    fields: {path: str, reason: str}
   - name: is
     means: Whether it is so.
     choice: {is: true, isn't: false}
@@ -26,6 +29,10 @@ kinds:
       lines: seq(any)
     calls: add_specification(text, scenarios, openspec_text, mistakes, results, shown_values, lines)
     reads: read_specification(specification, field)
+  - name: folder
+    means: Files and links by their paths, in a folder of their own.
+    fields: {files: map(any), links: map(any), root: str}
+    calls: add_folder(files, links, root)
 actions:
   - sentence: the vocabulary <str> is read
     gives: map(any)
@@ -42,6 +49,20 @@ actions:
   - sentence: <specification> is run
     means: Its scenarios run, if there is no mistake in it.
     calls: run(specification)
+  - sentence: <specification> is read in <folder>
+    means: It is read, and paths begin at the root of the folder, or at the folder itself if it has none.
+    calls: check_in(specification, folder)
+  - sentence: <specification> is run in <folder>
+    means: It is run, and paths begin in the same place.
+    calls: run_in(specification, folder)
+  - sentence: the root is looked for from <str> in <folder>
+    gives: root
+    means: Nobody has given a root, and dialekt starts at this path.
+    calls: find_root(str, folder)
+  - sentence: the root <given:str> is given at <str> in <folder>
+    gives: root
+    means: Somebody has given that root, and dialekt starts at this path.
+    calls: give_root(given, str, folder)
 checks:
   - sentence: <vocabulary> <is> sound
     means: dialekt can use it.

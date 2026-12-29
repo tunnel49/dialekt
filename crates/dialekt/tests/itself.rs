@@ -2,9 +2,13 @@
 //! What dialekt can't notice about itself is in outside.rs.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dialekt::{Code, Data, Flaw, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, check, run, texts};
+use dialekt::{
+    Code, Data, Flaw, Mistake, Module, Outcome, Part, Scene, Stop, Vocabulary, check, check_in, root, run, run_in,
+    texts,
+};
 use yaml_serde::{Mapping, Value};
 
 mod lamps;
@@ -36,8 +40,19 @@ fn itself() -> Code<Desk> {
         .reads("read_specification", Desk::read_specification)
         .gives("read_page", |_, args| read_page(args))
         .gives("read_pages", |_, args| read_pages(args))
-        .acts("check", |desk, args| desk.open(&args[0], false))
-        .acts("run", |desk, args| desk.open(&args[0], true))
+        .acts("check", |desk, args| desk.open(&args[0], false, None))
+        .acts("run", |desk, args| desk.open(&args[0], true, None))
+        .introduces("add_folder", Desk::add_folder)
+        .acts("check_in", |desk, args| desk.open(&args[0], false, Some(&args[1])))
+        .acts("run_in", |desk, args| desk.open(&args[0], true, Some(&args[1])))
+        .gives("find_root", |desk, args| {
+            let folder = desk.folder(&args[1])?;
+            folder.root_from(None, args[0].text()?)
+        })
+        .gives("give_root", |desk, args| {
+            let folder = desk.folder(&args[2])?;
+            folder.root_from(Some(args[0].text()?), args[1].text()?)
+        })
         .checks("check_sound", |desk, args| {
             Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok() == args[1].so()?)
         })
@@ -75,9 +90,40 @@ struct Paper {
     outcomes: Option<Vec<Outcome>>,
 }
 
-/// Each paper is known by its number.
+/// A folder on the disk, which goes away with the scenario.
+struct Folder {
+    all: PathBuf,
+    /// Where paths begin in it, or an empty text for the folder itself.
+    root: String,
+}
+
+impl Folder {
+    fn root(&self) -> PathBuf {
+        self.all.join(&self.root)
+    }
+
+    fn root_from(&self, given: Option<&str>, at: &str) -> Result<Part, String> {
+        let given = given.map(|g| self.all.join(g));
+        let found = match root(given.as_deref(), &self.all.join(at)) {
+            Ok(path) => {
+                let inside = path.strip_prefix(&self.all).map_err(|e| e.to_string())?;
+                ("path", Value::from(inside.display().to_string()))
+            }
+            Err(why) => ("reason", why.into()),
+        };
+        Ok(Part::Value(row([found])))
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.all);
+    }
+}
+
+/// Papers and folders are known by their numbers.
 #[derive(Default)]
-struct Desk(Vec<Paper>);
+struct Desk(Vec<Paper>, Vec<Folder>);
 
 impl Desk {
     fn add(&mut self, fields: &[&'static str], args: &[Part]) -> Result<String, String> {
@@ -96,6 +142,47 @@ impl Desk {
         Ok((self.0.len() - 1).to_string())
     }
 
+    fn add_folder(&mut self, args: &[Part]) -> Result<String, String> {
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        let name = format!(
+            "dialekt-{}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        );
+        let all = std::env::temp_dir().join(name);
+        let told = |e: std::io::Error| e.to_string();
+        std::fs::create_dir_all(&all).map_err(told)?;
+        let all = Folder {
+            all: all.canonicalize().map_err(told)?,
+            root: args[2].text().unwrap_or_default().to_string(),
+        };
+        for (n, arg) in args.iter().take(2).enumerate() {
+            let Part::Value(Value::Mapping(entries)) = arg else {
+                continue;
+            };
+            for (path, text) in entries {
+                let (Some(path), Some(text)) = (path.as_str(), text.as_str()) else {
+                    return Err("a path and a text belong here".to_string());
+                };
+                let path = all.all.join(path);
+                std::fs::create_dir_all(path.parent().unwrap()).map_err(told)?;
+                if n == 0 {
+                    std::fs::write(path, text).map_err(told)?;
+                } else {
+                    std::os::unix::fs::symlink(text, path).map_err(told)?;
+                }
+            }
+        }
+        self.1.push(all);
+        Ok((self.1.len() - 1).to_string())
+    }
+
+    fn folder(&self, thing: &Part) -> Result<&Folder, String> {
+        let at = thing.text()?.parse::<usize>().ok();
+        at.and_then(|i| self.1.get(i))
+            .ok_or("there is no such folder".to_string())
+    }
+
     fn paper(&mut self, thing: &Part) -> Result<&mut Paper, String> {
         let at = thing.text()?.parse::<usize>().ok();
         at.and_then(|i| self.0.get_mut(i))
@@ -109,7 +196,8 @@ impl Desk {
     }
 
     /// Whether a specification is run or only read, and what came of it.
-    fn open(&mut self, thing: &Part, runs: bool) -> Result<(), String> {
+    fn open(&mut self, thing: &Part, runs: bool, folder: Option<&Part>) -> Result<(), String> {
+        let root = folder.map(|f| self.folder(f).map(Folder::root)).transpose()?;
         let introduced = self.introduced();
         let (lamps, itself) = (lamps(), itself());
         let modules: [&dyn Module; 4] = [&lamps, &Data, &itself, &introduced];
@@ -123,13 +211,21 @@ impl Desk {
             (None, None) => return Err("the specification has no text".to_string()),
         };
         if runs {
-            match run(&modules, &text) {
+            let ran = match &root {
+                Some(root) => run_in(root, &modules, &text),
+                None => run(&modules, &text),
+            };
+            match ran {
                 Ok(outcomes) => (paper.mistakes, paper.outcomes) = (Some(Vec::new()), Some(outcomes)),
                 Err(mistakes) => paper.mistakes = Some(mistakes),
             }
         } else {
             let there: Vec<Vocabulary> = modules.iter().flat_map(|m| m.vocabularies()).collect();
-            paper.mistakes = Some(check(&there, &text).err().unwrap_or_default());
+            let read = match &root {
+                Some(root) => check_in(root, &there, &text),
+                None => check(&there, &text),
+            };
+            paper.mistakes = Some(read.err().unwrap_or_default());
         }
         Ok(())
     }
@@ -293,9 +389,9 @@ fn row(columns: impl IntoIterator<Item = (impl Into<String>, Value)>) -> Value {
 
 #[test]
 fn it_runs_its_own_specification() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../openspec/specs/dialekt/spec.md");
-    let text = std::fs::read_to_string(path).unwrap();
-    let outcomes = match run(&[&itself(), &Data], &text) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = std::fs::read_to_string(root.join("openspec/specs/dialekt/spec.md")).unwrap();
+    let outcomes = match run_in(&root, &[&itself(), &Data], &text) {
         Ok(outcomes) => outcomes,
         Err(mistakes) => panic!("{}", mistakes.iter().map(|m| format!("\n{m}")).collect::<String>()),
     };
