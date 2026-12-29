@@ -269,7 +269,7 @@ Feature: runs
             @new
             Rule: A lamp is lit once it has been switched on
 
-              @current @slow
+              @task-7 @slow
               Scenario: switched on
                 Given a lamp -> $A
                 When $A is switched on

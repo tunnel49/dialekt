@@ -263,7 +263,7 @@ Feature: changes
         |
           Feature: lamps
 
-            @current
+            @task-7
             ~ Scenario: a new lamp
               Given a lamp with {watts: 40} -> $A
               Then $A isn't lit
@@ -275,7 +275,7 @@ Feature: changes
         |
           Feature: lamps
 
-            @current
+            @task-7
             Scenario: a new lamp
               Given a lamp with {watts: 40} -> $A
               Then $A isn't lit

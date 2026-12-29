@@ -249,7 +249,7 @@ fn tags_on_a_feature_a_rule_and_a_scenario() {
     let f = feature(
         "@home
 Feature: lamps
-  @current @slow
+  @task-7 @slow
   # the first one
   @indoors
   Scenario: a dark lamp
@@ -267,7 +267,7 @@ Feature: lamps
 ",
     );
     assert_eq!((f.line, f.first), (2, Some(6)));
-    assert_eq!(f.outside.scenarios[0].tags, ["home", "current", "slow", "indoors"]);
+    assert_eq!(f.outside.scenarios[0].tags, ["home", "task-7", "slow", "indoors"]);
     assert_eq!(f.rules[0].scenarios[0].tags, ["home", "new"]);
     assert_eq!(f.rules[0].scenarios[1].tags, ["home", "new", "slow"]);
 }

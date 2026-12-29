@@ -159,7 +159,7 @@ Feature: gherkin
         ```
         @home
         Feature: lamps
-          @current @slow
+          @task-7 @slow
           # the first one
           @indoors
           Scenario: a dark lamp
@@ -175,7 +175,7 @@ Feature: gherkin
             Scenario: a lamp that is lit for a year
               Then the lamp is lit
         ```
-      Then the scenario "a dark lamp" has the tags home, current, slow and indoors
+      Then the scenario "a dark lamp" has the tags home, task-7, slow and indoors
       And the scenario "a lit lamp" has the tags home and new
       And the scenario "a lamp that is lit for a year" has the tags home, new and slow
 
