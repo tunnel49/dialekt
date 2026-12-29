@@ -1,5 +1,5 @@
-//! Runs every scenario as a test of its own, in place of Cargo's harness. It takes the words behind `cargo test --tests --` as
-//! that one does, and besides them tags:
+//! Runs every scenario as a test of its own, in place of Cargo's harness. It takes the words behind
+//! `cargo test --tests --` as that one does, and besides them tags:
 //!
 //! - `"One of each"` runs the scenarios with that in their name.
 //! - `@task-55` runs those with that tag, and a second word adds those that it fits.
