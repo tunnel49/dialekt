@@ -21,7 +21,6 @@ Feature: testbeds
     comes a check that its lamp is lit. A reply has a status and a text, and without them the testbed closes the
     connection and says nothing.
 
-    # From OpenSpec: dialekt-http / The vocabulary that these scenarios are written in
     @task_38
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "testbeds v0" is read -> $v
@@ -58,7 +57,6 @@ Feature: testbeds
     thing that the testbed has given, or a new thing with its properties. A word of another module, such as `equals`, is
     never asked for there. A check is answered with whether it holds as it is written.
 
-    # From OpenSpec: dialekt-http / The five questions
     @task_42
     Scenario: The five questions
       Given a testbed -> $T
@@ -122,7 +120,6 @@ Feature: testbeds
         |-----------|--------|------|
         | two lamps | passes | null |
 
-    # From OpenSpec: dialekt-http / A value arrives as the specification has it
     @task_6
     Scenario: A value arrives as the specification has it
       Given a testbed -> $T
@@ -162,7 +159,6 @@ Feature: testbeds
     scenario has ended, also when a step stopped it. An end that the testbed can't manage fails the scenario, unless a
     step had failed it already: what it left behind could change the next one.
 
-    # From OpenSpec: dialekt-http / One scenario stops, and the next one begins
     @task_42
     Scenario: One scenario stops, and the next one begins
       Given a testbed -> $T
@@ -224,7 +220,6 @@ Feature: testbeds
     Anything else is an error, never a yes, a no or an empty list. An `error` is one whatever the status, and its text
     is shown.
 
-    # From OpenSpec: dialekt-http / Replies that are answers
     @task_42
     Scenario: Replies that are answers
       When each reply is tried: -> $outcomes
@@ -256,7 +251,6 @@ Feature: testbeds
         - couldn't be done
         ```
 
-    # From OpenSpec: dialekt-http / Replies that aren't
     @task_18
     Scenario: Replies that aren't
       When each reply is tried: -> $outcomes
@@ -300,7 +294,6 @@ Feature: testbeds
         - couldn't be answered
         ```
 
-    # From OpenSpec: dialekt-http / Nothing is taken for done
     @task_6
     Scenario: Nothing is taken for done
       When each reply is tried: -> $outcomes
@@ -324,7 +317,6 @@ Feature: testbeds
         - couldn't be done
         ```
 
-    # From OpenSpec: dialekt-http / Another result than the vocabulary says
     @task_15
     Scenario: Another result than the vocabulary says
       When each reply is tried: -> $outcomes
@@ -348,7 +340,6 @@ Feature: testbeds
     calls one that isn't there, or one there isn't called, nothing runs and every difference is told. A vocabulary that
     only the testbed has is left alone.
 
-    # From OpenSpec: dialekt-http / A testbed with other words
     @task_42
     Scenario: A testbed with other words
       Given a testbed: -> $T

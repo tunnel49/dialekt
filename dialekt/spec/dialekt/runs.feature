@@ -12,7 +12,6 @@ Feature: runs
     matter: it can answer by itself, call code or ask another program. dialekt asks every domain the same things, and a
     specification never shows which it is.
 
-    # From OpenSpec: dialekt / A scenario begins with the background, and nothing else
     @task_3
     Scenario: A scenario begins with the background, and nothing else
       Given a specification: -> $S
@@ -32,7 +31,6 @@ Feature: runs
       Then $S passes
       And $S runs 5 steps
 
-    # From OpenSpec: dialekt / It stops at the first failure
     @task_3
     Scenario: It stops at the first failure
       Given a specification: -> $S
@@ -51,7 +49,6 @@ Feature: runs
     A scenario SHALL fail at the first check that isn't so, and a check in its opposite wording fails when it is so. The
     failure shows the step, and the value of every name and every property in it.
 
-    # From OpenSpec: dialekt / Both wordings, so and not so
     @task_3
     Scenario: Both wordings, so and not so
       Given a specification: -> $S
@@ -74,7 +71,6 @@ Feature: runs
         | dark, and said to be lit | isn't so | $A is lit    |
         | lit, and said not to be  | isn't so | $A isn't lit |
 
-    # From OpenSpec: dialekt / A failure shows the values in its step
     @task_15
     Scenario: A failure shows the values in its step
       Given a specification: -> $S
@@ -118,7 +114,6 @@ Feature: runs
     done", with the error's own text. Where the refusal is what a specification is about, the vocabulary has an action
     that tries: "we try to set $x to -1 -> $answer" is done, and "$answer is refused" checks it.
 
-    # From OpenSpec: dialekt / What can't be answered or done
     @task_15
     Scenario: What can't be answered or done
       Given a specification: -> $S
@@ -169,7 +164,6 @@ Feature: runs
     or a table under it belongs to that step. Below the Purpose, a heading of another form and a step outside a scenario
     are refused. A mistake or a failure names its line in the `spec.md`.
 
-    # From OpenSpec: dialekt / The scenarios of every requirement are run
     @task_3
     Scenario: The scenarios of every requirement are run
       Given a specification: -> $S
@@ -220,7 +214,6 @@ Feature: runs
         [33]
         ```
 
-    # From OpenSpec: dialekt / A heading or a step in the wrong form
     @task_3
     Scenario: A heading or a step in the wrong form
       Given a specification: -> $S

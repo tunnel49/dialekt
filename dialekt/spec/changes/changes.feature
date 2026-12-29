@@ -24,7 +24,6 @@ Feature: changes
     only a text, and nothing in it runs. A change gives the new text, or the mistakes with the line that each of them is
     at.
 
-    # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
     @task_29
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "changes v0" is read -> $v
@@ -60,7 +59,6 @@ Feature: changes
     one only says where its scenarios belong. A rule with `~` gets a new text of its own, and its scenarios follow their
     own marks. A rule that goes away takes its scenarios with it.
 
-    # From OpenSpec: changes-in-a-task / One of each
     @task_29
     Scenario: One of each
       Given a specification: -> $S
@@ -131,7 +129,6 @@ Feature: changes
                 Then $A.label equals "hall"
         ```
 
-    # From OpenSpec: changes-in-a-task / One rule goes away, and another gets a new text
     @task_29
     Scenario: One rule goes away, and another gets a new text
       Given a specification: -> $S
@@ -182,7 +179,6 @@ Feature: changes
     specification, with one empty line above it. What is new or replaced is indented like the specification, however the
     change is indented.
 
-    # From OpenSpec: changes-in-a-task / Comments, spaces and another indentation
     @task_29
     Scenario: Comments, spaces and another indentation
       Given a specification: -> $S
@@ -292,7 +288,6 @@ Feature: changes
     told, and so is every line that a change can't hold. Only a rule or a scenario has a mark. What else stands above
     the scenarios, such as the list of vocabularies, can be repeated from the specification, but not changed.
 
-    # From OpenSpec: changes-in-a-task / Marks that don't fit
     @task_29
     Scenario: Marks that don't fit
       Given a specification: -> $S
@@ -354,7 +349,6 @@ Feature: changes
           - {at: "Rule: A lamp has a room", cause: not there}
         ```
 
-    # From OpenSpec: changes-in-a-task / Lines that a change can't hold
     @task_29
     Scenario: Lines that a change can't hold
       Given a specification: -> $S
@@ -390,7 +384,6 @@ Feature: changes
         | "The label is a text."                    | not there  |
         | "Given a lamp with {label: hall} -> $A"   | stray line |
 
-    # From OpenSpec: changes-in-a-task / Another specification
     @task_29
     Scenario: Another specification
       Given a specification: -> $S

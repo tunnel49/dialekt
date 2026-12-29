@@ -108,8 +108,3 @@ up for it. Every pull request makes such a trial too.
 
 Releases run one after the other, and a commit that is in a release already gets none. A version can't be taken back,
 since Go's public proxy keeps it, so a mistake is corrected by the next one.
-
-## OpenSpec
-
-`openspec/specs/` has the same specifications in OpenSpec's form, and both are run. A scenario that is changed is taken
-out there. [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.

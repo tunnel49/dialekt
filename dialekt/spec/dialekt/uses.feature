@@ -13,7 +13,6 @@ Feature: uses
     specification uses it or not. A vocabulary can use a kind that another one on the list brings. A mistake in the list
     is told before any step is read.
 
-    # From OpenSpec: dialekt / Two vocabularies in one specification
     @task_3
     Scenario: Two vocabularies in one specification
       Given a specification: -> $S
@@ -36,7 +35,6 @@ Feature: uses
       When $S is run
       Then $S passes
 
-    # From OpenSpec: dialekt / A sentence from a vocabulary that isn't listed
     @task_3
     Scenario: A sentence from a vocabulary that isn't listed
       Given a specification: -> $S
@@ -57,7 +55,6 @@ Feature: uses
         |--------------|------|--------------|
         | a room -> $R | room | unknown word |
 
-    # From OpenSpec: dialekt / Lines that don't belong on the list
     @task_3
     Scenario: Lines that don't belong on the list
       Given a specification: -> $S
@@ -96,7 +93,6 @@ Feature: uses
         [3, 4, 6, 7, 8, 9, 11]
         ```
 
-    # From OpenSpec: dialekt / Two vocabularies with the same sentence
     @task_24
     Scenario: Two vocabularies with the same sentence
       Given a vocabulary: -> $V
@@ -141,7 +137,6 @@ Feature: uses
       When $T is read
       Then $T isn't refused
 
-    # From OpenSpec: dialekt / A kind from a vocabulary that isn't listed
     @task_3
     Scenario: A kind from a vocabulary that isn't listed
       Given a specification: -> $S
@@ -168,7 +163,6 @@ Feature: uses
     those without one, but not the other way around. A property can be read in any step. No pattern begins like `on
     theatre:`.
 
-    # From OpenSpec: dialekt / Two kinds of lamp in one specification
     @task_3
     Scenario: Two kinds of lamp in one specification
       Given a specification: -> $S
@@ -193,7 +187,6 @@ Feature: uses
       When $S is run
       Then $S passes
 
-    # From OpenSpec: dialekt / Sentences in the wrong vocabulary
     @task_15
     Scenario: Sentences in the wrong vocabulary
       Given a specification: -> $S
@@ -224,7 +217,6 @@ Feature: uses
         | "on theatre: $B gets lost"                  | gets  | unknown word       |
         | "on stage: $B is switched on"               | stage | unknown vocabulary |
 
-    # From OpenSpec: dialekt / A kind that only a named vocabulary brings
     @task_3
     Scenario: A kind that only a named vocabulary brings
       Given a specification: -> $S
@@ -252,7 +244,6 @@ Feature: uses
     begins elsewhere or leads out of the root is refused. A name and a version still mean a vocabulary that is handed
     over with its page, as `data v0` is.
 
-    # From OpenSpec: dialekt / A file in the repository, also under another name
     @task_26
     Scenario: A file in the repository, also under another name
       Given a folder: -> $F
@@ -309,7 +300,6 @@ Feature: uses
       Then $S passes
       And $N passes
 
-    # From OpenSpec: dialekt / Lines that lead to no page
     @task_26
     Scenario: Lines that lead to no page
       Given a folder: -> $F
@@ -364,7 +354,6 @@ Feature: uses
         | torches v0                  | torches               | unknown vocabulary |
         | data                        |                       | stray line         |
 
-    # From OpenSpec: dialekt / Two pages with the same name
     @task_26
     Scenario: Two pages with the same name
       Given a folder: -> $F
@@ -402,7 +391,6 @@ Feature: uses
     such folder either, a path on the list is refused, and the reason says that a `root-path` can be given. A
     specification without a path needs no root.
 
-    # From OpenSpec: dialekt / Where paths begin
     @task_26
     Scenario: Where paths begin
       Given a folder: -> $F
