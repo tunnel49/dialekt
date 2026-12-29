@@ -1,5 +1,6 @@
 # ci: dialekt's own check on every pull request. It reads the pull request's own files only: no secrets,
 # and no token beyond reading the contents. The ruleset requires the job by its name, ci.
+# On main, the job release then gives the commit a version if it needs one. Only that job can write.
 name: ci
 on:
   pull_request:
@@ -43,6 +44,15 @@ jobs:
           test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
           go vet ./...
           go test ./...
+      - name: Release program
+        working-directory: release
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go vet ./...
+          go test ./...
+      # Everything that a release does before its tags are pushed, so that a merge seldom fails to be released.
+      - name: Release trial
+        run: go run -C release . try ../go/dialekt.wasm
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -50,3 +60,38 @@ jobs:
         env:
           OPENSPEC_TELEMETRY: "0"
         run: npx -y @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
+      # The release takes exactly the file that the tests above used.
+      - name: Keep the WebAssembly file
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dialekt.wasm
+          path: go/dialekt.wasm
+          if-no-files-found: error
+  # A release can't be taken back: Go's public proxy keeps each version. docs/design.md says how one is made up.
+  release:
+    needs: ci
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # One after the other. queue: max keeps every run that waits; by default GitHub keeps one and cancels the others.
+    concurrency:
+      group: release
+      queue: max
+    steps:
+      # All commits and tags, since they give the version. The token stays for pushing the two tags.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: release/go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dialekt.wasm
+          path: built
+      - name: Release
+        run: go run -C release . publish ../built/dialekt.wasm

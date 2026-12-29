@@ -86,6 +86,29 @@ outside the module, unless `-count=1` turns that cache off.
 `go/dialekt.wasm` is ignored by git, so the package can't be fetched from `main`. ci builds the file before it tests the
 package.
 
+## Releases
+
+Every merge to `main` that changes something for users is a version. Nobody starts a release: it is the last job of ci
+on `main`, and the program in `release/` does it. The titles of the commits since the last release give the number,
+and the biggest change among them decides:
+
+| Title | Version |
+|---|---|
+| `feat`, `revert`, or any kind with `!` | the next minor, v0.3.1 → v0.4.0 |
+| `fix`, `perf` | the next patch, v0.3.1 → v0.3.2 |
+| the others | none, and the change comes along with the next release |
+
+A version has two tags, which are pushed together or not at all. `v0.4.0` is on the commit on `main`. `go/v0.4.0` is
+on a commit that no branch has, which adds the WebAssembly file to the Go package. The tags are the only place with
+the number. Version 1 is never reached this way: a person decides on it.
+
+Before the tags are pushed, the release is made in a copy, and a small Go repository gets the package from there and
+runs its specification. The file is the one that ci's tests used. A failure leaves no tag, and the next release makes
+up for it. Every pull request makes such a trial too.
+
+Releases run one after the other, and a commit that is in a release already gets none. A version can't be taken back,
+since Go's public proxy keeps it, so a mistake is corrected by the next one.
+
 ## OpenSpec
 
 `openspec/specs/` has the same specifications in OpenSpec's form, and both are run. A scenario that is changed is taken

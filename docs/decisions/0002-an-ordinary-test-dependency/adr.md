@@ -2,8 +2,7 @@
 
 **Decided:** a repository uses dialekt like any other package for its tests. Its own test command runs the
 specifications, and nothing is set up or installed first. A language other than Rust gets a thin package with dialekt
-inside it as WebAssembly. That compiled file is only on the release tag. The release isn't built yet:
-see [#62](https://github.com/tunnel49/dialekt/issues/62).
+inside it as WebAssembly. That compiled file is only on the release tag.
 
 **For your Change**
 - A repository names dialekt's version in one place. Add no second one that has to follow it.

@@ -142,9 +142,11 @@ func TestSpec(t *testing.T) {
 - `go test -run 'TestSpec/\btask_55\b'` runs the scenarios of one Task.
 - `go test -short` leaves out those with the tag `@slow`.
 
-The package is `github.com/tunnel49/dialekt/go`, in the folder [go](go/dialekt.go), and
-[its specification](dialekt/spec/go/go.feature) says the rest. It isn't released yet. To work on it, build the file that
-it has inside first:
+`go get github.com/tunnel49/dialekt/go@latest` adds the package, and `go.mod` then names its version. Import it as
+`github.com/tunnel49/dialekt/go`; its name is `dialekt`. [Its specification](dialekt/spec/go/go.feature) says the rest,
+and [the design](docs/design.md#releases) says how a version comes about.
+
+To work on the package in the folder [go](go/dialekt.go), build the file that it has inside first:
 
 ```
 rustup target add wasm32-unknown-unknown
