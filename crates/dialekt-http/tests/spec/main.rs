@@ -19,7 +19,7 @@ fn main() -> ExitCode {
     let old = [("openspec/specs/dialekt-http/spec.md", modules)];
     let areas = [("testbeds", modules)];
     // dialekt runs the first two, and the others have ordinary tests.
-    let elsewhere = ["dialekt", "changes", "gherkin", "embedded"];
+    let elsewhere = ["dialekt", "changes", "gherkin", "embedded", "go"];
     suite::suite(
         &root,
         &suite::Asked::new(std::env::args().skip(1)),

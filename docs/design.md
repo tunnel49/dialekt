@@ -10,7 +10,8 @@ in the [decision records](decisions/README.md).
 
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
 specification, finds its mistakes and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
-puts all of it into one WebAssembly file, for a program in another language.
+puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
+file inside.
 
 ## From a specification to a result
 
@@ -42,8 +43,8 @@ marks a scenario that takes long. dialekt itself gives no tag a meaning.
 
 `cargo test --test spec` runs dialekt's own specifications, each scenario as a test. The ordinary tests are apart from
 them. `task_55` behind the command runs one Task's scenarios, and a Task that no scenario names is an error, so that a
-run of nothing never passes. A feature that no test would run is an error too. The scenarios of `gherkin` and
-`embedded` are prose with ordinary tests, until a language has their sentences.
+run of nothing never passes. A feature that no test would run is an error too. The scenarios of `gherkin`,
+`embedded` and `go` are prose with ordinary tests, until a language has their sentences.
 
 ## Changing a specification
 
@@ -68,7 +69,22 @@ there, with the answers that it already had. So the caller gets no question twic
 over. The same goes for what comes before the first step and for the end.
 
 What every language needs belongs in this core. A package for a language only passes on questions and answers, and names
-the tests. There is no such package yet.
+the tests.
+
+## The Go package
+
+`go/` has the package for Go, with the WebAssembly file inside. It finds `dialekt/spec/` from the folder of the test
+upwards, and runs each scenario as a subtest. A subtest's name begins with the scenario's tags, so Go's own `-run` picks
+a Task. A Task that no scenario names is an error here too.
+
+[wazero](https://github.com/tetratelabs/wazero) runs the file, and is the only package that this one needs. What it
+compiles is kept in the user's cache folder, since that takes a third of a second.
+
+Go runs a test again only when something changed that it read in its own module. So the package refuses specifications
+outside the module, unless `-count=1` turns that cache off.
+
+`go/dialekt.wasm` is ignored by git, so the package can't be fetched from `main`. ci builds the file before it tests the
+package.
 
 ## OpenSpec
 

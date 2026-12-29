@@ -1,1 +1,3 @@
 /target/
+# Built from crates/dialekt-embedded. It is never on main.
+/go/dialekt.wasm

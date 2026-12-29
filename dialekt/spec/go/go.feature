@@ -1,0 +1,53 @@
+Feature: go
+  Says how a Go repository runs its specifications.
+
+  Rule: Every scenario is a Go test
+    The package SHALL run every feature below `dialekt/spec/` in the repository, each scenario as a subtest. Its name has
+    the scenario's tags, the path of its feature and its own name.
+
+    @task_60
+    Scenario: Scenarios with and without tags
+      Given a repository with the feature `tally/counting`, in which "Empty input" has the tags task_55 and slow, and "One line" has none
+      When `go test` runs
+      Then there are the subtests `task_55,slow/tally/counting/Empty_input` and `-/tally/counting/One_line`
+
+    @task_60
+    Scenario: A scenario that fails
+      Given a repository with a scenario that isn't so
+      When `go test` runs
+      Then its subtest fails, with the file and the line of the step
+
+    @task_60
+    Scenario: A function that the test file doesn't have
+      Given a repository whose language calls a function that its test file doesn't give
+      When `go test` runs
+      Then the test fails and names the function
+
+  Rule: Go's own options pick the scenarios
+    `-run` SHALL pick scenarios by their tags and names. A Task in it that no scenario has is an error, so that a run of
+    nothing never passes. `-short` leaves out the scenarios with the tag `@slow`.
+
+    @task_60
+    Scenario: The scenarios of one Task
+      Given scenarios with the tags task_55 and task_551
+      When `go test -run 'TestSpec/\btask_55\b'` runs
+      Then only the one with task_55 runs
+
+    @task_60
+    Scenario: A Task that no scenario has
+      When `go test -run 'TestSpec/\btask_7\b'` runs, and no scenario has that tag
+      Then the test fails and says so
+
+    @task_60
+    Scenario: Without the slow ones
+      When `go test -short` runs
+      Then a scenario with the tag slow is skipped, and the others run
+
+  Rule: Go's cache never hides a change
+    The tests SHALL run again after a change in a feature, in a language or in the code behind the sentences.
+
+    @task_60
+    Scenario: A changed specification
+      Given a repository whose tests have passed and are in Go's cache
+      When a feature is changed, or a new one is added
+      Then the next `go test` runs them again

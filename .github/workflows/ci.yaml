@@ -32,6 +32,17 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked --package dialekt-embedded --target wasm32-unknown-unknown -- --deny warnings
           cargo build --locked --release --package dialekt-embedded --target wasm32-unknown-unknown
+          cp target/wasm32-unknown-unknown/release/dialekt_embedded.wasm go/dialekt.wasm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Go package
+        working-directory: go
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go vet ./...
+          go test ./...
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
