@@ -90,6 +90,23 @@ A module brings vocabularies and answers for them, and `Code` above is one. `dia
 specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
+What a Task changes in a specification is written like the specification, with marks: `+` for a new rule or scenario,
+`~` for one that replaces the one with the same name, and `x` for one that goes away.
+
+```
+Feature: lamps
+  Rule: A lamp is lit once it has been switched on
+
+    ~ Scenario: a new lamp
+      Given a lamp with {watts: 40} -> $A
+      Then $A isn't lit
+
+    x Scenario: two lamps
+```
+
+`dialekt::change` takes the specification and such a change. It gives the new text, or everything in the change that
+doesn't fit. [The specification of changes](openspec/specs/changes-in-a-task/spec.md) says the rest.
+
 dialekt runs [its own specification](openspec/specs/dialekt/spec.md), which says all that the language can do. The test
 that does it is `crates/dialekt/tests/itself.rs`. The code is a proof of concept, and will be written again from the
 specification.

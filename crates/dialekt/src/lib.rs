@@ -3,6 +3,7 @@
 //! A specification is a feature in Gherkin or an OpenSpec `spec.md`. [`run`] reads all of it first and runs nothing if
 //! there is a mistake in it. What the sentences mean is written in `openspec/specs/dialekt/spec.md`, in dialekt.
 
+mod change;
 mod clash;
 mod code;
 mod data;
@@ -17,6 +18,7 @@ mod step;
 mod value;
 mod vocabulary;
 
+pub use change::change;
 pub use code::{Code, texts};
 pub use data::Data;
 pub use page::{Flaw, Sort, Wrong};
@@ -38,6 +40,10 @@ pub enum Cause {
     UnknownVocabulary,
     UnknownKind,
     Clash,
+    /// These three are about a change to a specification.
+    AlreadyThere,
+    NotThere,
+    NoMark,
 }
 
 impl std::fmt::Display for Cause {
@@ -53,6 +59,9 @@ impl std::fmt::Display for Cause {
             Cause::UnknownVocabulary => "unknown vocabulary",
             Cause::UnknownKind => "unknown kind",
             Cause::Clash => "clash",
+            Cause::AlreadyThere => "already there",
+            Cause::NotThere => "not there",
+            Cause::NoMark => "no mark",
         })
     }
 }
