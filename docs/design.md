@@ -148,5 +148,6 @@ since Go's public proxy keeps it, so a mistake is corrected by the next one.
 
 ## OpenSpec
 
-`openspec/specs/` has the same specifications in OpenSpec's form, and both are run. A scenario that is changed is taken
-out there. [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.
+`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. The old
+scenarios about the language are still run, and those about changes aren't, since their words are no longer in the
+language. [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.
