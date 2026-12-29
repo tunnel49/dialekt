@@ -4,18 +4,20 @@
 is built from other rules, as in a full grammar: no `character = letter | digit`, no phrases inside phrases and no
 repetition. This is about sentences. A value can still hold others, as a list or a map does.
 
-**Why:** dialekt proves for a whole language that every sentence has one reading, before any sentence is written.
+**Why:** no case has needed more. And today's check is simple and exact: it proves for a whole language that every
+sentence has one reading, and refuses only a language where one has two.
 
 **For your Change**
 - What a valid text looks like is Behaviour, so a scenario shows it: a lamp with an empty label is refused, and why. If
   the grammar refused the label, no scenario could say so.
 - If a real case needs phrases built from others, such as a `<period>` that is `<day>` or `from <day> to <day>`,
-  try it without recursion first: no phrase contains itself. It can be written out in full, so the proof still works.
+  try it without recursion first: no phrase contains itself. It can be written out in full, so the check still works.
 
 **Turned down**
-- Recursion, for now: a recursive grammar can have one reading for each sentence, but for context-free grammars in
-  general [no program can prove it](https://www.cis.upenn.edu/~jean/cis511/Spring04/PCPh04.pdf) (theorem 6.8.2). dialekt
-  could still refuse a sentence with two readings, but only once somebody has written it. So this stays an option.
+- Recursion, for now, though it stays an option. The proof is still possible, with a stricter and more complex check:
+  [yacc's](https://spivey.oriel.ox.ac.uk/compilers-x/How_to_use_yacc_to_test_for_ambiguity) accepts only grammars with
+  one reading, but refuses some that are fine. An exact check for all context-free grammars
+  [can't exist](https://www.cis.upenn.edu/~jean/cis511/Spring04/PCPh04.pdf) (theorem 6.8.2).
 - Phrases without recursion, for now: no specification has needed them.
 
 **The strongest case against:** a language that speaks of time needs each sentence twice, for `on <day>` and for
