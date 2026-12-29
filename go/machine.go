@@ -57,7 +57,7 @@ type reply struct {
 	Ask       *question
 	Passed    bool
 	Stopped   *place
-	Errors  []place
+	Errors    []place
 	Error     string
 }
 
