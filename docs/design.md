@@ -11,7 +11,9 @@ in the [decision records](decisions/README.md).
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
 specification, finds its errors and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
-file inside, and `release/` releases it. `crates/dialekt-command` is empty: there is no command to start yet.
+file inside, and `release/` releases it. `crates/dialekt-command` is the command `dialekt`, which for now has one word,
+`put`: it takes the change of an approved Task on its input and writes its files into the repository, or tells every
+error and writes nothing. [tasks](../dialekt/spec/tasks/README.md) says what a change looks like.
 
 ## From a specification to a result
 
