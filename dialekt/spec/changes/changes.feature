@@ -72,73 +72,9 @@ Feature: changes
     # From OpenSpec: changes-in-a-task / One of each
     @task_29
     Scenario: One of each
-      Given this specification:
-        ```
-        |
-          Feature: lamps
-            Uses:
-              lamps v0
-
-            Rule: A lamp is lit once it has been switched on
-
-              Scenario: a new lamp
-                Given a lamp -> $A
-                Then $A isn't lit
-
-              Scenario: a lamp that is switched on
-                Given a lamp -> $A
-                When $A is switched on
-                Then $A is lit
-
-              Scenario: two lamps
-                Given a lamp -> $A
-                And a lamp -> $B
-                When $A is switched on
-                Then $B isn't lit
-        ```
-      When $result is changed by:
-        ```
-        |
-          Feature: lamps
-
-            Rule: A lamp is lit once it has been switched on
-
-              ~ Scenario: a new lamp
-                Given a lamp with {watts: 40} -> $A
-                Then $A isn't lit
-
-              x Scenario: two lamps
-
-            + Rule: A lamp has a label
-
-              + Scenario: the label it was given
-                Given a lamp with {label: hall} -> $A
-                Then $A.label equals "hall"
-        ```
-      Then $result.text equals:
-        ```
-        |
-          Feature: lamps
-            Uses:
-              lamps v0
-
-            Rule: A lamp is lit once it has been switched on
-
-              Scenario: a new lamp
-                Given a lamp with {watts: 40} -> $A
-                Then $A isn't lit
-
-              Scenario: a lamp that is switched on
-                Given a lamp -> $A
-                When $A is switched on
-                Then $A is lit
-
-            Rule: A lamp has a label
-
-              Scenario: the label it was given
-                Given a lamp with {label: hall} -> $A
-                Then $A.label equals "hall"
-        ```
+      Given this specification: <- "/dialekt/snippets/changes/one-of-each/before.feature"
+      When $result is changed by: <- "/dialekt/snippets/changes/one-of-each/change.feature"
+      Then $result.text equals: <- "/dialekt/snippets/changes/one-of-each/after.feature"
       And $result.errors is empty
 
     # From OpenSpec: changes-in-a-task / One rule goes away, and another gets a new text

@@ -76,15 +76,19 @@ impl Scenario {
     }
 
     fn read(&self) -> Result<At, End> {
-        let paths = dialekt::paths(&self.feature).into_iter();
-        let files: BTreeMap<_, _> = paths.map(|path| (path.clone(), self.caller.read(&path))).collect();
+        let ask = |paths: Vec<String>| -> BTreeMap<_, _> {
+            let read = |path: String| (path.clone(), self.caller.read(&path));
+            paths.into_iter().map(read).collect()
+        };
+        let pages = ask(dialekt::paths(&self.feature));
+        let blocks = ask(dialekt::blocks(&self.feature));
         if !self.caller.settled() {
             return Err(End::Waits);
         }
         // dialekt brings the code for its own language, and the caller has that for the others.
         let own = Data.vocabularies();
         let mut languages: Vec<Vocabulary> = Vec::new();
-        for page in files.values().flatten().map(|text| Vocabulary::new(text)) {
+        for page in pages.values().flatten().map(|text| Vocabulary::new(text)) {
             let known = |v: &Vocabulary| v.called() == page.called();
             if !page.name.is_empty() && !own.iter().chain(&languages).any(known) {
                 languages.push(page);
@@ -93,8 +97,9 @@ impl Scenario {
         let code = languages.iter().map(|page| Vocabulary::without_page(&page.called()));
         let brought = [code.collect(), own];
         let file = |path: &str| {
-            files
+            pages
                 .get(path)
+                .or(blocks.get(path))
                 .cloned()
                 .unwrap_or_else(|| Err(format!("{path} wasn't read")))
         };

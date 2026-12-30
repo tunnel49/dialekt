@@ -24,7 +24,7 @@ pub use data::Data;
 pub use page::{Flaw, Sort, Wrong};
 pub use root::root;
 pub use run::{Answer, Module, Outcome, Part, Ready, Running, Scene, Stop, Stopped, With, run, run_in, run_only};
-pub use specification::{check, check_in, paths, scenarios};
+pub use specification::{blocks, check, check_in, paths, scenarios};
 pub use vocabulary::Vocabulary;
 
 /// What kind of error a specification has.

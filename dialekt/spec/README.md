@@ -13,6 +13,8 @@ that led to it. Its README says what the area is about.
 The languages that the features are written in are in the folder [dsl](../dsl), beside this one. An area can use
 several of them, and a language can be used in several areas, and in other repositories.
 
+A long text can stand in a file in [snippets](../snippets), in a folder for its area and one for its scenario.
+
 A step that uses what the step before it gave says `$result`. An arrow with a name, such as `-> $original`, is only for
 what is needed later.
 

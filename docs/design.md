@@ -59,12 +59,17 @@ dialekt's own specifications are in:
 
 ```
 dialekt/
-  spec/<area>/   a README on what the area is about, and its features
-  dsl/           the languages
+  spec/<area>/                  a README on what the area is about, and its features
+  dsl/                          the languages
+  snippets/<area>/<scenario>/   the long texts of a scenario, each in a file
 ```
 
 An area is named after what the software does, never after a Task, and areas are one level deep. A language belongs to
 no area, since several can use it.
+
+A step takes such a text with `<-` and its path, in the place of a block. dialekt reads the file together with the
+specification, so a missing one is told before anything runs. The files aren't below `spec/`, because every feature there
+is run. Each scenario has its own, so a change to a file changes one scenario.
 
 ## Tags
 
