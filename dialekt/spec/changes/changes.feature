@@ -1,6 +1,7 @@
 Feature: changes
   Says how a Task shows what it changes in a specification, and how dialekt puts that change into the specification
-  before the work on the Task begins. The scenarios are written in dialekt.
+  before the work on the Task begins. The scenarios are written in dialekt. A specification in them is only a text, and
+  nothing in it runs.
 
   The change is written like the specification, with a mark in front of a rule or a scenario: `+` for a new one, `~` for
   one that replaces the one with the same name, and `x` for one that goes away. A feature can have a mark too: `+` for
@@ -18,50 +19,7 @@ Feature: changes
 
   Uses:
     /dialekt/dsl/data.yaml
-    /dialekt/dsl/changes.yaml
-
-  Rule: The vocabulary of changes
-    The scenarios of this specification SHALL use one vocabulary beside the one for data. A specification in them is
-    only a text, and nothing in it runs. A change always gives two things: the text of the specification afterwards, and
-    the errors in the change, each with its line.
-
-    # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
-    @task_99
-    Scenario: The vocabulary that these scenarios are written in
-      When the vocabulary "changes v0" is read
-      Then $result equals:
-        ```
-        |
-          language: changes
-          version: v0
-          about: What a Task changes in a specification. A specification and a change are texts here, and nobody runs them.
-          values:
-            - name: error
-              means: The line of the change that is wrong, and the cause.
-              fields: {at: str, cause: str}
-            - name: outcome
-              means: The specification afterwards, and the errors in the change. With an error, the text is the original one.
-              fields: {text: str, errors: seq(error)}
-          actions:
-            - sentence: this specification
-              takes: str
-              gives: str
-              means: Gives the text as it stands there.
-              calls: same(str)
-            - sentence: there is no specification yet
-              gives: str
-              means: Gives an empty text.
-              calls: nothing()
-            - sentence: <specification:str> is changed by
-              takes: change:str
-              gives: outcome
-              means: The change is put into the specification, unless there is an error in it.
-              calls: change(specification, change)
-            - sentence: the vocabulary <str> is read
-              gives: str
-              means: Gives the text of its file, without the line break at the end.
-              calls: read_page(str)
-        ```
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A mark says what happens to a rule or a scenario
     A change SHALL be a feature with the name of the one it changes. In it, `+` adds a rule or a scenario, `~` replaces

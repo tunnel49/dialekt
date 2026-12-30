@@ -1,4 +1,4 @@
-//! The code behind the words of `gherkin v0`, which dialekt/spec/gherkin/gherkin.feature is written in.
+//! The code behind the words about what the parser of Gherkin reads.
 
 use std::path::Path;
 
@@ -9,46 +9,43 @@ use yaml_serde::{Mapping, Value};
 #[path = "../../../gherkin/tests/cucumber/compare.rs"]
 mod compare;
 
-const PAGE: &str = include_str!("../../../../dialekt/dsl/gherkin.yaml");
-
-pub fn features() -> Code<()> {
-    Code::new(PAGE, || ())
-        .gives("read_text", |_, args| {
-            let [text] = texts(args)?;
-            Ok(Part::Value(match parse(text) {
-                Ok(feature) => read(&feature),
-                Err(errors) => refused(&errors),
-            }))
-        })
-        .gives("read_each", |_, args| {
-            let [Part::Value(Value::Mapping(all))] = args else {
-                return Err("these aren't texts under names".to_string());
-            };
-            let lines = all.iter().map(|(name, text)| {
-                let errors = parse(text.as_str().unwrap_or_default()).err().unwrap_or_default();
-                (name.clone(), lines(&errors))
-            });
-            Ok(Part::Value(Value::Mapping(lines.collect())))
-        })
-        .gives("read_files", |_, args| {
-            let [folder] = texts(args)?;
-            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-            let files = compare::read_files(&root.join(folder))?;
-            Ok(Part::Value(row([
-                ("same", files.same.into()),
-                ("refused", files.refused.into()),
-                ("different", files.different.into()),
-            ])))
-        })
-        .checks("mentions", |_, args| {
-            let [Part::Value(line), Part::Value(reading), Part::Value(words)] = args else {
-                return Err("this isn't a line, what was read and the words".to_string());
-            };
-            let errors = reading["errors"].as_sequence().ok_or("nothing is refused")?;
-            let words = words.as_str().unwrap_or_default();
-            let fits = |m: &Value| m["line"] == *line && m["why"].as_str().is_some_and(|why| why.contains(words));
-            Ok(errors.iter().any(fits))
-        })
+pub fn features<S>(code: Code<S>) -> Code<S> {
+    code.gives("read_text", |_, args| {
+        let [text] = texts(args)?;
+        Ok(Part::Value(match parse(text) {
+            Ok(feature) => read(&feature),
+            Err(errors) => refused(&errors),
+        }))
+    })
+    .gives("read_each", |_, args| {
+        let [Part::Value(Value::Mapping(all))] = args else {
+            return Err("these aren't texts under names".to_string());
+        };
+        let lines = all.iter().map(|(name, text)| {
+            let errors = parse(text.as_str().unwrap_or_default()).err().unwrap_or_default();
+            (name.clone(), lines(&errors))
+        });
+        Ok(Part::Value(Value::Mapping(lines.collect())))
+    })
+    .gives("read_files", |_, args| {
+        let [folder] = texts(args)?;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let files = compare::read_files(&root.join(folder))?;
+        Ok(Part::Value(row([
+            ("same", files.same.into()),
+            ("refused", files.refused.into()),
+            ("different", files.different.into()),
+        ])))
+    })
+    .checks("mentions", |_, args| {
+        let [Part::Value(line), Part::Value(reading), Part::Value(words)] = args else {
+            return Err("this isn't a line, what was read and the words".to_string());
+        };
+        let errors = reading["errors"].as_sequence().ok_or("nothing is refused")?;
+        let words = words.as_str().unwrap_or_default();
+        let fits = |m: &Value| m["line"] == *line && m["cause"].as_str().is_some_and(|why| why.contains(words));
+        Ok(errors.iter().any(fits))
+    })
 }
 
 fn read(feature: &Feature) -> Value {
@@ -92,7 +89,7 @@ fn read(feature: &Feature) -> Value {
 fn refused(errors: &[Error]) -> Value {
     let all = errors
         .iter()
-        .map(|m| row([("line", m.line.into()), ("why", m.why.as_str().into())]));
+        .map(|m| row([("line", m.line.into()), ("cause", m.why.as_str().into())]));
     row([
         ("wrong_lines", lines(errors)),
         ("errors", all.collect::<Vec<_>>().into()),

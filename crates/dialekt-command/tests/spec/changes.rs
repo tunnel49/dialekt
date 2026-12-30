@@ -1,21 +1,12 @@
-//! The code behind the words of `changes v0`, which dialekt/spec/changes/changes.feature is written in.
+//! The code behind the words about what a Task changes in a specification.
 
-use dialekt::{Code, Module, Part, change, texts};
+use dialekt::{Code, Part, change, texts};
 use yaml_serde::{Mapping, Value};
 
-const PAGE: &str = include_str!("../../../../dialekt/dsl/changes.yaml");
-
-/// The functions that `changes v0` calls. Everything is a text, so nothing is kept between two steps.
-pub fn changes() -> Code<()> {
-    Code::new(PAGE, || ())
-        .gives("same", |_, args| Ok(args[0].clone()))
-        .gives("read_page", |_, args| {
-            let [name] = texts(args)?;
-            let all = changes().vocabularies();
-            let found = all.iter().find(|v| v.called() == name).ok_or("it isn't there")?;
-            Ok(Part::Value(found.text.trim_end().into()))
-        })
-        .gives("nothing", |_, _| Ok(Part::Value("".into())))
+/// Everything is a text, so nothing is kept between two steps.
+pub fn changes<S>(code: Code<S>) -> Code<S> {
+    code.gives("same", |_, args| Ok(args[0].clone()))
+        .gives("no_text", |_, _| Ok(Part::Value("".into())))
         .gives("change", |_, args| {
             let [old, new] = texts(args)?;
             let (text, errors) = match change(old, new) {

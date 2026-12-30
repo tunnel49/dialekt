@@ -4,7 +4,7 @@ Feature: gherkin
 
   Uses:
     /dialekt/dsl/data.yaml
-    /dialekt/dsl/gherkin.yaml
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A feature is read into its scenarios and steps
     The parser SHALL read a text with one feature: its scenarios, and rules with scenarios of their own. The feature and
