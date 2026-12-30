@@ -10,3 +10,5 @@ publish.workspace = true
 dialekt.workspace = true
 dialekt-http.workspace = true
 
+[dev-dependencies]
+yaml_serde.workspace = true

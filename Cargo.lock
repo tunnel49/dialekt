@@ -16,6 +16,7 @@ version = "0.0.0"
 dependencies = [
  "dialekt",
  "dialekt-http",
+ "yaml_serde",
 ]
 
 [[package]]

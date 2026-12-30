@@ -1,0 +1,25 @@
+language: tasks
+version: v0
+about: What the change of a Task does in a repository.
+values:
+  - name: error
+    means: The number of the line in the change that is wrong, and the cause.
+    fields: {line: int, cause: str}
+  - name: outcome
+    means: The files of the repository afterwards, and the errors in the change. With an error, they are the original files.
+    fields: {files: map(str), errors: seq(error)}
+actions:
+  - sentence: a repository with these files
+    takes: files:map(str)
+    gives: map(str)
+    means: Gives the texts of the files by their paths.
+    calls: same(files)
+  - sentence: an empty repository
+    gives: map(str)
+    means: Gives no files.
+    calls: nothing()
+  - sentence: the change of Task <int> is put into <files:map(str)>
+    takes: change:str
+    gives: outcome
+    means: The command runs in a folder with these files, and gets the Task's number and the text of its artifact `Change`.
+    calls: put(int, files, change)
