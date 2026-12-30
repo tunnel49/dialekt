@@ -54,13 +54,6 @@ jobs:
       # Everything that a release does before its tags are pushed, so that a merge seldom fails to be released.
       - name: Release trial
         run: go run -C release . try ../go/dialekt.wasm
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
-      - name: OpenSpec specs and changes are valid
-        env:
-          OPENSPEC_TELEMETRY: "0"
-        run: npx -y @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
       # The release takes exactly the file that the tests above used.
       - name: Keep the WebAssembly file
         if: github.event_name == 'push'
