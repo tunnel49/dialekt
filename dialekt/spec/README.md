@@ -5,7 +5,6 @@ that led to it. Its README says what the area is about.
 
 - [dialekt](dialekt/README.md): the language itself
 - [changes](changes/README.md): what a Task changes in a specification
-- [tasks](tasks/README.md): putting an approved Task's change into the specifications
 - [testbeds](testbeds/README.md): asking a program in any language
 - [embedded](embedded/README.md): running inside a program in any language
 - [go](go/README.md): the package for Go

@@ -19,7 +19,7 @@ fn main() -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let itself = itself::itself();
     let modules: &[&dyn Module] = &[&itself, &Data];
-    let areas = ["dialekt", "changes", "tasks", "testbeds", "gherkin"].map(|area| (area, modules));
+    let areas = ["dialekt", "changes", "testbeds", "gherkin"].map(|area| (area, modules));
     // These are prose, and have ordinary tests.
     let elsewhere = ["embedded", "go"];
     suite::suite(
