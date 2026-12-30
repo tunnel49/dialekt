@@ -179,3 +179,21 @@ fn a_path_that_is_a_folder_or_below_a_file_is_an_error_and_nothing_is_written() 
         assert!(!root.join("dialekt/x").exists());
     }
 }
+
+#[test]
+fn a_comment_naming_a_task_is_not_its_tag() {
+    let root = repository("comment-tag");
+    file(
+        &root,
+        "dialekt/spec/lamps/lamps.feature",
+        "Feature: lamps\n\n  Scenario: a\n    Given b\n",
+    );
+    let change = "`dialekt/spec/lamps/lamps.feature`\n\n```gherkin\nFeature: lamps\n\n  # Replaces what @task_7 said\n  + Scenario: c\n    Given d\n\n  @slow # @task_7\n  + Scenario: e\n    Given f\n\n  @task_7\n  # a comment\n  + Scenario: g\n    Given h\n```\n";
+    let (code, _, err) = run(&["put", "5"], change, &root);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let text = std::fs::read_to_string(root.join("dialekt/spec/lamps/lamps.feature")).unwrap();
+    assert_eq!(
+        text,
+        "Feature: lamps\n\n  Scenario: a\n    Given b\n\n  # Replaces what @task_7 said\n  @task_5\n  Scenario: c\n    Given d\n\n  @slow # @task_7\n  @task_5\n  Scenario: e\n    Given f\n\n  @task_7\n  # a comment\n  Scenario: g\n    Given h\n"
+    );
+}

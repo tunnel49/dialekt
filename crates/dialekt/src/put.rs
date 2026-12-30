@@ -247,7 +247,8 @@ fn has_task_tag(above: &[String]) -> bool {
         .rev()
         .map(|l| l.trim())
         .take_while(|l| l.starts_with(['@', '#']))
-        .flat_map(|l| l.split_whitespace())
+        .filter(|l| l.starts_with('@'))
+        .flat_map(|l| l.split('#').next().unwrap_or("").split_whitespace())
         .any(|tag| {
             tag.strip_prefix("@task_")
                 .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
