@@ -12,44 +12,45 @@ Feature: choices
     without quotes, and no name can stand there, since the word decides how the step reads. Two words can have the same
     value. A choice stands only in a sentence, and not in a block, a field or a result.
 
-    @task_42
+    @task_99
     Scenario: The vocabulary of beacons
       When the vocabulary "beacons v0" is read -> $v
       Then $v equals:
         ```
-        language: beacons
-        version: v0
-        about: Lamps on a coast.
-        values:
-          - name: is
-            means: Whether it is so.
-            choice: {is: true, isn't: false}
-          - name: lit
-            means: Whether it shines.
-            choice: {on: true, off: false, lit: true, unlit: false}
-          - name: colour
-            means: What it shows to a ship.
-            choice: [red, green]
-        kinds:
-          - name: beacon
-            means: A lamp that shows a colour. A new one is dark.
-            fields: {colour: str}
-            calls: add_beacon(colour)
-            reads: read_beacon(beacon, field)
-        actions:
-          - sentence: <beacon> is turned <lit>
-            means: It shines from then on, or doesn't.
-            calls: turn(beacon, lit)
-          - sentence: <beacon> is turned to <colour>
-            means: It shows that colour from then on.
-            calls: show(beacon, colour)
-        checks:
-          - sentence: <beacon> <is> <lit>
-            means: It shines, or doesn't.
-            calls: check_lit(beacon, is, lit)
-          - sentence: <beacon> <is> <colour>
-            means: It shows that colour.
-            calls: check_colour(beacon, colour, is)
+        |
+          language: beacons
+          version: v0
+          about: Lamps on a coast.
+          values:
+            - name: is
+              means: Whether it is so.
+              choice: {is: true, isn't: false}
+            - name: lit
+              means: Whether it shines.
+              choice: {on: true, off: false, lit: true, unlit: false}
+            - name: colour
+              means: What it shows to a ship.
+              choice: [red, green]
+          kinds:
+            - name: beacon
+              means: A lamp that shows a colour. A new one is dark.
+              fields: {colour: str}
+              calls: add_beacon(colour)
+              reads: read_beacon(beacon, field)
+          actions:
+            - sentence: <beacon> is turned <lit>
+              means: It shines from then on, or doesn't.
+              calls: turn(beacon, lit)
+            - sentence: <beacon> is turned to <colour>
+              means: It shows that colour from then on.
+              calls: show(beacon, colour)
+          checks:
+            - sentence: <beacon> <is> <lit>
+              means: It shines, or doesn't.
+              calls: check_lit(beacon, is, lit)
+            - sentence: <beacon> <is> <colour>
+              means: It shows that colour.
+              calls: check_colour(beacon, colour, is)
         ```
 
     @task_42
@@ -115,7 +116,7 @@ Feature: choices
               Then $A is on
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                        | word      | cause        |
         |---------------------------|-----------|--------------|
         | $A is turned to blue      | blue      | unknown word |

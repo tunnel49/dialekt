@@ -10,46 +10,14 @@ Feature: testbeds
   which body, and what was answered. A body or an answer is JSON, and is written here as YAML. What a testbed answered
   for has results, as in dialekt's own specification.
 
+  "Answers for" runs a specification with the testbed. "Is tried" runs a small one for each reply in a list, in which the
+  testbed gives that reply to one step, or to the end of the scenario, and answers everything else as it should. After an
+  action comes a check that its lamp is lit. A reply has a status and a text, and without them the testbed closes the
+  connection and says nothing.
+
   Uses:
     /dialekt/dsl/data.yaml
-    /dialekt/dsl/testbeds.yaml
-
-  Rule: The vocabulary of testbeds
-    The scenarios of this specification SHALL use one vocabulary beside the one for data. "Answers for" runs a
-    specification with the testbed. "Is tried" runs a small one for each reply in a list, in which the testbed gives
-    that reply to one step, or to the end of the scenario, and answers everything else as it should. After an action
-    comes a check that its lamp is lit. A reply has a status and a text, and without them the testbed closes the
-    connection and says nothing.
-
-    @task_38
-    Scenario: The vocabulary that these scenarios are written in
-      When the vocabulary "testbeds v0" is read -> $v
-      Then $v equals:
-        ```
-        language: testbeds
-        version: v0
-        about: Programs that answer for a domain over HTTP.
-        kinds:
-          - name: testbed
-            means: A program that answers for the words of its vocabularies.
-            fields: {words: map(any), calls: seq(any), results: seq(any), differences: seq(any)}
-            calls: add_testbed(words, calls, results, differences)
-            reads: read_testbed(testbed, field)
-        actions:
-          - sentence: the vocabulary <str> is read
-            gives: map(any)
-            means: Gives its page.
-            calls: read_page(str)
-          - sentence: <testbed> answers for
-            takes: str
-            means: The specification runs, and the testbed answers.
-            calls: answer_for(testbed, str)
-          - sentence: each reply is tried
-            takes: replies:seq(any)
-            gives: seq(any)
-            means: Gives what came of a step that got this reply.
-            calls: try_replies(replies)
-        ```
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A step is one question
     dialekt SHALL ask the testbed once for each step that needs an answer. The question names the vocabulary and the
@@ -340,7 +308,7 @@ Feature: testbeds
     calls one that isn't there, or one there isn't called, nothing runs and every difference is told. A vocabulary that
     only the testbed has is left alone.
 
-    @task_42
+    @task_99
     Scenario: A testbed with other words
       Given a testbed: -> $T
         ```
@@ -360,7 +328,7 @@ Feature: testbeds
               Then $A isn't lit
         ```
       Then $T.differences equals:
-        | vocabulary | function   | only in     |
+        | vocabulary | function   | only_in     |
         |------------|------------|-------------|
         | lamps v0   | check_lit  | the page    |
         | lamps v0   | is_bright  | the testbed |

@@ -1,7 +1,7 @@
 Feature: lamps
   Uses:
     data v0
-    /dialekt/dsl/lamps.yaml
+    /go/testdata/lamps/dialekt/dsl/lamps.yaml
 
   Scenario: Two lamps
     Given a lamp with {watts: 40, label: Desk, more: [1, 1.5, null]} -> $A

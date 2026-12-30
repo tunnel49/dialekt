@@ -1,17 +1,17 @@
 //! What goes further than the scenarios in dialekt/spec/gherkin/gherkin.feature.
 
-use gherkin::{Feature, Keyword, Mistake, Step, parse};
+use gherkin::{Error, Feature, Keyword, Step, parse};
 
 fn feature(text: &str) -> Feature {
-    parse(text).unwrap_or_else(|mistakes| panic!("{mistakes:?}\n{text}"))
+    parse(text).unwrap_or_else(|errors| panic!("{errors:?}\n{text}"))
 }
 
-fn mistakes(text: &str) -> Vec<Mistake> {
+fn errors(text: &str) -> Vec<Error> {
     parse(text).expect_err(text)
 }
 
-fn lines(mistakes: &[Mistake]) -> Vec<usize> {
-    mistakes.iter().map(|m| m.line).collect()
+fn lines(errors: &[Error]) -> Vec<usize> {
+    errors.iter().map(|m| m.line).collect()
 }
 
 /// The steps of a feature's only scenario, whose first line is line 3.
@@ -137,13 +137,13 @@ fn lines_in_the_wrong_place() {
             "behind the mark",
         ),
     ] {
-        let m = mistakes(&format!("Feature: x\nScenario: y\n{text}"));
+        let m = errors(&format!("Feature: x\nScenario: y\n{text}"));
         assert_eq!(lines(&m), [line], "{what}: {m:?}");
         assert!(m[0].why.contains(why), "{what}: {m:?}");
     }
-    let m = mistakes("Scenario: y\nGiven a\nThn b");
+    let m = errors("Scenario: y\nGiven a\nThn b");
     assert_eq!(lines(&m), [1], "a scenario without a feature: {m:?}");
-    let m = mistakes("lamps\nFeature: x");
+    let m = errors("lamps\nFeature: x");
     assert_eq!(lines(&m), [1], "text above the feature: {m:?}");
 }
 
@@ -178,7 +178,7 @@ fn other_words_are_refused_by_name() {
         ("#language:de\nFeature: x", 1, "language"),
         ("Feature: x\nScenario: y\nGiven a:\n```json\n{}\n```", 4, "media type"),
     ] {
-        let m = mistakes(text);
+        let m = errors(text);
         assert_eq!(m[0].line, line, "{text}");
         assert!(m[0].why.contains(part), "{m:?}");
     }

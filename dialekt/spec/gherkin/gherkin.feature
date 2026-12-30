@@ -4,7 +4,7 @@ Feature: gherkin
 
   Uses:
     /dialekt/dsl/data.yaml
-    /dialekt/dsl/gherkin.yaml
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A feature is read into its scenarios and steps
     The parser SHALL read a text with one feature: its scenarios, and rules with scenarios of their own. The feature and
@@ -120,7 +120,7 @@ Feature: gherkin
         ```
 
   Rule: Every line that can't be read is told
-    The parser SHALL give either a feature or a list of mistakes, never both. It goes on after a mistake, and tells
+    The parser SHALL give either a feature or a list of errors, never both. It goes on after an error, and tells
     every line that isn't what belongs in its place, with the line's number and the reason. It stops only at a block
     that doesn't end, and where something else stands before the feature, since nothing after that can be told apart.
 
@@ -238,7 +238,7 @@ Feature: gherkin
   @task_55
   Rule: What isn't covered is refused by name
     The parser SHALL refuse the parts of Gherkin that it doesn't cover, wherever they stand, also in free text. The
-    mistake says which part it is. Those parts are scenario outlines and their examples, steps that begin with `*`,
+    error says which part it is. Those parts are scenario outlines and their examples, steps that begin with `*`,
     other words for Feature and Scenario, a media type on a block, and every language but English.
 
     @task_2
@@ -315,7 +315,7 @@ Feature: gherkin
   Rule: A tag counts for everything under it
     The parser SHALL read tags above a feature, a rule or a scenario, on one line or several. A tag is `@` and a word. A
     scenario has the tags of its feature and its rule, and its own. What a tag means is up to the caller. A tag with a
-    space in it is a mistake, and so is one above anything else.
+    space in it is an error, and so is one above anything else.
 
     @task_55
     Scenario: Tags on a feature, a rule and a scenario

@@ -67,7 +67,7 @@ Feature: results
             Then $result is lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                          | word    | cause        |
         |-----------------------------|---------|--------------|
         | $result equals "Desk"       | $result | unknown name |
@@ -98,7 +98,7 @@ Feature: results
       When $S is run
       Then $S passes
 
-    @task_38
+    @task_99
     Scenario: The name stands after the colon
       Given a vocabulary: -> $V
         ```
@@ -106,10 +106,14 @@ Feature: results
           language: lists
           version: v0
           about: Putting things in order.
+          values:
+            - name: row
+              means: One label.
+              fields: {label: str}
           actions:
             - sentence: the labels are sorted
-              takes: labels:seq(any)
-              gives: seq(any)
+              takes: labels:seq(row)
+              gives: seq(row)
               means: Gives them from A to Z.
               calls: sort_labels(labels)
         ```
@@ -144,7 +148,7 @@ Feature: results
             Then $A isn't lit
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at              | word | cause            |
         |-----------------|------|------------------|
         | "a lamp -> $A:" |      | unreadable block |
@@ -173,7 +177,7 @@ Feature: results
             Then $result isn't lit
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                 | word    | cause        |
         |------------------------------------|---------|--------------|
         | $A is switched on -> $x            | ->      | unknown word |
@@ -300,7 +304,7 @@ Feature: results
               When a lamp -> $C.front
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                            | word             | cause        |
         |-------------------------------|------------------|--------------|
         | $A.color equals "red"         | $A.color         | wrong kind   |
@@ -380,7 +384,7 @@ Feature: results
             When a lamp with {label: $A.timer[-1]}
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                  | word     | cause            |
         |-------------------------------------|----------|------------------|
         | "$A.timer[*] equals 1"              | "[*]"    | unknown word     |

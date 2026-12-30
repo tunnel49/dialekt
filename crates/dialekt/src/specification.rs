@@ -1,4 +1,4 @@
-//! Reads a whole specification, and tells all its mistakes before anything runs.
+//! Reads a whole specification, and tells all its errors before anything runs.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,7 @@ use crate::openspec;
 use crate::root;
 use crate::step::{self, Form, Names, Node};
 use crate::vocabulary::{Kinds, Language, Listed, MARK, Refused, is_identifier, learn_all, topic, words};
-use crate::{Cause, Mistake, Vocabulary, value};
+use crate::{Cause, Error, Vocabulary, value};
 
 pub struct Step {
     pub line: usize,
@@ -52,24 +52,24 @@ pub fn here() -> Root {
 
 /// Reads a specification and runs nothing. The vocabularies are those there are, and it lists the ones that it uses.
 /// None of their functions are needed for this.
-pub fn check(there: &[Vocabulary], text: &str) -> Result<(), Vec<Mistake>> {
+pub fn check(there: &[Vocabulary], text: &str) -> Result<(), Vec<Error>> {
     read(&in_folder(&here()), there, false, text).map(|_| ())
 }
 
 /// The same, with the root that is given.
-pub fn check_in(root: &Path, there: &[Vocabulary], text: &str) -> Result<(), Vec<Mistake>> {
+pub fn check_in(root: &Path, there: &[Vocabulary], text: &str) -> Result<(), Vec<Error>> {
     read(&in_folder(&Ok(root.to_path_buf())), there, false, text).map(|_| ())
 }
 
 /// Whether it is to run too, for which each page needs its code.
-pub fn read(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
+pub fn read(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Error>> {
     as_gherkin(text)
         .and_then(|f| read_feature(files, there, runs, &f))
-        .map_err(|mistakes| told(mistakes, text))
+        .map_err(|errors| told(errors, text))
 }
 
 /// The scenarios of a feature in their order, without a look at its languages or its steps.
-pub fn scenarios(text: &str) -> Result<Vec<gherkin::Scenario>, Vec<Mistake>> {
+pub fn scenarios(text: &str) -> Result<Vec<gherkin::Scenario>, Vec<Error>> {
     let all = as_gherkin(text).and_then(|f| parse(&f)).and_then(|feature| {
         let groups = std::iter::once(feature.outside).chain(feature.rules);
         let all: Vec<_> = groups.flat_map(|group| group.scenarios).collect();
@@ -78,7 +78,7 @@ pub fn scenarios(text: &str) -> Result<Vec<gherkin::Scenario>, Vec<Mistake>> {
         }
         Ok(all)
     });
-    all.map_err(|mistakes| told(mistakes, text))
+    all.map_err(|errors| told(errors, text))
 }
 
 /// The files that a specification names, each once. There are none if it can't be read.
@@ -94,7 +94,7 @@ pub fn paths(text: &str) -> Vec<String> {
     all
 }
 
-fn as_gherkin(text: &str) -> Result<String, Vec<Mistake>> {
+fn as_gherkin(text: &str) -> Result<String, Vec<Error>> {
     if openspec::is_openspec(text) {
         openspec::to_gherkin(text)
     } else {
@@ -102,11 +102,11 @@ fn as_gherkin(text: &str) -> Result<String, Vec<Mistake>> {
     }
 }
 
-/// The mistakes in the order of their lines, one for each, with the text that they are about.
-fn told(mut mistakes: Vec<Mistake>, text: &str) -> Vec<Mistake> {
-    mistakes.sort_by_key(|m| m.line);
-    mistakes.dedup_by_key(|m| m.line);
-    for m in mistakes.iter_mut().filter(|m| m.at.is_empty()) {
+/// The errors in the order of their lines, one for each, with the text that they are about.
+fn told(mut errors: Vec<Error>, text: &str) -> Vec<Error> {
+    errors.sort_by_key(|m| m.line);
+    errors.dedup_by_key(|m| m.line);
+    for m in errors.iter_mut().filter(|m| m.at.is_empty()) {
         m.at = text
             .lines()
             .nth(m.line.saturating_sub(1))
@@ -114,13 +114,13 @@ fn told(mut mistakes: Vec<Mistake>, text: &str) -> Vec<Mistake> {
             .trim()
             .to_string();
     }
-    mistakes
+    errors
 }
 
-fn parse(text: &str) -> Result<gherkin::Feature, Vec<Mistake>> {
-    gherkin::parse(text).map_err(|mistakes| {
-        let stray = |m: gherkin::Mistake| Mistake::new(Cause::StrayLine, "", m.why).on(m.line);
-        mistakes.into_iter().map(stray).collect()
+fn parse(text: &str) -> Result<gherkin::Feature, Vec<Error>> {
+    gherkin::parse(text).map_err(|errors| {
+        let stray = |m: gherkin::Error| Error::new(Cause::StrayLine, "", m.why).on(m.line);
+        errors.into_iter().map(stray).collect()
     })
 }
 
@@ -129,17 +129,17 @@ fn above<'a>(feature: &gherkin::Feature, text: &'a str) -> impl Iterator<Item = 
     text.lines().take(feature.first.map_or(usize::MAX, |first| first - 1))
 }
 
-fn no_scenario(line: usize) -> Mistake {
-    Mistake::new(Cause::MissingCheck, "", "there is no scenario").on(line)
+fn no_scenario(line: usize) -> Error {
+    Error::new(Cause::MissingCheck, "", "there is no scenario").on(line)
 }
 
-fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Mistake>> {
+fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> Result<Specification, Vec<Error>> {
     let feature = parse(text)?;
     let (list, files) = find(files, there, runs, above(&feature, text))?;
     let all: Vec<&Vocabulary> = there.iter().chain(files.iter().map(|(_, page)| page)).collect();
     let (languages, uses) = languages(&all, &list)?;
 
-    let (mut scenarios, mut mistakes) = (Vec::new(), Vec::new());
+    let (mut scenarios, mut errors) = (Vec::new(), Vec::new());
     for (i, group) in std::iter::once(&feature.outside).chain(&feature.rules).enumerate() {
         let outer = feature.outside.background.iter().filter(|_| i > 0);
         let shared: Vec<&gherkin::Step> = outer.chain(&group.background).flatten().collect();
@@ -148,14 +148,14 @@ fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> 
                 &languages,
                 s,
                 shared.iter().copied().chain(&s.steps),
-                &mut mistakes,
+                &mut errors,
             ));
         }
     }
     if scenarios.is_empty() {
-        mistakes.push(no_scenario(feature.line));
+        errors.push(no_scenario(feature.line));
     }
-    if mistakes.is_empty() {
+    if errors.is_empty() {
         Ok(Specification {
             scenarios,
             kinds: languages[""].seen.clone(),
@@ -163,7 +163,7 @@ fn read_feature(files: &Files, there: &[Vocabulary], runs: bool, text: &str) -> 
             files,
         })
     } else {
-        Err(mistakes)
+        Err(errors)
     }
 }
 
@@ -193,8 +193,8 @@ fn find<'a>(
     there: &[Vocabulary],
     runs: bool,
     above: impl Iterator<Item = &'a str>,
-) -> Result<(List, Vec<(usize, Vocabulary)>), Vec<Mistake>> {
-    let (heading, uses, mut mistakes) = uses(above);
+) -> Result<(List, Vec<(usize, Vocabulary)>), Vec<Error>> {
+    let (heading, uses, mut errors) = uses(above);
     let (mut listed, mut files) = (Vec::new(), Vec::<(usize, Vocabulary)>::new());
     let mut names: Vec<String> = Vec::new();
     for u in &uses {
@@ -207,8 +207,8 @@ fn find<'a>(
         let mut is_new = |name: &str| {
             let taken = names.iter().any(|n| n == name);
             names.push(name.to_string());
-            let mistake = || Mistake::new(Cause::TakenName, name, "this name is on the list already");
-            if taken { Err(mistake()) } else { Ok(()) }
+            let error = || Error::new(Cause::TakenName, name, "this name is on the list already");
+            if taken { Err(error()) } else { Ok(()) }
         };
         let found = ahead.iter().try_for_each(|name| is_new(name)).and_then(|()| {
             if !u.version.is_empty() {
@@ -223,8 +223,8 @@ fn find<'a>(
         });
         let number = match found {
             Ok(number) => number,
-            Err(mistake) => {
-                mistakes.push(mistake.on(u.line));
+            Err(error) => {
+                errors.push(error.on(u.line));
                 continue;
             }
         };
@@ -238,20 +238,20 @@ fn find<'a>(
                 "two pages are called {}, and their code can't be told apart",
                 page.called()
             );
-            mistakes.push(Mistake::new(Cause::Clash, "", why).on(u.line));
+            errors.push(Error::new(Cause::Clash, "", why).on(u.line));
         }
         listed.push((number, u.listed_as.to_string()));
     }
-    if mistakes.is_empty() {
+    if errors.is_empty() {
         Ok((List { heading, listed }, files))
     } else {
-        Err(mistakes)
+        Err(errors)
     }
 }
 
 /// The page that a path leads to, and the number of the vocabulary that has its code.
-fn file(texts: &Files, there: &[Vocabulary], runs: bool, path: &str) -> Result<(usize, Vocabulary), Mistake> {
-    let unknown = |why: String| Mistake::new(Cause::UnknownVocabulary, path, why);
+fn file(texts: &Files, there: &[Vocabulary], runs: bool, path: &str) -> Result<(usize, Vocabulary), Error> {
+    let unknown = |why: String| Error::new(Cause::UnknownVocabulary, path, why);
     let mut page = Vocabulary::new(&texts(path).map_err(unknown)?);
     let flaws = page.flaws();
     if page.name.is_empty() {
@@ -262,7 +262,7 @@ fn file(texts: &Files, there: &[Vocabulary], runs: bool, path: &str) -> Result<(
     match (code.next(), code.next()) {
         (Some(_), Some(_)) => {
             let why = format!("two modules have code for {}", page.called());
-            Err(Mistake::new(Cause::Clash, "", why))
+            Err(Error::new(Cause::Clash, "", why))
         }
         (Some(code), None) => {
             page.functions = there[code].functions.clone();
@@ -274,14 +274,14 @@ fn file(texts: &Files, there: &[Vocabulary], runs: bool, path: &str) -> Result<(
 }
 
 /// The number of a vocabulary that a module brings with its page.
-fn brought(there: &[Vocabulary], u: &Use) -> Result<usize, Mistake> {
+fn brought(there: &[Vocabulary], u: &Use) -> Result<usize, Error> {
     let mut same = (0..there.len())
         .filter(|i| there[*i].name == u.name && there[*i].version == u.version && !there[*i].text.is_empty());
     match (same.next(), same.next()) {
         (Some(number), None) => Ok(number),
         (Some(_), Some(_)) => {
             let why = format!("two modules bring the vocabulary {} {}", u.name, u.version);
-            Err(Mistake::new(Cause::Clash, "", why))
+            Err(Error::new(Cause::Clash, "", why))
         }
         (None, _) => {
             let word = if there.iter().any(|v| v.name == u.name && !v.text.is_empty()) {
@@ -293,14 +293,14 @@ fn brought(there: &[Vocabulary], u: &Use) -> Result<usize, Mistake> {
             for flaw in there.iter().filter(|v| v.name.is_empty()).flat_map(Vocabulary::flaws) {
                 why += &format!("; one that is there has no name: {flaw}");
             }
-            Err(Mistake::new(Cause::UnknownVocabulary, word, why))
+            Err(Error::new(Cause::UnknownVocabulary, word, why))
         }
     }
 }
 
 /// Reads the vocabularies on the list, each language by the name it is listed under.
 #[expect(clippy::type_complexity)]
-fn languages(all: &[&Vocabulary], list: &List) -> Result<(BTreeMap<String, Language>, Vec<usize>), Vec<Mistake>> {
+fn languages(all: &[&Vocabulary], list: &List) -> Result<(BTreeMap<String, Language>, Vec<usize>), Vec<Error>> {
     let listed: Vec<Listed> = list
         .listed
         .iter()
@@ -312,22 +312,22 @@ fn languages(all: &[&Vocabulary], list: &List) -> Result<(BTreeMap<String, Langu
         .collect();
     let languages = learn_all(&listed).map_err(|refused| {
         let why = refused.to_string();
-        let mistake = match refused {
-            Refused::UnknownKind(kind) => Mistake::new(Cause::UnknownKind, &kind, why),
-            Refused::Clash(_) => Mistake::new(Cause::Clash, "", why),
+        let error = match refused {
+            Refused::UnknownKind(kind) => Error::new(Cause::UnknownKind, &kind, why),
+            Refused::Clash(_) => Error::new(Cause::Clash, "", why),
         };
-        vec![mistake.on(list.heading)]
+        vec![error.on(list.heading)]
     })?;
     Ok((languages, listed.iter().map(|l| l.vocabulary).collect()))
 }
 
 /// Reads the lines under "Uses:" up to an empty one, and gives the line of "Uses:" too.
-fn uses<'a>(above: impl Iterator<Item = &'a str>) -> (usize, Vec<Use<'a>>, Vec<Mistake>) {
+fn uses<'a>(above: impl Iterator<Item = &'a str>) -> (usize, Vec<Use<'a>>, Vec<Error>) {
     let (mut heading, mut on) = (0, false);
-    let (mut list, mut mistakes) = (Vec::<Use>::new(), Vec::new());
+    let (mut list, mut errors) = (Vec::<Use>::new(), Vec::new());
     for (i, line) in above.map(str::trim).enumerate() {
         let line_number = i + 1;
-        let mut stray = |why: &str| mistakes.push(Mistake::new(Cause::StrayLine, "", why).on(line_number));
+        let mut stray = |why: &str| errors.push(Error::new(Cause::StrayLine, "", why).on(line_number));
         if let Some(rest) = line.strip_prefix("Uses:") {
             if heading > 0 || !rest.is_empty() {
                 stray("\"Uses:\" stands once, and alone on its line");
@@ -362,7 +362,7 @@ fn uses<'a>(above: impl Iterator<Item = &'a str>) -> (usize, Vec<Use<'a>>, Vec<M
             listed_as,
         });
     }
-    (heading, list, mistakes)
+    (heading, list, errors)
 }
 
 /// Whether a word is a version as Kubernetes writes its own: v0, v1alpha1, v1beta1, v1.
@@ -383,11 +383,11 @@ fn scenario<'a>(
     languages: &BTreeMap<String, Language>,
     scenario: &gherkin::Scenario,
     steps: impl Iterator<Item = &'a gherkin::Step>,
-    mistakes: &mut Vec<Mistake>,
+    errors: &mut Vec<Error>,
 ) -> Scenario {
-    let before = mistakes.len();
+    let before = errors.len();
     let mut names = Names::new();
-    // What a step with a mistake may have given: a later step that points at it isn't told.
+    // What a step with an error may have given: a later step that points at it isn't told.
     let mut unsure: Vec<&str> = Vec::new();
     let mut read = Vec::new();
     for s in steps {
@@ -399,7 +399,7 @@ fn scenario<'a>(
             }),
             Err(m) => {
                 if m.cause != Cause::UnknownName || !unsure.contains(&m.word.as_str()) {
-                    mistakes.push(Mistake {
+                    errors.push(Error {
                         line: s.line,
                         at: s.text.clone(),
                         ..m
@@ -413,8 +413,8 @@ fn scenario<'a>(
         }
     }
     let checks = read.iter().any(|s| !does_something(&s.node));
-    if !checks && mistakes.len() == before {
-        mistakes.push(Mistake::new(Cause::MissingCheck, "", "this scenario checks nothing").on(scenario.line));
+    if !checks && errors.len() == before {
+        errors.push(Error::new(Cause::MissingCheck, "", "this scenario checks nothing").on(scenario.line));
     }
     Scenario {
         tags: scenario.tags.clone(),
@@ -431,8 +431,8 @@ fn does_something(step: &Node) -> bool {
     matches!(step.form, Form::New | Form::Do)
 }
 
-fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut Names) -> Result<Node, Mistake> {
-    let unreadable = |why: String| Mistake::new(Cause::UnreadableBlock, "", why);
+fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut Names) -> Result<Node, Error> {
+    let unreadable = |why: String| Error::new(Cause::UnreadableBlock, "", why);
     let block = match &s.block {
         Some(text) => Some(value::parse(text)),
         None if !s.table.is_empty() => Some(list(&s.table)),
@@ -457,11 +457,11 @@ fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut N
     let (listed_as, text) = topic(&s.text).unwrap_or(("", &s.text));
     let Some(language) = languages.get(listed_as) else {
         let why = format!("no vocabulary is listed as {listed_as}");
-        return Err(Mistake::new(Cause::UnknownVocabulary, listed_as, why));
+        return Err(Error::new(Cause::UnknownVocabulary, listed_as, why));
     };
     let node = step::read(language, text, block.as_ref(), names)?;
     if s.keyword == Keyword::Then && does_something(&node) {
-        return Err(Mistake::new(
+        return Err(Error::new(
             Cause::StrayLine,
             "",
             "a step under Then checks something, and this one does something",
@@ -470,7 +470,7 @@ fn step(languages: &BTreeMap<String, Language>, s: &gherkin::Step, names: &mut N
     if !node.named.is_empty() {
         let word = format!("{MARK}{}", node.named);
         if node.named == RESULT || names.contains_key(&node.named) {
-            return Err(Mistake::new(
+            return Err(Error::new(
                 Cause::TakenName,
                 &word,
                 format!("the name {word} is given already"),

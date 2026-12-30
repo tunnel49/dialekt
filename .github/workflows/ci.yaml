@@ -1,6 +1,7 @@
 # ci: dialekt's own check on every pull request. It reads the pull request's own files only: no secrets,
 # and no token beyond reading the contents. The ruleset requires the job by its name, ci.
-# On main, the job release then gives the commit a version if what is shipped has changed. Only that job can write.
+# On main, the job release then gives the commit a version if a title asks for one and what is shipped has changed.
+# Only that job can write.
 name: ci
 on:
   pull_request:
@@ -13,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       # YAML files end in .yaml (tunnel49/loom docs/conventions.md).
@@ -75,7 +76,7 @@ jobs:
       queue: max
     steps:
       # All commits and tags, since they give the version. The token stays for pushing the two tags.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

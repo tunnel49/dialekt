@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use dialekt::{Data, Mistake, Module, Ready, Running, Vocabulary};
+use dialekt::{Data, Error, Module, Ready, Running, Vocabulary};
 use dialekt_http::Testbed;
 use serde_json::Value as Json;
 
@@ -20,7 +20,7 @@ pub struct Scenario {
 /// What comes next. A part is done again from its beginning until the caller has answered all its questions.
 enum At {
     Files,
-    /// The specification has no mistakes. These languages are the caller's.
+    /// The specification has no errors. These languages are the caller's.
     Begin(Ready, Vec<Vocabulary>),
     /// Each step is a part.
     Steps(Running),
@@ -33,7 +33,7 @@ pub enum End {
     Passed,
     /// With the line where it stopped.
     Stopped(usize, String),
-    Mistakes(Vec<Mistake>),
+    Errors(Vec<Error>),
 }
 
 impl Scenario {
@@ -98,7 +98,7 @@ impl Scenario {
                 .cloned()
                 .unwrap_or_else(|| Err(format!("{path} wasn't read")))
         };
-        let ready = Ready::read(&file, &brought, &self.feature).map_err(End::Mistakes)?;
+        let ready = Ready::read(&file, &brought, &self.feature).map_err(End::Errors)?;
         Ok(At::Begin(ready, languages))
     }
 }

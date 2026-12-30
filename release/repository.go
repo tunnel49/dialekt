@@ -14,9 +14,6 @@ import (
 // inPackage is where the Go package has the WebAssembly file. It is there only in a release.
 const inPackage = "go/dialekt.wasm"
 
-// numberFile has the major and minor of the next version. A pull request that adds or breaks something raises it.
-const numberFile = "release/version"
-
 // shipped is what a repository that uses dialekt gets: the Go package, with the WebAssembly file, and the Rust crates.
 // Their tests and texts make no version. The file doesn't show every change in the crates, so their source counts too.
 var shipped = []string{
@@ -33,21 +30,8 @@ type repository struct {
 	check func(from, version string, out io.Writer) error
 }
 
-// try makes a release of a version that nobody can mistake for a real one, and pushes nothing. It also refuses a number
-// that no release could have.
+// try makes a release of a version that nobody can mistake for a real one, and pushes nothing.
 func (r repository) try(file string) error {
-	// From the origin, since ci has no tags on a pull request.
-	refs, err := r.git("ls-remote", "--tags", "--refs", "origin")
-	if err != nil {
-		return err
-	}
-	var tags []string
-	for _, ref := range strings.Fields(refs) {
-		tags = append(tags, strings.TrimPrefix(ref, "refs/tags/"))
-	}
-	if _, err := r.next(latest(tags)); err != nil {
-		return err
-	}
 	commit, err := r.withFile(file, "v0.0.0-trial")
 	if err != nil {
 		return err
@@ -56,13 +40,57 @@ func (r repository) try(file string) error {
 	return err
 }
 
-// publish releases the commit, unless it is in a release already or ships nothing else than the last one.
-func (r repository) publish(file string) error {
-	tags, err := r.git("tag", "--list")
+// tell says what a pull request releases if it is merged with this title. The commit is the one that GitHub makes of
+// main and the pull request, with main as its first parent. The WebAssembly file isn't built for this, so a new version
+// of a package or of Rust is told as a maybe.
+func (r repository) tell(title string) error {
+	last, err := r.last()
 	if err != nil {
 		return err
 	}
-	last := latest(strings.Fields(tags))
+	titles, err := r.titles(last, "HEAD^1")
+	if err != nil {
+		return err
+	}
+	next, needed := last.next(append(titles, title))
+	own, err := r.changed("HEAD^1", "HEAD")
+	if err != nil {
+		return err
+	}
+	changed := own
+	if last != (version{}) {
+		if changed, err = r.changed(last.String(), "HEAD"); err != nil {
+			return err
+		}
+	}
+	says := "The merge releases " + next.String()
+	switch {
+	case !needed:
+		says = "The merge releases nothing."
+	case changed != "":
+		says += ", for good."
+	default:
+		says += " only if it changes the WebAssembly file, such as with a new version of a package. Else it releases nothing."
+	}
+	level := "notice"
+	if _, asks := last.next([]string{title}); !asks && own != "" {
+		level = "warning"
+		says += " This title asks for no version, but the pull request changes what is shipped: " +
+			strings.ReplaceAll(own, "\n", ", ") + ". If the repositories that use dialekt notice it, the title begins with fix or " +
+			"feat, or has a ! when it breaks something."
+	}
+	// GitHub shows such a line on the pull request.
+	fmt.Fprintf(r.out, "::%s title=Release::%s\n", level, says)
+	return nil
+}
+
+// publish releases the commit, unless it is in a release already, no title since the last one asks for a version, or it
+// ships nothing else than the last one.
+func (r repository) publish(file string) error {
+	last, err := r.last()
+	if err != nil {
+		return err
+	}
 	if last != (version{}) {
 		base, err := r.git("merge-base", "HEAD", last.String())
 		if err != nil {
@@ -77,25 +105,32 @@ func (r repository) publish(file string) error {
 			return nil
 		}
 	}
-	next, err := r.next(last)
+	titles, err := r.titles(last, "HEAD")
 	if err != nil {
 		return err
+	}
+	since := strings.Join(titles, "\n")
+	next, needed := last.next(titles)
+	if !needed {
+		fmt.Fprintf(r.out, "no title since %s asks for a version:\n%s\n", last, since)
+		return nil
 	}
 	commit, err := r.withFile(file, next.String())
 	if err != nil {
 		return err
 	}
 	if last != (version{}) {
-		changed, err := r.git(append([]string{"diff", "--name-only", "go/" + last.String(), commit, "--"}, shipped...)...)
+		changed, err := r.changed("go/"+last.String(), commit)
 		if err != nil {
 			return err
 		}
 		if changed == "" {
-			fmt.Fprintf(r.out, "nothing that is shipped has changed since %s, so there is no %s yet\n", last, next)
+			fmt.Fprintf(r.out, "nothing that is shipped has changed since %s, so there is no %s yet:\n%s\n", last, next, since)
 			return nil
 		}
 		fmt.Fprintf(r.out, "%s differs from %s in:\n%s\n", next, last, changed)
 	}
+	fmt.Fprintf(r.out, "%s is made up of:\n%s\n", next, since)
 	refs, err := r.prepare(commit, next.String())
 	if err != nil {
 		return err
@@ -108,13 +143,24 @@ func (r repository) publish(file string) error {
 	return nil
 }
 
-// next gives the version after this one, with the number that the commit has.
-func (r repository) next(last version) (version, error) {
-	number, err := r.git("show", "HEAD:"+numberFile)
-	if err != nil {
-		return last, err
+// last gives the newest version that this clone knows.
+func (r repository) last() (version, error) {
+	tags, err := r.git("tag", "--list")
+	return latest(strings.Fields(tags)), err
+}
+
+// titles gives those of the commits up to this one that the last version doesn't have.
+func (r repository) titles(last version, commit string) ([]string, error) {
+	if last != (version{}) {
+		commit = last.String() + ".." + commit
 	}
-	return last.next(number)
+	titles, err := r.git("log", "--format=%s", commit)
+	return strings.Split(titles, "\n"), err
+}
+
+// changed gives the files that are shipped and that differ between the two.
+func (r repository) changed(from, to string) (string, error) {
+	return r.git(append([]string{"diff", "--name-only", from, to, "--"}, shipped...)...)
 }
 
 // prepare checks the release from a copy, and gives what is to be pushed: the plain tag for the commit on main, and the

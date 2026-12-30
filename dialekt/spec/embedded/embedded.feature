@@ -3,7 +3,7 @@ Feature: embedded
 
   Rule: The caller learns which scenarios a feature has
     dialekt SHALL give the scenarios of a feature in their order, each with its name, its line and its tags. A feature
-    that can't be read gives its mistakes, each with its line.
+    that can't be read gives its errors, each with its line.
 
     @task_59
     Scenario: A feature with a rule and tags
@@ -13,9 +13,9 @@ Feature: embedded
 
     @task_59
     Scenario: A feature that can't be read
-      Given a feature with a mistake on its line 4
+      Given a feature with an error on its line 4
       When its scenarios are asked for
-      Then the answer is that mistake with its line, and no scenario
+      Then the answer is that error with its line, and no scenario
 
   Rule: dialekt hands its questions to the caller
     While it runs a scenario, dialekt SHALL stop at each question and continue from there with the answer. A question is
@@ -45,4 +45,4 @@ Feature: embedded
     Scenario: A file that isn't there
       Given the same scenario
       When the question for the language file is answered with an error
-      Then the result is a mistake on the line that names the file, with that error in its text
+      Then the result is an error in the specification, on the line that names the file, with the text of the answer in it

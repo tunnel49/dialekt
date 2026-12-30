@@ -10,3 +10,12 @@ publish.workspace = true
 dialekt.workspace = true
 dialekt-http.workspace = true
 
+[dev-dependencies]
+gherkin.workspace = true
+serde_json.workspace = true
+yaml_serde.workspace = true
+
+# It has a `main` of its own, where each scenario is a test.
+[[test]]
+name = "spec"
+harness = false

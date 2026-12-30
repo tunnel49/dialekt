@@ -8,3 +8,23 @@ permissions:
 jobs:
   pr-title:
     uses: tunnel49/loom/.github/workflows/pr-title.yaml@main
+  # Says on the pull request which version its title gives, since a release can't be taken back. It stops nothing.
+  what-it-releases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # All commits and tags, since they give the version.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: release/go.mod
+          cache: false
+      - name: What the merge releases
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: go run -C release . tell "$TITLE"

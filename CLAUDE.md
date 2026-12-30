@@ -11,7 +11,8 @@ The lines above are all that the factory's own agents get. What follows is for e
 - How dialekt works now: `docs/design.md`. A pull request that changes the design updates it. What is planned stays in
   its issue until it is built.
 - Choices and their reasons: `docs/decisions/README.md`. Read the list when you design a Change.
-- A merge to `main` that changes the Go package or a Rust crate is released at once, and that can't be taken back. The
-  title plays no part.
+- The title of a pull request gives the version, and a release can't be taken back. `feat`, `revert` or a `!` gives the
+  next minor, `fix` or `perf` the next patch, and anything else none. So a change that breaks something for the
+  repositories that use dialekt has a `!`, a refactoring too. The check `what-it-releases` says what a merge releases.
 - What the language lacks goes on its own backlog: https://github.com/tunnel49/loom/issues/284
 - Pull requests: https://github.com/tunnel49/loom/blob/main/docs/conventions.md

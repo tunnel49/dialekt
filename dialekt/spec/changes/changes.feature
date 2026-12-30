@@ -1,13 +1,15 @@
 Feature: changes
   Says how a Task shows what it changes in a specification, and how dialekt puts that change into the specification
-  before the work on the Task begins. The scenarios are written in dialekt.
+  before the work on the Task begins. The scenarios are written in dialekt. A specification in them is only a text, and
+  nothing in it runs.
 
   The change is written like the specification, with a mark in front of a rule or a scenario: `+` for a new one, `~` for
-  one that replaces the one with the same name, and `x` for one that goes away. The marks stand only in a change, and
-  never in a specification.
+  one that replaces the one with the same name, and `x` for one that goes away. A feature can have a mark too: `+` for
+  a whole new specification, and `~` for another top, which is all that stands above the first rule and the first
+  scenario. The marks stand only in a change, and never in a specification.
 
-  A specification that is changed gives a new text, or mistakes and no text. Each mistake says at which line of the
-  change it is, and one of these causes:
+  A change always gives the text of the specification afterwards and the errors in the change. With an error, the text
+  is the original one. Each error says at which line of the change it is, and one of these causes:
 
   - already there: something with a `+` is in the specification already.
   - not there: the specification doesn't have what is replaced, taken away or only named.
@@ -17,41 +19,7 @@ Feature: changes
 
   Uses:
     /dialekt/dsl/data.yaml
-    /dialekt/dsl/changes.yaml
-
-  Rule: The vocabulary of changes
-    The scenarios of this specification SHALL use one vocabulary beside the one for data. A specification in them is
-    only a text, and nothing in it runs. A change gives the new text, or the mistakes with the line that each of them is
-    at.
-
-    @task_29
-    Scenario: The vocabulary that these scenarios are written in
-      When the vocabulary "changes v0" is read -> $v
-      Then $v equals:
-        ```
-        language: changes
-        version: v0
-        about: What a Task changes in a specification.
-        values:
-          - name: changed
-            means: The new text, or why there is none.
-            fields: {text: str, mistakes: seq(any)}
-        kinds:
-          - name: specification
-            means: The text of a specification, which nobody runs here.
-            fields: {text: str}
-            calls: add_specification(text)
-        actions:
-          - sentence: the vocabulary <str> is read
-            gives: map(any)
-            means: Gives its page.
-            calls: read_page(str)
-          - sentence: <specification> is changed by
-            takes: change:str
-            gives: changed
-            means: The change is put into the specification.
-            calls: change(specification, change)
-        ```
+    /dialekt/dsl/dialekt.yaml
 
   Rule: A mark says what happens to a rule or a scenario
     A change SHALL be a feature with the name of the one it changes. In it, `+` adds a rule or a scenario, `~` replaces
@@ -61,9 +29,9 @@ Feature: changes
 
     @task_29
     Scenario: One of each
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           Feature: lamps
             Uses:
               lamps v0
@@ -85,7 +53,7 @@ Feature: changes
                 When $A is switched on
                 Then $B isn't lit
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -104,7 +72,7 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           Feature: lamps
@@ -128,12 +96,13 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
+      And $result.errors is empty
 
     @task_29
     Scenario: One rule goes away, and another gets a new text
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           Feature: lamps
 
             Rule: A lamp has a label
@@ -149,7 +118,7 @@ Feature: changes
                 Given a lamp with {price: 9} -> $A
                 Then $A.price equals 9
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -159,7 +128,7 @@ Feature: changes
 
             x Rule: A lamp has a price
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           Feature: lamps
@@ -171,6 +140,7 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
+      And $result.errors is empty
 
   @task_55
   Rule: What a change doesn't mention stays as it was
@@ -181,9 +151,9 @@ Feature: changes
 
     @task_29
     Scenario: Comments, spaces and another indentation
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           # Kept by the lighting team.
           Feature: lamps
 
@@ -201,7 +171,7 @@ Feature: changes
                       Given a lamp with {price: 9} -> $A
                       Then $A.price equals 9
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -214,7 +184,7 @@ Feature: changes
                   """
                 Then $result.label equals ""
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           # Kept by the lighting team.
@@ -242,12 +212,13 @@ Feature: changes
                       Given a lamp with {price: 9} -> $A
                       Then $A.price equals 9
         ```
+      And $result.errors is empty
 
     @task_55
     Scenario: A tag goes with its scenario
-      Given a specification: -> $S
+      Given this specification:
         ```
-        text: |
+        |
           Feature: lamps
 
             Scenario: a new lamp
@@ -260,7 +231,7 @@ Feature: changes
               And a lamp -> $B
               Then $B isn't lit
         ```
-      When $S is changed by: -> $new
+      When $result is changed by:
         ```
         |
           Feature: lamps
@@ -272,7 +243,7 @@ Feature: changes
 
             x Scenario: two lamps
         ```
-      Then $new.text equals:
+      Then $result.text equals:
         ```
         |
           Feature: lamps
@@ -282,17 +253,19 @@ Feature: changes
               Given a lamp with {watts: 40} -> $A
               Then $A isn't lit
         ```
+      And $result.errors is empty
 
   Rule: A change that doesn't fit changes nothing
-    A change SHALL give either a new text or mistakes, never both. Every mark that doesn't fit the specification is
-    told, and so is every line that a change can't hold. Only a rule or a scenario has a mark. What else stands above
-    the scenarios, such as the list of vocabularies, can be repeated from the specification, but not changed.
+    A change with an error in it SHALL leave the specification as it was, and nothing of the change is put in. Every
+    error is told: each mark that doesn't fit the specification, and each line that a change can't hold. A feature, a
+    rule or a scenario can have a mark, and nothing else can. What stands above the scenarios, such as the list of
+    vocabularies, can be repeated from the specification, but it changes only under a feature with a mark.
 
     @task_29
     Scenario: Marks that don't fit
-      Given a specification: -> $S
+      Given this specification: -> $original
         ```
-        text: |
+        |
           Feature: lamps
 
             Rule: A lamp has a label
@@ -311,7 +284,7 @@ Feature: changes
                 Given a lamp with {price: 9} -> $A
                 Then $A.price equals 9
         ```
-      When $S is changed by: -> $new
+      When $original is changed by:
         ```
         |
           Feature: lamps
@@ -336,24 +309,24 @@ Feature: changes
 
             Rule: A lamp has a room
         ```
-      Then $new equals:
+      Then $result.text equals $original
+      And $result.errors equals:
         ```
-        mistakes:
-          - {at: "Scenario: the label it was given", cause: no mark}
-          - {at: "+ Scenario: no label", cause: already there}
-          - {at: "~ Scenario: a long label", cause: not there}
-          - {at: "x Scenario: a short label", cause: not there}
-          - {at: "+ Scenario: two labels", cause: taken name}
-          - {at: "+ Rule: A lamp has a price", cause: already there}
-          - {at: "x Rule: A lamp has a colour", cause: not there}
-          - {at: "Rule: A lamp has a room", cause: not there}
+        - {at: "Scenario: the label it was given", cause: no mark}
+        - {at: "+ Scenario: no label", cause: already there}
+        - {at: "~ Scenario: a long label", cause: not there}
+        - {at: "x Scenario: a short label", cause: not there}
+        - {at: "+ Scenario: two labels", cause: taken name}
+        - {at: "+ Rule: A lamp has a price", cause: already there}
+        - {at: "x Rule: A lamp has a colour", cause: not there}
+        - {at: "Rule: A lamp has a room", cause: not there}
         ```
 
     @task_29
     Scenario: Lines that a change can't hold
-      Given a specification: -> $S
+      Given this specification: -> $original
         ```
-        text: |
+        |
           Feature: lamps
             Uses:
               lamps v0
@@ -364,7 +337,7 @@ Feature: changes
                 Given a lamp with {label: hall} -> $A
                 Then $A.label equals "hall"
         ```
-      When $S is changed by: -> $new
+      When $original is changed by:
         ```
         |
           Feature: lamps
@@ -378,7 +351,8 @@ Feature: changes
               x Scenario: the label it was given
                 Given a lamp with {label: hall} -> $A
         ```
-      Then $new.mistakes equals:
+      Then $result.text equals $original
+      And $result.errors equals:
         | at                                        | cause      |
         | "rooms v0"                                | not there  |
         | "The label is a text."                    | not there  |
@@ -386,22 +360,141 @@ Feature: changes
 
     @task_29
     Scenario: Another specification
-      Given a specification: -> $S
+      Given this specification: -> $original
         ```
-        text: |
+        |
           Feature: lamps
 
             Scenario: a new lamp
               Given a lamp -> $A
               Then $A isn't lit
         ```
-      When $S is changed by: -> $new
+      When $original is changed by:
         ```
         |
           Feature: rooms
 
             x Scenario: a new lamp
         ```
-      Then $new.mistakes equals:
+      Then $result.text equals $original
+      And $result.errors equals:
         | at               | cause     |
         | "Feature: rooms" | not there |
+
+  Rule: A change can bring a new specification
+    A feature with a `+` SHALL be a new specification, where there is none yet. All that stands under it is new, so no
+    rule and no scenario in it has a mark. The new text is what the change says, without the `+`.
+
+    @task_69
+    Scenario: A new specification
+      Given there is no specification yet
+      When $result is changed by:
+        ```
+        |
+          # Asked for by the caretakers.
+          + Feature: rooms
+            Uses:
+              rooms v0
+
+            Rule: A room is dark until it has a lamp
+
+              Scenario: an empty room
+                Given a room
+                Then $result isn't lit
+        ```
+      Then $result.text equals:
+        ```
+        |
+          # Asked for by the caretakers.
+          Feature: rooms
+            Uses:
+              rooms v0
+
+            Rule: A room is dark until it has a lamp
+
+              Scenario: an empty room
+                Given a room
+                Then $result isn't lit
+        ```
+      And $result.errors is empty
+
+    @task_69
+    Scenario: A new specification that is there already
+      Given this specification: -> $original
+        ```
+        |
+          Feature: rooms
+
+            Scenario: an empty room
+              Given a room
+              Then $result isn't lit
+        ```
+      When $original is changed by:
+        ```
+        |
+          + Feature: rooms
+
+            Scenario: another room
+              Given a room
+              Then $result isn't lit
+        ```
+      Then $result.text equals $original
+      And $result.errors equals:
+        | at                 | cause         |
+        | "+ Feature: rooms" | already there |
+
+    @task_69
+    Scenario: A mark in a new specification
+      Given there is no specification yet
+      When $result is changed by:
+        ```
+        |
+          + Feature: rooms
+
+            + Scenario: an empty room
+              Given a room
+              Then $result isn't lit
+        ```
+      Then $result.text equals ""
+      And $result.errors equals:
+        | at                          | cause      |
+        | "+ Scenario: an empty room" | stray line |
+
+  Rule: The top of a specification is replaced as a whole
+    A feature with a `~` SHALL replace all that stands above the first rule and the first scenario: what the
+    specification is about, its vocabularies and its background. Its rules and scenarios follow their own marks.
+
+    @task_91
+    Scenario: Another vocabulary
+      Given this specification:
+        ```
+        |
+          Feature: lamps
+            Uses:
+              lamps v0
+
+            Scenario: a new lamp
+              Given a lamp
+              Then $result isn't lit
+        ```
+      When $result is changed by:
+        ```
+        |
+          ~ Feature: lamps
+            Uses:
+              lamps v0
+              rooms v0
+        ```
+      Then $result.text equals:
+        ```
+        |
+          Feature: lamps
+            Uses:
+              lamps v0
+              rooms v0
+
+            Scenario: a new lamp
+              Given a lamp
+              Then $result isn't lit
+        ```
+      And $result.errors is empty

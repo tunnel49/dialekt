@@ -50,7 +50,8 @@ checks:
 `<first:lamp> is brighter than <second:lamp>`.
 
 A page can also have `values`: types of YAML's under a name of their own. A map says its `fields`, so a misspelled field,
-such as `$bill.totl`, is told before anything runs. A list says what is in it, as in `type: seq(bill)` or `seq(any)`:
+such as `$bill.totl`, is told before anything runs. A list says what is in it, as in `type: seq(bill)` or `seq(any)`, and
+so does a map whose names can be anything, as in `map(str)`:
 
 ```yaml
 values:
@@ -87,11 +88,12 @@ An arrow gives a name to what a step gives, and `$result` is always the latest r
 a thing or a value, and brackets to a place in a list, as in `$loans[0].thing`.
 
 A module brings vocabularies and answers for them, and `Code` above is one. `dialekt::run` takes the modules and the text of a
-specification, and gives the outcome of each scenario, or every mistake in the text. The vocabulary `data v0`, for
+specification, and gives the outcome of each scenario, or every error in the text. The vocabulary `data v0`, for
 comparing values, comes with dialekt. There is no program to start from the command line yet.
 
 What a Task changes in a specification is written like the specification, with marks: `+` for a new rule or scenario,
-`~` for one that replaces the one with the same name, and `x` for one that goes away.
+`~` for one that replaces the one with the same name, and `x` for one that goes away. A whole new specification has
+only a `+` in front of `Feature:`, and a `~` there replaces everything above the first rule and scenario.
 
 ```
 Feature: lamps
@@ -108,7 +110,7 @@ Feature: lamps
 doesn't fit. [The specification of changes](dialekt/spec/changes/changes.feature) says the rest.
 
 dialekt runs [its own specification](dialekt/spec/dialekt/README.md), which says all that the language can do. The test
-that does it is in `crates/dialekt/tests/spec/`. The code is a proof of concept, and will be written again from the
+that does it is in `crates/dialekt-command/tests/spec/`. The code is a proof of concept, and will be written again from the
 specification.
 
 A module can be written in any language. `dialekt_http::Testbed` asks a program on the same machine over HTTP, and that

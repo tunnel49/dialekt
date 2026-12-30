@@ -48,11 +48,11 @@ type Answer map[string]any
 // those with the tag @slow are skipped. begin is called for each scenario, so that nothing is left from another one.
 func Run(t *testing.T, begin func() Languages) {
 	t.Helper()
-	root, err := findRoot()
+	at, err := findLayout()
 	if err != nil {
 		t.Fatal(err)
 	}
-	features, err := findFeatures(root)
+	features, err := findFeatures(at.folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func Run(t *testing.T, begin func() Languages) {
 
 	var all []scenario
 	for _, file := range features {
-		found, err := m.scenarios(root, file)
+		found, err := m.scenarios(at.folder, file)
 		if err != nil {
 			t.Error(err)
 		}
@@ -81,7 +81,7 @@ func Run(t *testing.T, begin func() Languages) {
 			if testing.Short() && slices.Contains(s.Tags, "slow") {
 				t.Skip("it has the tag @slow")
 			}
-			if err := m.run(root, s, begin()); err != nil {
+			if err := m.run(at, s, begin()); err != nil {
 				t.Error(err)
 			}
 		})
@@ -98,7 +98,7 @@ type scenario struct {
 	Name string
 	Line int
 	Tags []string
-	// file is the path of the feature from the root, and text what is in it.
+	// file is the path of the feature from the folder with dialekt/spec, and text what is in it.
 	file, text string
 }
 
@@ -111,28 +111,59 @@ func (s scenario) test() string {
 	return tags + "/" + place + "/" + s.Name
 }
 
-// findRoot gives the nearest folder, from this one up, that has specifications.
-func findRoot() (string, error) {
+// layout says where a repository has what its specifications need.
+type layout struct {
+	// folder has dialekt/spec, and the paths in a specification begin at root.
+	folder, root string
+	// module is the folder of the Go module, or nothing.
+	module string
+}
+
+// findLayout looks from this folder upwards. The nearest folder with specifications counts, and the nearest git root. In a
+// copy without git, paths begin at the folder with the specifications.
+func findLayout() (layout, error) {
 	here, err := os.Getwd()
 	if err != nil {
-		return "", err
+		return layout{}, err
 	}
-	module := ""
-	for folder := here; ; folder = filepath.Dir(folder) {
-		if _, err := os.Stat(filepath.Join(folder, "go.mod")); err == nil && module == "" {
-			module = folder
-		}
-		if info, err := os.Stat(filepath.Join(folder, specifications)); err == nil && info.IsDir() {
-			if module != "" && module != folder && !uncached() {
-				return "", fmt.Errorf("%s in %s is outside the Go module in %s, and Go's cache would hide its changes: "+
-					"run go test with -count=1", specifications, folder, module)
-			}
-			return folder, nil
+	at := layout{
+		folder: above(here, specifications),
+		// In a worktree, .git is a file.
+		root:   above(here, ".git"),
+		module: above(here, "go.mod"),
+	}
+	if at.folder == "" {
+		return at, fmt.Errorf("there is no folder %s in %s or above it", specifications, here)
+	}
+	if at.root == "" {
+		at.root = at.folder
+	}
+	return at, at.follows(filepath.Join(at.folder, specifications))
+}
+
+// above gives the nearest folder, from this one up, that has this in it, or nothing.
+func above(folder, name string) string {
+	for {
+		if _, err := os.Stat(filepath.Join(folder, name)); err == nil {
+			return folder
 		}
 		if folder == filepath.Dir(folder) {
-			return "", fmt.Errorf("there is no folder %s in %s or above it", specifications, here)
+			return ""
 		}
+		folder = filepath.Dir(folder)
 	}
+}
+
+// follows refuses a path outside the Go module, unless Go's cache is off: Go wouldn't notice a change there.
+func (at layout) follows(path string) error {
+	if at.module == "" || uncached() {
+		return nil
+	}
+	if inside, err := filepath.Rel(at.module, path); err == nil && filepath.IsLocal(inside) {
+		return nil
+	}
+	return fmt.Errorf("%s is outside the Go module in %s, and Go's cache would hide its changes: "+
+		"run go test with -count=1", path, at.module)
 }
 
 // uncached says whether -count was given, with which Go never uses its cache.
@@ -142,16 +173,16 @@ func uncached() bool {
 	return given
 }
 
-// findFeatures gives the paths of all features from the root, in order. Go's cache notices each folder that is read
+// findFeatures gives the paths of all features from this folder, in order. Go's cache notices each folder that is read
 // here, so a new feature runs the tests again.
-func findFeatures(root string) ([]string, error) {
+func findFeatures(folder string) ([]string, error) {
 	var all []string
-	below := filepath.Join(root, specifications)
+	below := filepath.Join(folder, specifications)
 	err := filepath.WalkDir(below, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || filepath.Ext(path) != ".feature" {
 			return err
 		}
-		file, err := filepath.Rel(root, path)
+		file, err := filepath.Rel(folder, path)
 		all = append(all, filepath.ToSlash(file))
 		return err
 	})
@@ -163,11 +194,11 @@ func findFeatures(root string) ([]string, error) {
 
 // read gives the text of a file below the root, and never of one outside it.
 func read(root, file string) (string, error) {
-	folder, err := os.OpenRoot(root)
+	below, err := os.OpenRoot(root)
 	if err != nil {
 		return "", err
 	}
-	defer folder.Close()
-	text, err := folder.ReadFile(strings.TrimPrefix(file, "/"))
+	defer below.Close()
+	text, err := below.ReadFile(strings.TrimPrefix(file, "/"))
 	return string(text), err
 }

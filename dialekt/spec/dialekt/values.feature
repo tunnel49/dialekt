@@ -89,7 +89,7 @@ Feature: values
               ```
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                | word   | cause      |
         |-----------------------------------|--------|------------|
         | 'a lamp with {watts: "40"} -> $B' | "40"   | wrong kind |
@@ -234,7 +234,7 @@ Feature: values
       Given a specification: -> $S
         """
         scenarios: |
-          Scenario: a YAML mistake, and two documents
+          Scenario: a YAML error, and two documents
             Given a lamp -> $A
             Then $A.label equals:
               ```
@@ -271,7 +271,7 @@ Feature: values
             Then $C.label equals:
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word | cause            |
         |--------------------|------|------------------|
         | "$A.label equals:" |      | unreadable block |
@@ -327,7 +327,7 @@ Feature: values
                 ```
         """
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at              | word | cause        |
         |-----------------|------|--------------|
         | $A shows "Open" | Open | unknown word |
@@ -380,7 +380,7 @@ Feature: values
           Background:
             Given a lamp -> $A
 
-          Scenario: a YAML mistake
+          Scenario: a YAML error
             Then $A.timer equals:
               | start |
               |-------|
@@ -399,7 +399,7 @@ Feature: values
               | at dusk #2 |
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                 | word | cause            |
         |--------------------|------|------------------|
         | "$A.timer equals:" |      | unreadable block |
@@ -489,7 +489,7 @@ Feature: values
             Then 1 equals 1
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                                     | word   | cause            |
         |----------------------------------------|--------|------------------|
         | "a lamp with {colour: red}"            | colour | unknown word     |
@@ -559,7 +559,7 @@ Feature: values
             And $A.label is empty
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at                | word     | cause      |
         |-------------------|----------|------------|
         | $A is empty       | $A       | wrong kind |
@@ -599,7 +599,7 @@ Feature: values
               Then $B is empty
         ```
       When $S is read
-      Then $S.mistakes equals:
+      Then $S.errors equals:
         | at      | word | cause |
         |---------|------|-------|
         | "Uses:" |      | clash |

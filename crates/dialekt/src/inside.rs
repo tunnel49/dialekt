@@ -23,7 +23,10 @@ pub enum Inside {
     /// The page doesn't say.
     Unknown,
     Fields(BTreeMap<String, Shape>),
+    /// Every item of a list is this.
     Items(Box<Shape>),
+    /// Every value of a map is this, whatever its name.
+    Values(Box<Shape>),
 }
 
 /// Why a value doesn't fit: the cause, the word and the reason.
@@ -42,6 +45,7 @@ impl Shape {
     pub fn at(&self, part: &str) -> Result<Option<&Shape>, String> {
         match &self.inside {
             Inside::Items(item) if part.starts_with('[') => Ok(Some(item)),
+            Inside::Values(item) if !part.starts_with('[') => Ok(Some(item)),
             Inside::Fields(fields) if fields.contains_key(part) => Ok(fields.get(part)),
             Inside::Unknown if self.kind == if part.starts_with('[') { "seq" } else { "map" } => Ok(None),
             _ => Err(format!("{} {} has no {part}", article(&self.name), self.name)),
@@ -62,6 +66,10 @@ impl Shape {
             (Inside::Items(item), Value::Sequence(all)) => {
                 (all.iter().enumerate()).try_for_each(|(i, v)| item.check(v, &format!("{place}[{i}]")))
             }
+            (Inside::Values(item), Value::Mapping(all)) => all.iter().try_for_each(|(name, v)| {
+                let dot = if place.is_empty() { "" } else { "." };
+                item.check(v, &format!("{place}{dot}{}", shown(name)))
+            }),
             (Inside::Fields(fields), Value::Mapping(all)) => all.iter().try_for_each(|(name, value)| {
                 let name = shown(name);
                 let Some(field) = fields.get(&name) else {
