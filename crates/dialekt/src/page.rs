@@ -365,25 +365,21 @@ impl Page {
                 plain(written)
             }
             Some((kind @ ("seq" | "map"), Some("any"))) => plain(kind),
-            Some(("seq", Some(item))) => {
+            Some((kind @ ("seq" | "map"), Some(item))) => {
                 if item.contains('(') {
-                    let why = "a list or a map in a list gets a name of its own";
+                    let why = "a list or a map in another one gets a name of its own";
                     self.flaw(at, item, Wrong::UnknownType, why);
-                    return plain("seq");
+                    return plain(kind);
                 }
                 let shape = self.shape(at, item).filter(|_| item != "value");
                 if shape.is_none() {
                     self.no_value(at, item);
                 }
+                let all = if kind == "seq" { Inside::Items } else { Inside::Values };
                 Some(Shape {
-                    inside: shape.map_or(Inside::Unknown, |s| Inside::Items(Box::new(s))),
-                    ..Shape::plain(written, "seq")
+                    inside: shape.map_or(Inside::Unknown, |s| all(Box::new(s))),
+                    ..Shape::plain(written, kind)
                 })
-            }
-            Some(("map", Some(_))) => {
-                let why = "a map is map(any), or a value with fields";
-                self.flaw(at, written, Wrong::UnknownType, why);
-                plain("map")
             }
             _ => None,
         }

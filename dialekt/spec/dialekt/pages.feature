@@ -584,10 +584,12 @@ Feature: pages
         | bill | type    | missing         |
 
   Rule: A type says what is in a list
-    Wherever a type stands on a page, a list SHALL say what is in it: `seq(int)` for one of YAML's types, `seq(line)`
-    for a value that stands further up, or `seq(any)`. A map is `map(any)`, or a value with `fields`. A list or a map in
-    a list gets a name of its own under `values`. A place for a `seq(any)` takes every list. An item of another type is
-    told like a misspelled field: before anything runs where it is written, and in the run where a step gives it.
+    Wherever a type stands on a page, a list or a map SHALL say what is in it: `seq(int)` or `map(int)` for one of
+    YAML's types, `seq(line)` or `map(line)` for a value that stands further up, or `seq(any)` or `map(any)`. A map whose
+    names are known in advance is a value with `fields` instead. A list or a map in another one gets a name of its own
+    under `values`. A place for a `seq(any)` takes every list, and one for a `map(any)` every map. An item or a value of
+    another type is told like a misspelled field: before anything runs where it is written, and in the run where a step
+    gives it.
 
     # From OpenSpec: dialekt / Lists of texts, of a value and of anything
     @task_38
@@ -646,15 +648,16 @@ Feature: pages
         | '$result[0].color equals "white"' | "$result[0].color" | wrong kind |
 
     # From OpenSpec: dialekt / Types with a flaw
-    @task_38
+    @task_97
     Scenario: Types with a flaw
       When each page is read: -> $flaws
         | entries                                                                                 |
         |-----------------------------------------------------------------------------------------|
         | '{values: [{name: names, means: x, type: seq}]}'                                        |
         | '{values: [{name: spot, means: x, type: map}]}'                                         |
-        | '{values: [{name: spot, means: x, type: map(str)}]}'                                    |
+        | '{values: [{name: spots, means: x, type: map(spot)}]}'                                  |
         | '{values: [{name: rows, means: x, type: seq(seq(int))}]}'                               |
+        | '{values: [{name: rooms, means: x, type: map(seq(str))}]}'                              |
         | '{kinds: [{name: lamp, means: x}], values: [{name: lamps, means: x, type: seq(lamp)}]}' |
         | '{checks: [{sentence: <seq(any)> is long, means: x, calls: is_long(list)}]}'            |
       Then $flaws equals:
@@ -662,7 +665,61 @@ Feature: pages
         |--------------------|----------|-----------------|
         | names              | seq      | unknown type    |
         | spot               | map      | unknown type    |
-        | spot               | map(str) | unknown type    |
+        | spots              | spot     | unknown type    |
         | rows               | seq(int) | unknown type    |
+        | rooms              | seq(str) | unknown type    |
         | lamps              | lamp     | unknown type    |
         | <seq(any)> is long | seq(any) | unreadable name |
+
+    @task_97
+    Scenario: A map of texts
+      Given a vocabulary: -> $V
+        ```
+        text: |
+          language: labels
+          version: v0
+          about: The labels on the doors of rooms.
+          actions:
+            - sentence: these labels
+              takes: labels:map(str)
+              gives: map(str)
+              means: Gives the text on the label of each room, by the name of the room.
+              calls: same(labels)
+        ```
+      And a specification: -> $S
+        """
+        text: |
+          Feature: labels
+            Uses:
+              data v0
+              labels v0
+
+            Scenario: every label is a text
+              Given these labels:
+                ```
+                hall: Hall
+                attic: Under the roof
+                ```
+              Then $result.attic equals "Under the roof"
+
+            Scenario: a label that is a number
+              Given these labels:
+                ```
+                hall: Hall
+                attic: 40
+                ```
+              Then $result.hall equals "Hall"
+
+            Scenario: a text has no colour
+              Given these labels:
+                ```
+                hall: Hall
+                ```
+              Then $result.hall.colour equals "white"
+        """
+      When $S is read
+      Then $S.errors equals:
+        | at                                   | word                  | cause      |
+        |--------------------------------------|-----------------------|------------|
+        | "these labels:"                      | "40"                  | wrong kind |
+        | '$result.hall.colour equals "white"' | "$result.hall.colour" | wrong kind |
