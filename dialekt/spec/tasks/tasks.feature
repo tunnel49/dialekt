@@ -6,7 +6,7 @@ Feature: tasks
   [changes](../changes/changes.feature), or one of these:
 
   - no file: a block has no path above it, the path isn't one below `dialekt/`, or the change is empty.
-  - stray text: a line is neither the path of a file nor part of the block below it.
+  - stray text: a row is neither the path of a file nor part of the block below it.
 
   Uses:
     /dialekt/dsl/data.yaml
