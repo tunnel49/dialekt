@@ -10,8 +10,8 @@ that led to it. Its README says what the area is about.
 - [go](go/README.md): the package for Go
 - [gherkin](gherkin/README.md): reading Gherkin
 
-The languages that the features are written in are in the folder [dsl](../dsl), beside this one. An area can use
-several of them, and a language can be used in several areas, and in other repositories.
+The features are written in two languages, which are in the folder [dsl](../dsl), beside this one: `dialekt` has the
+words for all that dialekt does, and `data` compares values, for any repository that uses dialekt.
 
 A long text can stand in a file in [snippets](../snippets), in a folder for its area and one for its scenario.
 

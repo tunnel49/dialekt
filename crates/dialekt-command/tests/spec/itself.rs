@@ -1,5 +1,6 @@
-//! The code behind the words of `dialekt v0`, which the features in dialekt/spec/dialekt are written in.
-//! What dialekt can't notice about itself is in outside.rs.
+//! The code behind the words of `dialekt v0`, which all specifications here are written in. This file has those about
+//! specifications and vocabularies, and the other files beside it have the rest. What dialekt can't notice about itself
+//! is in the tests of the crate `dialekt`.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -10,58 +11,65 @@ use dialekt::{
 };
 use yaml_serde::{Mapping, Value};
 
+use crate::changes::changes;
+use crate::features::features;
 use crate::lamps::lamps;
+use crate::tasks::tasks;
+use crate::testbeds::{Beds, testbeds};
 
 const PAGE: &str = include_str!("../../../../dialekt/dsl/dialekt.yaml");
 
-/// The functions that `dialekt v0` calls: about specifications, vocabularies, errors and results.
+/// All the functions that `dialekt v0` calls.
 pub fn itself() -> Code<Desk> {
-    Code::new(PAGE, Desk::default)
-        .introduces("add_vocabulary", |desk, args| {
-            desk.add(&["text", "entries", "functions", "flaws"], args)
-        })
-        .reads("read_vocabulary", Desk::read_vocabulary)
-        .introduces("add_specification", |desk, args| {
-            desk.add(
-                &[
-                    "text",
-                    "scenarios",
-                    "openspec_text",
-                    "errors",
-                    "results",
-                    "shown_values",
-                    "lines",
-                ],
-                args,
-            )
-        })
-        .reads("read_specification", Desk::read_specification)
-        .gives("read_page", |_, args| read_page(args))
-        .gives("read_pages", |_, args| read_pages(args))
-        .acts("check", |desk, args| desk.open(&args[0], false, None))
-        .acts("run", |desk, args| desk.open(&args[0], true, None))
-        .introduces("add_folder", Desk::add_folder)
-        .acts("check_in", |desk, args| desk.open(&args[0], false, Some(&args[1])))
-        .acts("run_in", |desk, args| desk.open(&args[0], true, Some(&args[1])))
-        .gives("find_root", |desk, args| {
-            let folder = desk.folder(&args[1])?;
-            folder.root_from(None, args[0].text()?)
-        })
-        .gives("give_root", |desk, args| {
-            let folder = desk.folder(&args[2])?;
-            folder.root_from(Some(args[0].text()?), args[1].text()?)
-        })
-        .checks("check_sound", |desk, args| {
-            Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok() == args[1].so()?)
-        })
-        .checks("check_refused", |desk, args| {
-            Ok(desk.paper(&args[0])?.errors()?.is_empty() != args[1].so()?)
-        })
-        .checks("check_passing", |desk, args| {
-            let outcomes = desk.paper(&args[0])?.outcomes()?;
-            Ok(outcomes.iter().all(|o| o.stopped.is_none()) == args[1].so()?)
-        })
-        .checks("runs_steps", Desk::runs_steps)
+    testbeds(tasks(changes(features(specifications(Code::new(PAGE, Desk::default))))))
+}
+
+fn specifications(code: Code<Desk>) -> Code<Desk> {
+    code.introduces("add_vocabulary", |desk, args| {
+        desk.add(&["text", "entries", "functions", "flaws"], args)
+    })
+    .reads("read_vocabulary", Desk::read_vocabulary)
+    .introduces("add_specification", |desk, args| {
+        desk.add(
+            &[
+                "text",
+                "scenarios",
+                "openspec_text",
+                "errors",
+                "results",
+                "shown_values",
+                "lines",
+            ],
+            args,
+        )
+    })
+    .reads("read_specification", Desk::read_specification)
+    .gives("read_page", |_, args| read_page(args))
+    .gives("read_pages", |_, args| read_pages(args))
+    .acts("check", |desk, args| desk.open(&args[0], false, None))
+    .acts("run", |desk, args| desk.open(&args[0], true, None))
+    .introduces("add_folder", Desk::add_folder)
+    .acts("check_in", |desk, args| desk.open(&args[0], false, Some(&args[1])))
+    .acts("run_in", |desk, args| desk.open(&args[0], true, Some(&args[1])))
+    .gives("find_root", |desk, args| {
+        let folder = desk.folder(&args[1])?;
+        folder.root_from(None, args[0].text()?)
+    })
+    .gives("give_root", |desk, args| {
+        let folder = desk.folder(&args[2])?;
+        folder.root_from(Some(args[0].text()?), args[1].text()?)
+    })
+    .checks("check_sound", |desk, args| {
+        Ok(desk.paper(&args[0])?.vocabulary()?.check().is_ok() == args[1].so()?)
+    })
+    .checks("check_refused", |desk, args| {
+        Ok(desk.paper(&args[0])?.errors()?.is_empty() != args[1].so()?)
+    })
+    .checks("check_passing", |desk, args| {
+        let outcomes = desk.paper(&args[0])?.outcomes()?;
+        Ok(outcomes.iter().all(|o| o.stopped.is_none()) == args[1].so()?)
+    })
+    .checks("runs_steps", Desk::runs_steps)
 }
 
 /// Above the scenarios of a specification that is given only by them.
@@ -119,9 +127,13 @@ impl Drop for Folder {
     }
 }
 
-/// Papers and folders are known by their numbers.
+/// What a scenario has introduced. Everything is known by its number.
 #[derive(Default)]
-pub struct Desk(Vec<Paper>, Vec<Folder>);
+pub struct Desk {
+    papers: Vec<Paper>,
+    folders: Vec<Folder>,
+    pub beds: Beds,
+}
 
 impl Desk {
     fn add(&mut self, fields: &[&'static str], args: &[Part]) -> Result<String, String> {
@@ -133,11 +145,11 @@ impl Desk {
                 _ => return Err(format!("{field} can't be given")),
             }
         }
-        self.0.push(Paper {
+        self.papers.push(Paper {
             given,
             ..Default::default()
         });
-        Ok((self.0.len() - 1).to_string())
+        Ok((self.papers.len() - 1).to_string())
     }
 
     fn add_folder(&mut self, args: &[Part]) -> Result<String, String> {
@@ -171,25 +183,25 @@ impl Desk {
                 }
             }
         }
-        self.1.push(all);
-        Ok((self.1.len() - 1).to_string())
+        self.folders.push(all);
+        Ok((self.folders.len() - 1).to_string())
     }
 
     fn folder(&self, thing: &Part) -> Result<&Folder, String> {
         let at = thing.text()?.parse::<usize>().ok();
-        at.and_then(|i| self.1.get(i))
+        at.and_then(|i| self.folders.get(i))
             .ok_or("there is no such folder".to_string())
     }
 
     fn paper(&mut self, thing: &Part) -> Result<&mut Paper, String> {
         let at = thing.text()?.parse::<usize>().ok();
-        at.and_then(|i| self.0.get_mut(i))
+        at.and_then(|i| self.papers.get_mut(i))
             .ok_or("there is no such thing".to_string())
     }
 
     /// Those with a name of their own, which stands on a whole page.
     fn introduced(&self) -> Introduced {
-        let pages = self.0.iter().filter_map(|p| p.vocabulary().ok());
+        let pages = self.papers.iter().filter_map(|p| p.vocabulary().ok());
         Introduced(pages.filter(|v| v.name != NAMELESS).collect())
     }
 

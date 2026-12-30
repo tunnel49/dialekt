@@ -81,8 +81,9 @@ dialekt itself gives no tag a meaning.
 
 `cargo test --test spec` runs dialekt's own specifications, each scenario as a test. The ordinary tests are apart from
 them. `task_55` behind the command runs one Task's scenarios, and a Task that no scenario names is an error, so that a
-run of nothing never passes. A feature that no test would run is an error too. The scenarios of `embedded` and `go` are
-prose with ordinary tests, until a language has their sentences.
+run of nothing never passes. A feature that no test would run is an error too. The test is in `crates/dialekt-command`,
+since that crate has all the others below it and the language `dialekt` is about all of them. The scenarios of
+`embedded` and `go` are prose with ordinary tests, until a language has their sentences.
 
 ## Changing a specification
 

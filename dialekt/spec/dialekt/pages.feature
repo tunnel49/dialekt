@@ -133,7 +133,9 @@ Feature: pages
         ```
 
     # From OpenSpec: dialekt / The vocabulary that these scenarios are written in
-    @task_99
+    # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
+    # From OpenSpec: dialekt-http / The vocabulary that these scenarios are written in
+    @task_109
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "dialekt v0" is read -> $v
       Then $v equals:
@@ -141,14 +143,14 @@ Feature: pages
         |
           language: dialekt
           version: v0
-          about: The language itself, and what it makes of a specification.
+          about: What dialekt does with specifications, with changes to them, and with programs in other languages.
           values:
             - name: root
               means: The folder where paths begin, or the reason why there is none.
               fields: {path: str, reason: str}
             - name: error
-              means: The step or the line of the specification that is wrong, the word where it went wrong, and the cause.
-              fields: {at: str, word: str, cause: str}
+              means: The step or the line that is wrong, by its text or its number, the word where it went wrong, and the cause.
+              fields: {at: str, line: int, word: str, cause: str}
             - name: result
               means: What came of a scenario, and the step where it stopped if it didn't pass.
               fields: {scenario: str, result: str, at: str}
@@ -161,6 +163,49 @@ Feature: pages
             - name: page
               means: A language file, of which only the entries are given.
               fields: {entries: str}
+            - name: outcome
+              means: What a change makes of a specification or of files, and its errors. With an error, both are as they were.
+              fields: {text: str, files: map(str), errors: seq(error)}
+            - name: scenario
+              means: The line of its heading, the number of its rule if it stands in one, its name and its tags.
+              fields: {line: int, rule: int, name: str, tags: seq(str)}
+            - name: step
+              means: Its line, the name of its scenario or "background", its keyword and its text.
+              fields: {line: int, of: str, keyword: str, text: str}
+            - name: row
+              means: The cells of one row, from the left.
+              type: seq(str)
+            - name: table
+              means: Its rows from the top.
+              type: seq(row)
+            - name: lines
+              means: The numbers of lines.
+              type: seq(int)
+            - name: reading
+              means: What the parser finds in a feature, line by line, or the lines that it can't read.
+              fields:
+                first: int
+                scenarios: seq(scenario)
+                steps: seq(step)
+                blocks: seq(str)
+                tables: seq(table)
+                wrong_lines: lines
+                errors: seq(error)
+            - name: compared
+              means: The files that are read as Cucumber reads them, those that are refused, and those that are read in another way.
+              fields: {same: seq(str), refused: seq(str), different: seq(str)}
+            - name: names
+              means: The functions of a vocabulary, by their names.
+              type: seq(str)
+            - name: call
+              means: What was asked, with which body, and what was answered. What is in the last two differs from call to call.
+              fields: {asked: str, body: map(any), answer: map(any)}
+            - name: difference
+              means: A function that only one side has, the page or the testbed, and its vocabulary.
+              fields: {vocabulary: str, function: str, only_in: str}
+            - name: reply
+              means: The step that gets it, its status and its text.
+              fields: {to: str, status: int, text: str}
             - name: is
               means: Whether it is so.
               choice: {is: true, isn't: false}
@@ -189,6 +234,11 @@ Feature: pages
               means: Files and links by their paths, in a folder of their own.
               fields: {files: map(str), links: map(str), root: str}
               calls: add_folder(files, links, root)
+            - name: testbed
+              means: A program that answers for the words of its vocabularies.
+              fields: {words: map(names), calls: seq(call), results: seq(result), differences: seq(difference)}
+              calls: add_testbed(words, calls, results, differences)
+              reads: read_testbed(testbed, field)
           actions:
             - sentence: the vocabulary <str> is read
               gives: str
@@ -219,6 +269,57 @@ Feature: pages
               gives: root
               means: Somebody has given that root, and dialekt starts at this path.
               calls: give_root(given, str, folder)
+            - sentence: this specification
+              takes: str
+              gives: str
+              means: Gives the text as it stands there.
+              calls: same(str)
+            - sentence: there is no specification yet
+              gives: str
+              means: Gives an empty text.
+              calls: no_text()
+            - sentence: <specification:str> is changed by
+              takes: change:str
+              gives: outcome
+              means: The change is put into the specification, unless there is an error in it.
+              calls: change(specification, change)
+            - sentence: a repository with these files
+              takes: files:map(str)
+              gives: map(str)
+              means: Gives the texts of the files by their paths.
+              calls: same(files)
+            - sentence: an empty repository
+              gives: map(str)
+              means: Gives no files.
+              calls: no_files()
+            - sentence: the change of Task <int> is put into <files:map(str)>
+              takes: change:str
+              gives: outcome
+              means: The command runs in a folder with these files, and gets the Task's number and the text of its artifact `Change`.
+              calls: put(int, files, change)
+            - sentence: this text is read
+              takes: str
+              gives: reading
+              means: The parser reads it as a feature.
+              calls: read_text(str)
+            - sentence: each of these texts is read
+              takes: texts:map(str)
+              gives: map(lines)
+              means: Gives the lines that can't be read, for each text under its name.
+              calls: read_each(texts)
+            - sentence: every file in <str> is read
+              gives: compared
+              means: Each is compared with what Cucumber makes of it, which stands in the file beside it.
+              calls: read_files(str)
+            - sentence: <testbed> answers for
+              takes: str
+              means: The specification runs, and the testbed answers.
+              calls: answer_for(testbed, str)
+            - sentence: each reply is tried
+              takes: replies:seq(reply)
+              gives: seq(str)
+              means: Gives what came of a step that got this reply.
+              calls: try_replies(replies)
           checks:
             - sentence: <vocabulary> <is> sound
               means: dialekt can use it.
@@ -232,6 +333,9 @@ Feature: pages
             - sentence: <specification> runs <int> steps
               means: So many steps were run in all.
               calls: runs_steps(specification, int)
+            - sentence: line <int> of <reading> is refused because of <str>
+              means: The error on that line has these words in it.
+              calls: mentions(int, reading, str)
         ```
 
   Rule: A page explains everything on it

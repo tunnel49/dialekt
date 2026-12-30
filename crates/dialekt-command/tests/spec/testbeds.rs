@@ -1,4 +1,4 @@
-//! The code behind the words of `testbeds v0`, which dialekt/spec/testbeds/testbeds.feature is written in, with a testbed for lamps and rooms that listens for real.
+//! The code behind the words about testbeds, with a testbed for lamps and rooms that listens for real.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -10,9 +10,8 @@ use dialekt_http::{Refused, Testbed};
 use serde_json::{Value as Json, json};
 use yaml_serde::Value;
 
+use crate::itself::Desk;
 use crate::lamps::lamps;
-
-const PAGE: &str = include_str!("../../../../dialekt/dsl/testbeds.yaml");
 
 const USES: &str = "Feature: x\n  Uses:\n    data v0\n    lamps v0\n    rooms v0\n\n  Scenario: x\n";
 
@@ -176,23 +175,17 @@ fn answers_for(server: Server, text: &str) -> Ran {
     }
 }
 
-// ---- The vocabulary of testbeds
+// ---- The words
 
 struct Ran {
     calls: Vec<Json>,
     outcomes: Result<Vec<Outcome>, Refused>,
 }
 
-/// The functions that `testbeds v0` calls.
-pub fn testbeds() -> Code<Beds> {
-    Code::new(PAGE, Beds::default)
-        .introduces("add_testbed", Beds::add)
-        .reads("read_testbed", Beds::read)
-        .gives("read_page", |_, args| match texts(args)? {
-            ["testbeds v0"] => Ok(Part::Value(PAGE.trim_end().into())),
-            other => Err(format!("{other:?} isn't there")),
-        })
-        .acts("answer_for", Beds::answer_for)
+pub fn testbeds(code: Code<Desk>) -> Code<Desk> {
+    code.introduces("add_testbed", |desk, args| desk.beds.add(args))
+        .reads("read_testbed", |desk, args| desk.beds.read(args))
+        .acts("answer_for", |desk, args| desk.beds.answer_for(args))
         .gives("try_replies", |_, args| match args {
             [Part::Value(Value::Sequence(replies))] => {
                 Ok(Part::Value(replies.iter().map(tried).collect::<Vec<_>>().into()))
