@@ -11,7 +11,6 @@ Feature: gherkin
     each rule can have one background, above the scenarios. Free text can stand under a feature or a rule, and is left
     to the caller. Every scenario and step has its line and its text. Empty lines and comments mean nothing.
 
-    # From OpenSpec: gherkin / A feature with a background and a rule
     @task_2
     Scenario: A feature with a background and a rule
       When this text is read: -> $f
@@ -55,7 +54,6 @@ Feature: gherkin
     A step SHALL begin with Given, When, Then, And or But. "And" and "But" stand for the keyword of the step above in
     the same scenario or background. The first step there counts as Given if it begins with one of those two.
 
-    # From OpenSpec: gherkin / What And and But stand for
     @task_2
     Scenario: What And and But stand for
       When this text is read: -> $f
@@ -89,7 +87,6 @@ Feature: gherkin
     around a cell go, and in it `\|` is a bar, `\n` a new line and `\\` a backslash. All rows of a table have as many
     cells as its first.
 
-    # From OpenSpec: gherkin / A block keeps its own spaces
     @task_2
     Scenario: A block keeps its own spaces
       When this text is read: -> $f
@@ -107,7 +104,6 @@ Feature: gherkin
         ```
       Then $f.blocks[0] equals "Open\n  from nine\n\n# to five"
 
-    # From OpenSpec: gherkin / What a cell can hold
     @task_2
     Scenario: What a cell can hold
       When this text is read: -> $f
@@ -128,7 +124,6 @@ Feature: gherkin
     every line that isn't what belongs in its place, with the line's number and the reason. It stops only at a block
     that doesn't end, and where something else stands before the feature, since nothing after that can be told apart.
 
-    # From OpenSpec: gherkin / Two misspelled keywords and a short row
     @task_2
     Scenario: Two misspelled keywords and a short row
       When this text is read: -> $f
@@ -148,7 +143,6 @@ Feature: gherkin
         ```
       And line 6 of $f is refused because of "too few cells"
 
-    # From OpenSpec: gherkin / Lines in the wrong place
     @task_2
     Scenario: Lines in the wrong place
       When each of these texts is read: -> $lines
@@ -228,7 +222,6 @@ Feature: gherkin
         a scenario without a feature above it: [1]
         ```
 
-    # From OpenSpec: gherkin / A text without a feature
     @task_2
     Scenario: A text without a feature
       When each of these texts is read: -> $lines
@@ -248,7 +241,6 @@ Feature: gherkin
     error says which part it is. Those parts are scenario outlines and their examples, steps that begin with `*`,
     other words for Feature and Scenario, a media type on a block, and every language but English.
 
-    # From OpenSpec: gherkin / English is named
     @task_2
     Scenario: English is named
       When this text is read: -> $f
@@ -291,7 +283,6 @@ Feature: gherkin
     steps, blocks and tables as Cucumber does, on the same lines, or refuse the file. It refuses all those that Cucumber
     refuses.
 
-    # From OpenSpec: gherkin / Cucumber's good files
     @task_2
     Scenario: Cucumber's good files
       When every file in "crates/gherkin/tests/cucumber/good" is read -> $files
@@ -313,7 +304,6 @@ Feature: gherkin
         - very_long
         ```
 
-    # From OpenSpec: gherkin / Cucumber's bad files
     @task_2
     Scenario: Cucumber's bad files
       When every file in "crates/gherkin/tests/cucumber/bad" is read -> $files

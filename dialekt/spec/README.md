@@ -16,5 +16,4 @@ words for all that dialekt does, and `data` compares values, for any repository 
 A step that uses what the step before it gave says `$result`. An arrow with a name, such as `-> $original`, is only for
 what is needed later.
 
-`openspec/` still has the specifications as they were, and is frozen. What stands here holds. A comment above a scenario
-names the old one that it came from. The old ones are run too, as long as their words are still in the language.
+`openspec/` still has the specifications as they were, and is frozen. What stands here holds.

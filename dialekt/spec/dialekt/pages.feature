@@ -12,7 +12,6 @@ Feature: pages
     "isn't". `takes` says what stands under the step, and `gives` what an action gives. A kind that is brought twice, or
     used and not brought, is refused.
 
-    # From OpenSpec: dialekt / The vocabularies that the examples use
     @task_99
     Scenario: The vocabularies that the examples use
       When the vocabulary "lamps v0" is read -> $l
@@ -132,9 +131,6 @@ Feature: pages
               calls: check_empty(list, is)
         ```
 
-    # From OpenSpec: dialekt / The vocabulary that these scenarios are written in
-    # From OpenSpec: changes-in-a-task / The vocabulary that these scenarios are written in
-    # From OpenSpec: dialekt-http / The vocabulary that these scenarios are written in
     @task_109
     Scenario: The vocabulary that these scenarios are written in
       When the vocabulary "dialekt v0" is read -> $v
@@ -344,7 +340,6 @@ Feature: pages
     YAML's, a kind, or one of the `values`, which are types of YAML's with a name and a meaning. What such a name means
     isn't checked. What is unknown, missing or there twice on a page is a flaw, and a vocabulary with flaws isn't sound.
 
-    # From OpenSpec: dialekt / A value under another name, and two things of one kind
     @task_24
     Scenario: A value under another name, and two things of one kind
       Given a vocabulary: -> $V
@@ -393,7 +388,6 @@ Feature: pages
         | $A is turned to "half"  | half  | wrong kind   |
         | $A is brighter than 0.2 | "0.2" | unknown word |
 
-    # From OpenSpec: dialekt / Pages with a flaw
     @task_34
     Scenario: Pages with a flaw
       When each page is read: -> $flaws
@@ -436,7 +430,6 @@ Feature: pages
     read. The code itself is named where the vocabulary is handed over. A function that is missing, unused or of another
     sort is a flaw.
 
-    # From OpenSpec: dialekt / The page and the code don't agree
     @task_24
     Scenario: The page and the code don't agree
       Given a vocabulary: -> $V
@@ -459,7 +452,6 @@ Feature: pages
         | <lamp> is switched on | switch_on | missing function |
         |                       | lose      | unused function  |
 
-    # From OpenSpec: dialekt / A kind that can't be introduced, and one that can't be read
     @task_24
     Scenario: A kind that can't be introduced, and one that can't be read
       Given a vocabulary: -> $V
@@ -511,7 +503,6 @@ Feature: pages
     thing. It can be left out or be null. A misspelled field in a path or a block is told before anything runs, and one
     in what a step gives when the step gives it.
 
-    # From OpenSpec: dialekt / The vocabulary of bills
     @task_99
     Scenario: The vocabulary of bills
       When the vocabulary "bills v0" is read -> $v
@@ -544,7 +535,6 @@ Feature: pages
               calls: copy_bill(copied)
         ```
 
-    # From OpenSpec: dialekt / The value as a whole, and what is in it
     @task_20
     Scenario: The value as a whole, and what is in it
       Given a specification: -> $S
@@ -597,7 +587,6 @@ Feature: pages
       When $S is run
       Then $S passes
 
-    # From OpenSpec: dialekt / What is told before anything runs
     @task_20
     Scenario: What is told before anything runs
       Given a specification: -> $S
@@ -636,7 +625,6 @@ Feature: pages
         | $bill.total equals "30"               | "30"                         | wrong kind   |
         | $bill.lines[0].lamp.length equals 4   | "$bill.lines[0].lamp.length" | wrong kind   |
 
-    # From OpenSpec: dialekt / What is told in the run
     @task_20
     Scenario: What is told in the run
       Given a specification: -> $S
@@ -684,7 +672,6 @@ Feature: pages
         | a path to a field that was left out | "couldn't be answered: $result has no paid"                                                                             | $result.paid equals null           |
         | a position behind the end           | "couldn't be answered: $result.lines has no [0]"                                                                        | "$result.lines[0].price equals 30" |
 
-    # From OpenSpec: dialekt / Fields and items with a flaw
     @task_38
     Scenario: Fields and items with a flaw
       When each page is read: -> $flaws
@@ -716,7 +703,6 @@ Feature: pages
     another type is told like a misspelled field: before anything runs where it is written, and in the run where a step
     gives it.
 
-    # From OpenSpec: dialekt / Lists of texts, of a value and of anything
     @task_38
     Scenario: Lists of texts, of a value and of anything
       Given a vocabulary: -> $V
@@ -772,7 +758,6 @@ Feature: pages
         | "labels are made for:"            | "40"               | wrong kind |
         | '$result[0].color equals "white"' | "$result[0].color" | wrong kind |
 
-    # From OpenSpec: dialekt / Types with a flaw
     @task_97
     Scenario: Types with a flaw
       When each page is read: -> $flaws
