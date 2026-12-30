@@ -24,6 +24,6 @@ actions:
     means: The change is put into the specification, unless there is an error in it.
     calls: change(specification, change)
   - sentence: the vocabulary <str> is read
-    gives: map(any)
-    means: Gives its page.
+    gives: str
+    means: Gives the text of its file, without the line break at the end.
     calls: read_page(str)

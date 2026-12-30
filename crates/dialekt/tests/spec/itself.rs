@@ -310,9 +310,7 @@ fn read_page(args: &[Part]) -> Result<Part, String> {
     let [name] = texts(args)?;
     let all = [lamps().vocabularies(), Data.vocabularies(), itself().vocabularies()].concat();
     let found = all.iter().find(|v| v.called() == name).ok_or("it isn't there")?;
-    Ok(Part::Value(
-        yaml_serde::from_str(&found.text).map_err(|e| e.to_string())?,
-    ))
+    Ok(Part::Value(found.text.trim_end().into()))
 }
 
 fn read_pages(args: &[Part]) -> Result<Part, String> {

@@ -161,6 +161,6 @@ since Go's public proxy keeps it, so what is wrong in one is corrected by the ne
 
 ## OpenSpec
 
-`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. Of the old
-scenarios only those about testbeds are still run, since the others are in words that the languages no longer have.
+`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. Its
+scenarios aren't run any more, since they are in words that the languages no longer have.
 [dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.

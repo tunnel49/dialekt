@@ -15,8 +15,6 @@ fn main() -> ExitCode {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let testbeds = testbeds::testbeds();
     let modules: &[&dyn Module] = &[&testbeds, &Data];
-    // Until openspec/ is gone, both are run.
-    let old = [("openspec/specs/dialekt-http/spec.md", modules)];
     let areas = [("testbeds", modules)];
     // dialekt runs the first two, and the others have ordinary tests.
     let elsewhere = ["dialekt", "changes", "gherkin", "embedded", "go"];
@@ -25,6 +23,7 @@ fn main() -> ExitCode {
         &suite::Asked::new(std::env::args().skip(1)),
         &areas,
         &elsewhere,
-        &old,
+        // Those in openspec/ are in words that the languages no longer have.
+        &[],
     )
 }
