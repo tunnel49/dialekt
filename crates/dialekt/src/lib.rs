@@ -11,6 +11,7 @@ mod inside;
 mod map;
 mod openspec;
 mod page;
+mod put;
 mod root;
 mod run;
 mod specification;
@@ -22,6 +23,7 @@ pub use change::change;
 pub use code::{Code, texts};
 pub use data::Data;
 pub use page::{Flaw, Sort, Wrong};
+pub use put::put;
 pub use root::root;
 pub use run::{Answer, Module, Outcome, Part, Ready, Running, Scene, Stop, Stopped, With, run, run_in, run_only};
 pub use specification::{check, check_in, paths, scenarios};
@@ -44,6 +46,9 @@ pub enum Cause {
     AlreadyThere,
     NotThere,
     NoMark,
+    /// These two are about the change of a Task, which is files.
+    NoFile,
+    StrayText,
 }
 
 impl std::fmt::Display for Cause {
@@ -62,6 +67,8 @@ impl std::fmt::Display for Cause {
             Cause::AlreadyThere => "already there",
             Cause::NotThere => "not there",
             Cause::NoMark => "no mark",
+            Cause::NoFile => "no file",
+            Cause::StrayText => "stray text",
         })
     }
 }

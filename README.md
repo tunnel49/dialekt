@@ -89,7 +89,7 @@ a thing or a value, and brackets to a place in a list, as in `$loans[0].thing`.
 
 A module brings vocabularies and answers for them, and `Code` above is one. `dialekt::run` takes the modules and the text of a
 specification, and gives the outcome of each scenario, or every error in the text. The vocabulary `data v0`, for
-comparing values, comes with dialekt. There is no program to start from the command line yet.
+comparing values, comes with dialekt. The command `dialekt put 70 < change.md` takes the change of an approved Task, which is the text of its artifact `Change`, and writes its files into the repository that it runs in, or tells every error and writes nothing. It ends with 0, with 1 for errors in the change, and with 2 for a command line it can't read.
 
 What a Task changes in a specification is written like the specification, with marks: `+` for a new rule or scenario,
 `~` for one that replaces the one with the same name, and `x` for one that goes away. A whole new specification has
