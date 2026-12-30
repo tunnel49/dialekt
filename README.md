@@ -110,7 +110,7 @@ Feature: lamps
 doesn't fit. [The specification of changes](dialekt/spec/changes/changes.feature) says the rest.
 
 dialekt runs [its own specification](dialekt/spec/dialekt/README.md), which says all that the language can do. The test
-that does it is in `crates/dialekt/tests/spec/`. The code is a proof of concept, and will be written again from the
+that does it is in `crates/dialekt-command/tests/spec/`. The code is a proof of concept, and will be written again from the
 specification.
 
 A module can be written in any language. `dialekt_http::Testbed` asks a program on the same machine over HTTP, and that
