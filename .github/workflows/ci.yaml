@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       # YAML files end in .yaml (tunnel49/loom docs/conventions.md).
@@ -56,7 +56,7 @@ jobs:
         run: go run -C release . try ../go/dialekt.wasm
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
       - name: OpenSpec specs and changes are valid
         env:
           OPENSPEC_TELEMETRY: "0"
@@ -83,7 +83,7 @@ jobs:
       queue: max
     steps:
       # All commits and tags, since they give the version. The token stays for pushing the two tags.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
