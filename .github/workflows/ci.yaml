@@ -1,5 +1,5 @@
-# ci: dialekt's own check on every pull request. It reads the pull request's own files only: no secrets,
-# and no token beyond reading the contents. The ruleset requires the job by its name, ci.
+# ci: dialekt's own check on every pull request. It has no secrets, and its token only reads: the contents, the pull
+# request's text and the signed copy of its Task. The ruleset requires the job by its name, ci.
 # On main, the job release then gives the commit a version if a title asks for one and what is shipped has changed.
 # Only that job can write.
 name: ci
@@ -13,10 +13,15 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # the text that names the Task
+      attestations: read # the Task's signed copy
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2 # the commit that is tested, and main, which is its first parent
       # YAML files end in .yaml (tunnel49/loom docs/conventions.md).
       - uses: tunnel49/loom/.github/actions/yaml-ext@main
       # The version is in rust-toolchain.toml.
@@ -69,6 +74,53 @@ jobs:
           name: dialekt.wasm
           path: go/dialekt.wasm
           if-no-files-found: error
+      # A specification is only what somebody approved: docs/design.md, "Only what was approved". This comes last, since it
+      # sets up another version of Go.
+      - name: The Task whose change is in the specifications
+        id: task
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- dialekt ':(exclude,glob)dialekt/**/README.md'; then
+            echo "The specifications are as on main, so there is nothing to compare."
+            exit 0
+          fi
+          # The text as it is now: a job that is run again still has the old one in its event.
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .body)
+          tasks=$(grep -oiP "\bcloses:?\s+($GITHUB_REPOSITORY)?#\K[0-9]+\b" <<<"$body" | sort -u || true)
+          if [[ ! "$tasks" =~ ^[0-9]+$ ]]; then
+            echo "::error::This changes the specifications, so its text has to say 'Closes #N' for exactly one Task. It has: ${tasks//$'\n'/, }"
+            exit 1
+          fi
+          echo "number=$tasks" >> "$GITHUB_OUTPUT"
+      - name: The change that was approved
+        id: approved
+        if: steps.task.outputs.number
+        uses: tunnel49/loom/.github/actions/signed-task@main
+        with:
+          number: ${{ steps.task.outputs.number }}
+      - name: The specifications are what was approved
+        if: steps.task.outputs.number
+        env:
+          TASK: ${{ steps.task.outputs.number }}
+          CHANGE: ${{ steps.approved.outputs.change }}
+        run: |
+          if [ -z "$CHANGE" ]; then
+            echo "::error::Task #$TASK was approved without an artifact 'Change', so it changes no specification."
+            exit 1
+          fi
+          tested=$(git rev-parse HEAD)
+          git worktree add --detach "$RUNNER_TEMP/main" HEAD^1
+          cd "$RUNNER_TEMP/main"
+          # main's own command, so that a pull request can't change how it is checked.
+          cargo run --locked --quiet --package dialekt-command -- put "$TASK" < "$CHANGE"
+          git add dialekt
+          if ! git diff --cached --exit-code "$tested" -- dialekt ':(exclude,glob)dialekt/**/README.md'; then
+            echo "::error::The specifications aren't what was approved in Task #$TASK. Above, - is what this pull request has, and + is what was approved."
+            exit 1
+          fi
   # A release can't be taken back: Go's public proxy keeps each version. docs/design.md says how one is made up.
   release:
     needs: ci
