@@ -17,6 +17,7 @@ Feature: tasks
     with `dialekt/`. For a file below `dialekt/spec/` that ends in `.feature`, the block is a change with marks. Any other
     file, such as a language, is given whole. Any other text is an error, also a comment that GitHub doesn't show.
 
+    @task_70
     Scenario: A specification, a language and an example that belongs to a scenario
       Given a repository with these files:
         ```
@@ -85,6 +86,7 @@ Feature: tasks
         ```
       And $result.errors is empty
 
+    @task_70
     Scenario: Text between the files
       Given an empty repository -> $original
       When the change of Task 70 is put into $original:
@@ -111,6 +113,7 @@ Feature: tasks
     name. If the Task gives it a tag of that kind already, it keeps that one: then it only gets another form, and its
     reasons are in the older Task.
 
+    @task_70
     Scenario: A new specification, and one in another form
       Given a repository with these files:
         ```
@@ -175,6 +178,7 @@ Feature: tasks
     The command SHALL find every error in all files of a change before it writes anything, and write nothing if there is
     one. A change that has a file twice has an error too, a taken name.
 
+    @task_70
     Scenario: Errors in several files
       Given a repository with these files: -> $original
         ```

@@ -102,3 +102,80 @@ fn a_change_with_marks_is_put_into_the_file_that_is_there() {
         "Feature: lamps\n\n  Scenario: a\n    Given b\n\n  @task_5\n  Scenario: c\n    Given d\n"
     );
 }
+
+fn file(root: &Path, path: &str, text: &str) {
+    let file = root.join(path);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, text).unwrap();
+}
+
+#[test]
+fn a_broken_specification_on_disk_is_an_error_at_its_path_whatever_the_length() {
+    let root = repository("broken");
+    // Longer than the change, and shorter.
+    for broken in [
+        "Feature: a\n  Scenario: b\n    Givn c\n",
+        &format!("Feature: a\n{}  Scenario: b\n    Givn c\n", "\n".repeat(30)),
+    ] {
+        file(&root, "dialekt/spec/a/a.feature", broken);
+        let change = "`dialekt/spec/a/a.feature`\n\n```gherkin\nFeature: a\n```\n";
+        let (code, out, err) = run(&["put", "70"], change, &root);
+        assert_eq!((code, out.as_str()), (1, ""));
+        assert!(err.starts_with("line 1: "), "{err}");
+        assert!(err.contains("dialekt/spec/a/a.feature, line "), "{err}");
+        assert_eq!(
+            std::fs::read_to_string(root.join("dialekt/spec/a/a.feature")).unwrap(),
+            broken
+        );
+    }
+}
+
+#[test]
+fn an_empty_block_for_a_specification_is_an_error_at_its_fence() {
+    let root = repository("empty");
+    let change = "`dialekt/spec/a/a.feature`\n\n```gherkin\n```\n";
+    let (code, out, err) = run(&["put", "70"], change, &root);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert!(err.starts_with("line 3: "), "{err}");
+    file(&root, "dialekt/spec/a/a.feature", "Feature: a\n");
+    let (code, out, err) = run(&["put", "70"], change, &root);
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert!(err.starts_with("line 3: "), "{err}");
+}
+
+#[test]
+fn a_fence_indented_by_four_spaces_doesnt_close_a_block() {
+    let root = repository("indented");
+    let change = "`dialekt/a.md`\n\n```markdown\ntext\n    ```\nmore\n```\n";
+    let (code, _, err) = run(&["put", "70"], change, &root);
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert_eq!(
+        std::fs::read_to_string(root.join("dialekt/a.md")).unwrap(),
+        "text\n    ```\nmore\n"
+    );
+    // Up to three spaces still close it.
+    let change = "`dialekt/b.md`\n\n```markdown\ntext\n   ```\n";
+    assert_eq!(run(&["put", "70"], change, &root).0, 0);
+    assert_eq!(std::fs::read_to_string(root.join("dialekt/b.md")).unwrap(), "text\n");
+}
+
+#[test]
+fn a_path_that_is_a_folder_or_below_a_file_is_an_error_and_nothing_is_written() {
+    let root = repository("folders");
+    file(&root, "dialekt/f", "file");
+    std::fs::create_dir_all(root.join("dialekt/d")).unwrap();
+    for change in [
+        "`dialekt/new.md`\n\n```\na\n```\n\n`dialekt/x`\n\n```\na\n```\n\n`dialekt/x/y`\n\n```\nb\n```\n",
+        "`dialekt/new.md`\n\n```\na\n```\n\n`dialekt/d`\n\n```\na\n```\n",
+        "`dialekt/new.md`\n\n```\na\n```\n\n`dialekt/f/g`\n\n```\na\n```\n",
+    ] {
+        let (code, out, err) = run(&["put", "70"], change, &root);
+        assert_eq!((code, out.as_str()), (1, ""), "{err}");
+        assert!(
+            err.starts_with("line 13: no file") || err.starts_with("line 7: no file"),
+            "{err}"
+        );
+        assert!(!root.join("dialekt/new.md").exists());
+        assert!(!root.join("dialekt/x").exists());
+    }
+}

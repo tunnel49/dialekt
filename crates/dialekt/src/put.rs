@@ -21,7 +21,7 @@ pub fn put(
     let lines: Vec<&str> = text.split('\n').collect();
     let mut errors = Vec::new();
     let mut files: Vec<(String, String)> = Vec::new();
-    let mut paths: Vec<String> = Vec::new();
+    let mut paths: Vec<(String, usize)> = Vec::new();
     let mut seen = false;
     let mut i = 0;
     while i < lines.len() {
@@ -43,7 +43,7 @@ pub fn put(
         } else {
             i - 1
         };
-        if at >= lines.len() || fence(lines[at].trim()).is_none() {
+        if at >= lines.len() || fence(lines[at]).is_none() {
             let why = if path.is_some() {
                 "this path has no block"
             } else {
@@ -81,7 +81,7 @@ pub fn put(
                 Cause::NoFile,
                 "the path isn't one below dialekt/",
             );
-        } else if paths.iter().any(|p| p == path) {
+        } else if paths.iter().any(|(p, _)| p == path) {
             fail(
                 &mut errors,
                 &lines,
@@ -90,12 +90,12 @@ pub fn put(
                 "the change has this file already",
             );
         } else {
-            paths.push(path.to_string());
+            paths.push((path.to_string(), here));
             match read(path) {
                 Err(why) => fail(&mut errors, &lines, here, Cause::NoFile, &why),
                 Ok(old) => {
                     let new = if path.starts_with("dialekt/spec/") && path.ends_with(".feature") {
-                        with_marks(task, &block, old.as_deref().unwrap_or(""))
+                        with_marks(task, &block, old.as_deref().unwrap_or(""), path, here)
                     } else {
                         Ok(block.lines.join("\n"))
                     };
@@ -115,6 +115,13 @@ pub fn put(
                     }
                 }
             }
+        }
+    }
+    // A file can't be below another file of the same change.
+    for (path, here) in &paths {
+        if paths.iter().any(|(other, _)| path.starts_with(&format!("{other}/"))) {
+            let why = "a file of the change is above this path, so it can't be a folder";
+            fail(&mut errors, &lines, *here, Cause::NoFile, why);
         }
     }
     if !seen {
@@ -145,19 +152,21 @@ fn is_below(path: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
-/// The number of backticks that open a block.
+/// The number of backticks that open a block: at most three spaces, then three backticks or more, as on GitHub.
 fn fence(line: &str) -> Option<usize> {
+    let line = line.trim_end_matches('\r');
+    let spaces = line.len() - line.trim_start_matches(' ').len();
+    let line = &line[spaces..];
     let n = line.len() - line.trim_start_matches('`').len();
-    (n >= 3).then_some(n)
+    (spaces <= 3 && n >= 3).then_some(n)
 }
 
 /// The block that opens at a line, if it is closed: a line of as many backticks or more, and nothing else.
 fn block(lines: &[&str], at: usize) -> Option<Block> {
-    let n = fence(lines[at].trim())?;
-    let end = lines[at + 1..].iter().position(|l| {
-        let l = l.trim();
-        fence(l).is_some_and(|m| m >= n) && l.chars().all(|c| c == '`')
-    })?;
+    let n = fence(lines[at])?;
+    let end = lines[at + 1..]
+        .iter()
+        .position(|l| fence(l).is_some_and(|m| m >= n) && l.trim().chars().all(|c| c == '`'))?;
     Some(Block {
         fence: at + 1,
         lines: lines[at + 1..at + 1 + end].iter().map(|l| l.to_string()).collect(),
@@ -165,7 +174,11 @@ fn block(lines: &[&str], at: usize) -> Option<Block> {
 }
 
 /// The change of one specification, with the tag of the Task on what is new or replaced.
-fn with_marks(task: u64, block: &Block, old: &str) -> Result<String, Vec<Error>> {
+fn with_marks(task: u64, block: &Block, old: &str, path: &str, at: usize) -> Result<String, Vec<Error>> {
+    if block.lines.iter().all(|l| l.trim().is_empty()) {
+        let why = "the block of a specification is empty";
+        return Err(vec![Error::new(Cause::NoFile, "", why).on(block.fence)]);
+    }
     let whole = block.lines.iter().any(|l| l.trim_start().starts_with("+ Feature:"));
     let mut tagged: Vec<String> = Vec::new();
     // For each line of `tagged`, the number of the line of the change that it comes from.
@@ -197,12 +210,21 @@ fn with_marks(task: u64, block: &Block, old: &str) -> Result<String, Vec<Error>>
         let why = "the specification doesn't exist";
         return Err(vec![Error::new(Cause::NotThere, "", why).on(from[first])]);
     }
+    // An error in the specification on disk has the line of that file: it stands at the path, and says which line.
+    let itself = "the specification itself can't be read:";
     change(old, &text).map_err(|errors| {
         errors
             .into_iter()
-            .map(|m| Error {
-                line: from[m.line - 1],
-                ..m
+            .map(|m| match m.why.strip_prefix(itself) {
+                Some(why) => Error {
+                    line: at,
+                    why: format!("{path}, line {}:{why}", m.line),
+                    ..m
+                },
+                None => Error {
+                    line: from.get(m.line.wrapping_sub(1)).copied().unwrap_or(block.fence),
+                    ..m
+                },
             })
             .collect::<Vec<_>>()
     })
