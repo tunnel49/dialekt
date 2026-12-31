@@ -67,7 +67,7 @@ jobs:
           name: dialekt.wasm
           path: go/dialekt.wasm
           if-no-files-found: error
-      # A specification is only what somebody approved: docs/design.md, "Only what was approved". This comes last, since it
+      # A specification is only what somebody approved: docs/design.md, "What ci refuses". This comes last, since it
       # sets up another version of Go.
       - name: The Task whose change is in the specifications
         id: task
