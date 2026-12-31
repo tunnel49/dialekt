@@ -11,7 +11,9 @@ in the [decision records](decisions/README.md).
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
 specification, finds its errors and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
-file inside, and `release/` releases it. `crates/dialekt-command` is empty: there is no command to start yet.
+file inside, and `release/` releases it. `crates/dialekt-command` is the command `dialekt`, which for now has one word,
+`put`: it takes the change of an approved Task on its input and writes its files into the repository, or tells every
+error and writes nothing. [tasks](../dialekt/spec/tasks/README.md) says what a change looks like.
 
 ## From a specification to a result
 
@@ -85,6 +87,20 @@ since that crate has all the others below it and the language `dialekt` is about
 A Task holds what changes, written like the specification, with the marks `+`, `~` and `x`. `dialekt::change` works out
 the new text, or says what doesn't fit. A new specification stands in a Task as a whole, with one `+` in front of its
 feature. A `~` there replaces the top of a specification: what it is about, its vocabularies and its background.
+
+## Only what was approved
+
+A Task is approved together with its change, and the approval is signed. When a pull request changes a language, a
+snippet or a feature in `dialekt/`, ci compares it with that signed copy. It finds the Task at `Closes #N` in the pull
+request's text, puts the signed change into `main` with `main`'s own `dialekt put`, and shows every difference as an
+error. So a specification that nobody approved isn't merged by mistake.
+
+- The READMEs are left out, since nothing in them runs. Whoever reviews the pull request reads them.
+- A new kind of mark can be used only once the code for it is on `main`.
+- Nothing starts the check after an approval or an edit of the pull request's text. Run the failed job again by hand.
+- A pull request that leaves the specifications alone isn't compared, even if its Task has a change.
+- A change can't say that a file goes away, so a pull request that deletes one fails.
+- This protects from mistakes, and not from somebody who means harm: a pull request can change ci itself too.
 
 ## dialekt inside another program
 
