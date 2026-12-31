@@ -11,9 +11,8 @@ in the [decision records](decisions/README.md).
 `crates/gherkin` reads Gherkin and knows nothing about dialekt. `crates/dialekt` is the language: it reads a
 specification, finds its errors and runs it. `crates/dialekt-http` asks code outside Rust. `crates/dialekt-embedded`
 puts all of it into one WebAssembly file, for a program in another language. `go/` is the package for Go that has this
-file inside, and `release/` releases it. `crates/dialekt-command` is the command `dialekt`, which for now has one word,
-`put`: it takes the change of an approved Task on its input and writes its files into the repository, or tells every
-error and writes nothing. [tasks](../dialekt/spec/tasks/README.md) says what a change looks like.
+file inside, and `release/` releases it. `crates/dialekt-command` is the command `dialekt`. It can do one thing
+so far: `dialekt put` writes the change of an approved Task into the specifications.
 
 ## From a specification to a result
 
@@ -82,24 +81,44 @@ run of nothing never passes. A feature that no test would run is an error too. T
 since that crate has all the others below it and the language `dialekt` is about all of them. The scenarios of
 `embedded` and `go` are prose with ordinary tests, until a language has their sentences.
 
-## Changing a specification
+## From a Task to the code
 
-A Task holds what changes, written like the specification, with the marks `+`, `~` and `x`. `dialekt::change` works out
-the new text, or says what doesn't fit. A new specification stands in a Task as a whole, with one `+` in front of its
-feature. A `~` there replaces the top of a specification: what it is about, its vocabularies and its background.
+What dialekt does changes only through a Task, which is an issue. It goes like this:
 
-## Only what was approved
+1. **Somebody writes the Task.** Its text says why. What changes in the specifications and the languages stands apart
+   from it, in the issue's artifact `Change`.
+2. **Somebody approves it,** in a comment with a checksum of the title, the text and the change. A comment pinned to the
+   Task has the line to copy. A workflow of [loom](https://github.com/tunnel49/loom/blob/main/docs/design.md) then
+   signs a copy of all three, with who approved. An edit after that needs a new approval, and until then the copy
+   counts and not the edit.
+3. **`dialekt put` writes the signed change into the repository,** and gives each scenario that is new or replaced the
+   Task's tag.
+4. **The factory or a person writes the code,** until the specification passes, and opens a pull request with
+   `Closes #N`.
+5. **ci compares** what the pull request has with what was approved, and **a person reviews** the rest.
 
-A Task is approved together with its change, and the approval is signed. When a pull request changes a language, a
-snippet or a feature in `dialekt/`, ci compares it with that signed copy. It finds the Task at `Closes #N` in the pull
-request's text, puts the signed change into `main` with `main`'s own `dialekt put`, and shows every difference as an
-error. So a specification that nobody approved isn't merged by mistake.
+A Task that leaves the specifications alone, such as a refactoring, has no change. A person can build it without a
+signature, and its pull request is what gets approved.
 
+### How a change is written
+
+A change is files, each with its path and a block below it. A language or a snippet stands there as a whole. A
+specification stands there with marks: `+` for what is new, `~` for what replaces something and `x` for what goes away.
+[tasks](../dialekt/spec/tasks/tasks.feature) and [changes](../dialekt/spec/changes/changes.feature) have the rules. An
+error anywhere means that nothing is written. A change can't say that a whole file goes away.
+
+### What ci refuses
+
+ci looks at every pull request that changes a language, a snippet or a feature in `dialekt/`. It takes the Task from the
+pull request's text, puts the signed change into `main` with `main`'s own `dialekt put`, and shows every difference as
+an error. So a specification that nobody approved isn't merged by mistake.
+
+- An approval counts when an admin or a maintainer of the repository gave it. That rule is in loom.
 - The READMEs are left out, since nothing in them runs. Whoever reviews the pull request reads them.
 - A new kind of mark can be used only once the code for it is on `main`.
 - Nothing starts the check after an approval or an edit of the pull request's text. Run the failed job again by hand.
 - A pull request that leaves the specifications alone isn't compared, even if its Task has a change.
-- A change can't say that a file goes away, so a pull request that deletes one fails.
+- A pull request that deletes a file there fails, since no change can say so.
 - This protects from mistakes, and not from somebody who means harm: a pull request can change ci itself too.
 
 ## dialekt inside another program
