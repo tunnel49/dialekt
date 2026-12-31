@@ -12,7 +12,6 @@ Feature: choices
     without quotes, and no name can stand there, since the word decides how the step reads. Two words can have the same
     value. A choice stands only in a sentence, and not in a block, a field or a result.
 
-    # From OpenSpec: dialekt / The vocabulary of beacons
     @task_99
     Scenario: The vocabulary of beacons
       When the vocabulary "beacons v0" is read -> $v
@@ -54,7 +53,6 @@ Feature: choices
               calls: check_colour(beacon, colour, is)
         ```
 
-    # From OpenSpec: dialekt / The function gets what the word stands for
     @task_42
     Scenario: The function gets what the word stands for
       Given a specification: -> $S
@@ -100,7 +98,6 @@ Feature: choices
         | on, and said not to be       | isn't so | $A isn't on |
         | green, and said to be red    | isn't so | $A is red   |
 
-    # From OpenSpec: dialekt / What can't stand for a word
     @task_42
     Scenario: What can't stand for a word
       Given a specification: -> $S
@@ -127,7 +124,6 @@ Feature: choices
         | $A is turned to $A.colour | $A.colour | unknown word |
         | $A is turned true         | "true"    | unknown word |
 
-    # From OpenSpec: dialekt / Choices with a flaw
     @task_42
     Scenario: Choices with a flaw
       When each page is read: -> $flaws
@@ -153,7 +149,6 @@ Feature: choices
         | it turns <side> | side     | wrong arguments     |
         | it turns [left] | "[left]" | unreadable sentence |
 
-    # From OpenSpec: dialekt / A word of a choice that is a word of another sentence
     @task_42
     Scenario: A word of a choice that is a word of another sentence
       Given a vocabulary: -> $V
@@ -194,7 +189,6 @@ Feature: choices
     have". Its function doesn't get that one, since it gives all that it finds either way. With true the check holds
     when something is found, and with false when nothing is. Every other choice is passed on as elsewhere.
 
-    # From OpenSpec: dialekt / A choice in a check that finds a thing
     @task_42
     Scenario: A choice in a check that finds a thing
       When each page is read: -> $flaws

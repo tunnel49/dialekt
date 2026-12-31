@@ -12,7 +12,6 @@ Feature: results
     was. Before the first result, `$result` is an unknown name. A scenario can't give that name itself: there it is a
     taken name.
 
-    # From OpenSpec: dialekt / The latest result
     @task_15
     Scenario: The latest result
       Given a specification: -> $S
@@ -46,7 +45,6 @@ Feature: results
       When $S is run
       Then $S passes
 
-    # From OpenSpec: dialekt / No result to point at
     @task_15
     Scenario: No result to point at
       Given a specification: -> $S
@@ -83,7 +81,6 @@ Feature: results
     unknown word. On the page of its vocabulary, such an action has either `gives` or a `<new …>`. Only a thing can be
     new, and a check gives nothing.
 
-    # From OpenSpec: dialekt / A name that lasts
     @task_15
     Scenario: A name that lasts
       Given a specification: -> $S
@@ -101,7 +98,6 @@ Feature: results
       When $S is run
       Then $S passes
 
-    # From OpenSpec: dialekt / The name stands after the colon
     @task_99
     Scenario: The name stands after the colon
       Given a vocabulary: -> $V
@@ -139,7 +135,6 @@ Feature: results
       When $S is read
       Then $S isn't refused
 
-    # From OpenSpec: dialekt / The name stands before the colon
     @task_36
     Scenario: The name stands before the colon
       Given a specification: -> $S
@@ -158,7 +153,6 @@ Feature: results
         |-----------------|------|------------------|
         | "a lamp -> $A:" |      | unreadable block |
 
-    # From OpenSpec: dialekt / Nothing to name, or a name that can't be given
     @task_15
     Scenario: Nothing to name, or a name that can't be given
       Given a specification: -> $S
@@ -191,7 +185,6 @@ Feature: results
         | the label of $D is read -> $result | $result | taken name   |
         | a lamp -> $result                  | $result | taken name   |
 
-    # From OpenSpec: dialekt / Vocabularies that give a result in another way
     @task_34
     Scenario: Vocabularies that give a result in another way
       Given a vocabulary: -> $V
@@ -246,7 +239,6 @@ Feature: results
     part that can't be there is a wrong kind. What a map or a seq holds is known only in the run: a query that gives
     nothing, or a value that doesn't fit, stops the scenario.
 
-    # From OpenSpec: dialekt / Into a thing, a map and a list
     @task_18
     Scenario: Into a thing, a map and a list
       Given a specification: -> $S
@@ -290,7 +282,6 @@ Feature: results
       When $S is run
       Then $S passes
 
-    # From OpenSpec: dialekt / Paths that are refused before anything runs
     @task_18
     Scenario: Paths that are refused before anything runs
       Given a specification: -> $S
@@ -325,7 +316,6 @@ Feature: results
         | the colour of $A equals "red" | the              | unknown word |
         | a lamp -> $C.front            | $C.front         | unknown word |
 
-    # From OpenSpec: dialekt / Paths that give nothing, or something else
     @task_18
     Scenario: Paths that give nothing, or something else
       Given a specification: -> $S
@@ -378,7 +368,6 @@ Feature: results
         | a number for a text     | "couldn't be done: $A.spot.width is an int, and a str belongs here" | 'a lamp with {colour: $A.spot.width}'  |
         | a number beside a text  | "couldn't be answered: an int can't be compared with a str"         | $A.spot.width equals "3"               |
 
-    # From OpenSpec: dialekt / The rest of JSONPath
     @task_18
     Scenario: The rest of JSONPath
       Given a specification: -> $S
@@ -406,7 +395,6 @@ Feature: results
         | '$A..at equals "18:00"'             | ..at     | unknown word     |
         | "a lamp with {label: $A.timer[-1]}" | $A.timer | unreadable block |
 
-    # From OpenSpec: dialekt / A property with another name
     @task_24
     Scenario: A property with another name
       Given a vocabulary: -> $V
