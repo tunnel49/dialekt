@@ -33,7 +33,8 @@ is one, and one of ten causes:
 - taken name: the scenario has given the name already, or the vocabulary is already on the list.
 - missing check: the scenario checks nothing.
 - stray line: a line or a step that isn't what belongs in its place, or a form that dialekt doesn't have yet.
-- unreadable block: a block or a table that can't be read, or that doesn't go with the end of its step. The step is told.
+- unreadable block: a block, a table or a file behind `<-` that can't be read, or that doesn't go with the end of its
+  step. The step is told.
 - unknown vocabulary: there is none with that name, or not in that version, or no page that can be used at that path, or
   a step begins with a name that the list doesn't give. The word is the name, the version or the path.
 - unknown kind: a vocabulary on the list uses a kind that none of those it can use brings. The word is the kind.

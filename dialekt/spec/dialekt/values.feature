@@ -603,3 +603,74 @@ Feature: values
         | at      | word | cause |
         |---------|------|-------|
         | "Uses:" |      | clash |
+
+  Rule: A text can come from a file
+    `<-` with a path behind the colon of a step SHALL bring in the text of that file, in the place of a block. It is
+    always a text, whatever the file is called, without the line break at its very end. The path stands in quotes and
+    begins at the root of the repository, and a name for the result stands behind it. A file that can't be read is told
+    before anything runs.
+
+    @task_100
+    Scenario: The same text in a file and in a block
+      Given a folder: -> $F
+        ```
+        files:
+          snippets/labels.txt: |
+            Hall
+              Desk
+          snippets/lamp.yaml: |
+            watts: 40
+        ```
+      And a specification: -> $S
+        """
+        scenarios: |
+          Scenario: two lines
+            Given a lamp: -> $A
+              ```
+              label: |
+                Hall
+                  Desk
+              ```
+            Then $A.label equals: <- "/snippets/labels.txt"
+
+          Scenario: YAML is a text too
+            Given a lamp with {label: "watts: 40"} -> $A
+            When the label of $A is read
+            Then $result equals: <- "/snippets/lamp.yaml"
+        """
+      When $S is run in $F
+      Then $S.errors is empty
+      And $S passes
+
+    @task_100
+    Scenario: Files that can't be brought in
+      Given a folder: -> $F
+        ```
+        files:
+          snippets/hall.txt: Hall
+        ```
+      And a specification: -> $S
+        """
+        scenarios: |
+          Scenario: a file for each step
+            Given a lamp with {label: Hall} -> $A
+            Then $A.label equals: <- "/snippets/none.txt"
+            And $A.label equals: <- "/../hall.txt"
+            And $A.label equals <- "/snippets/hall.txt"
+            And $A.label equals: <- "/snippets/hall.txt"
+              ```
+              Hall
+              ```
+            When a lamp: <- "/snippets/hall.txt"
+            And a lamp: -> $B <- "/snippets/hall.txt"
+        """
+      When $S is read in $F
+      Then $S.errors equals:
+        | at                                            | word               | cause            |
+        |-----------------------------------------------|--------------------|------------------|
+        | '$A.label equals: <- "/snippets/none.txt"'    | /snippets/none.txt | unreadable block |
+        | '$A.label equals: <- "/../hall.txt"'          | <-                 | unreadable block |
+        | '$A.label equals <- "/snippets/hall.txt"'     | <-                 | unreadable block |
+        | '$A.label equals: <- "/snippets/hall.txt"'    |                    | unreadable block |
+        | 'a lamp: <- "/snippets/hall.txt"'             |                    | wrong kind       |
+        | 'a lamp: -> $B <- "/snippets/hall.txt"'       | <-                 | unreadable block |
