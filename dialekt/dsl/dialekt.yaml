@@ -21,8 +21,11 @@ values:
     means: A language file, of which only the entries are given.
     fields: {entries: str}
   - name: outcome
-    means: What a change makes of a specification or of files, and its errors. With an error, both are as they were.
-    fields: {text: str, files: map(str), errors: seq(error)}
+    means: What a change makes of a specification, and its errors. With an error, the text is as it was.
+    fields: {text: str, errors: seq(error)}
+  - name: report
+    means: The lines that the command `dialekt` prints, and its errors.
+    fields: {printed: seq(str), errors: seq(error)}
   - name: scenario
     means: The line of its heading, the number of its rule if it stands in one, its name and its tags.
     fields: {line: int, rule: int, name: str, tags: seq(str)}
@@ -91,6 +94,11 @@ kinds:
     means: Files and links by their paths, in a folder of their own.
     fields: {files: map(str), links: map(str), root: str}
     calls: add_folder(files, links, root)
+  - name: repository
+    means: A git repository on the disk, with its files as they are there now, by their paths. `.git` isn't among them.
+    fields: {files: map(str)}
+    calls: add_repository(files)
+    reads: read_repository(repository, field)
   - name: testbed
     means: A program that answers for the words of its vocabularies.
     fields: {words: map(names), calls: seq(call), results: seq(result), differences: seq(difference)}
@@ -140,20 +148,11 @@ actions:
     gives: outcome
     means: The change is put into the specification, unless there is an error in it.
     calls: change(specification, change)
-  - sentence: a repository with these files
-    takes: files:map(str)
-    gives: map(str)
-    means: Gives the texts of the files by their paths.
-    calls: same(files)
-  - sentence: an empty repository
-    gives: map(str)
-    means: Gives no files.
-    calls: no_files()
-  - sentence: the change of Task <int> is put into <files:map(str)>
+  - sentence: the change of Task <int> is put into <repository>
     takes: change:str
-    gives: outcome
-    means: The command runs in a folder with these files, and gets the Task's number and the text of its artifact `Change`.
-    calls: put(int, files, change)
+    gives: report
+    means: The command runs in the repository, and gets the Task's number and the text of its artifact `Change`.
+    calls: put(int, repository, change)
   - sentence: this text is read
     takes: str
     gives: reading
@@ -190,6 +189,9 @@ checks:
   - sentence: <specification> runs <int> steps
     means: So many steps were run in all.
     calls: runs_steps(specification, int)
+  - sentence: <repository> <is> changed
+    means: A file on the disk is new, gone, or not as the repository was given.
+    calls: check_changed(repository, is)
   - sentence: line <int> of <reading> is refused because of <str>
     means: The error on that line has these words in it.
     calls: mentions(int, reading, str)
