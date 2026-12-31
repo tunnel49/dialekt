@@ -22,12 +22,5 @@ fn main() -> ExitCode {
     let areas = ["dialekt", "changes", "tasks", "testbeds", "gherkin"].map(|area| (area, modules));
     // These are prose, and have ordinary tests.
     let elsewhere = ["embedded", "go"];
-    suite::suite(
-        &root,
-        &suite::Asked::new(std::env::args().skip(1)),
-        &areas,
-        &elsewhere,
-        // Those in openspec/ are in words that the language no longer has.
-        &[],
-    )
+    suite::suite(&root, &suite::Asked::new(std::env::args().skip(1)), &areas, &elsewhere)
 }

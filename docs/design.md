@@ -194,9 +194,3 @@ up for it. Every pull request makes such a trial too.
 
 Releases run one after the other, and a commit that is in a release already gets none. A version can't be taken back,
 since Go's public proxy keeps it, so what is wrong in one is corrected by the next.
-
-## OpenSpec
-
-`openspec/` has the specifications as they were in OpenSpec's form, and is frozen. `dialekt/spec/` holds. Its
-scenarios aren't run any more, since they are in words that the languages no longer have.
-[dialekt#52](https://github.com/tunnel49/dialekt/issues/52) removes the folder.

@@ -87,25 +87,17 @@ fn full_name(name: &str, tags: &[String]) -> String {
 fn module(path: &Path) -> String {
     let parts: Vec<_> = path.iter().map(|p| p.to_string_lossy()).collect();
     match &parts[..] {
-        [_, _, area, file] if file != "spec.md" => match file.trim_end_matches(".feature") {
+        [_, _, area, file] => match file.trim_end_matches(".feature") {
             feature if feature == area => feature.to_string(),
             feature => format!("{area}::{feature}"),
         },
-        // Until openspec/ is gone, both are run.
-        [openspec, _, area, _] => format!("{openspec}::{}", area),
         _ => panic!("{} isn't the path of a specification", path.display()),
     }
 }
 
 /// Runs all features of these areas, each with its modules. Every other area has to be named, as one that other tests
 /// run, since a feature that nobody runs would pass. The root is that of the repository.
-pub fn suite(
-    root: &Path,
-    asked: &Asked,
-    areas: &[(&str, &[&dyn Module])],
-    elsewhere: &[&str],
-    old: &[(&str, &[&dyn Module])],
-) -> ExitCode {
+pub fn suite(root: &Path, asked: &Asked, areas: &[(&str, &[&dyn Module])], elsewhere: &[&str]) -> ExitCode {
     let features = features(root, Path::new(SPECIFICATIONS));
     let known: Vec<&str> = areas
         .iter()
@@ -128,7 +120,6 @@ pub fn suite(
         assert!(!own.is_empty(), "{SPECIFICATIONS}/{area} has no feature");
         specifications.extend(own.into_iter().map(|f| (f.as_path(), *modules)));
     }
-    specifications.extend(old.iter().map(|(path, modules)| (Path::new(*path), *modules)));
     let (mut passed, mut left_out, mut failed) = (0, 0, Vec::new());
     for (path, modules) in specifications {
         let text = std::fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -155,12 +146,7 @@ pub fn suite(
             }
         };
         // One that dialekt doesn't see would be missed by nobody, so they are counted in another way.
-        let heading = if path.ends_with("spec.md") {
-            "#### Scenario: "
-        } else {
-            "    Scenario: "
-        };
-        let headings = text.lines().filter(|l| l.starts_with(heading)).count();
+        let headings = text.lines().filter(|l| l.starts_with("    Scenario: ")).count();
         if seen != headings {
             failed.push(format!(
                 "{}: {headings} scenarios, and dialekt sees {seen}",
