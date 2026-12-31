@@ -1,0 +1,12 @@
+// What Renovate does here alone. The rest is in renovate/config.json5 in tunnel49/weave.
+{
+  packageRules: [
+    // The libraries that are shipped: only a fix releases their new version, and with it the holes that it closes.
+    {
+      matchDatasources: ["crate", "go"],
+      matchFileNames: ["Cargo.toml", "crates/**", "go/**"],
+      matchDepTypes: ["!dev-dependencies"],
+      semanticCommitType: "fix",
+    },
+  ],
+}
