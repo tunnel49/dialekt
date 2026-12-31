@@ -17,22 +17,23 @@ Feature: tasks
     with `dialekt/`. For a file below `dialekt/spec/` that ends in `.feature`, the block is a change with marks. Any other
     file, such as a language, is given whole. Any other text is an error, also a comment that GitHub doesn't show.
 
-    @task_70
+    @task_124
     Scenario: A specification, a language and an example that belongs to a scenario
-      Given a repository with these files:
+      Given a repository: -> $R
         ```
-        dialekt/spec/lamps/lamps.feature: |
-          Feature: lamps
+        files:
+          dialekt/spec/lamps/lamps.feature: |
+            Feature: lamps
 
-            Rule: A lamp gives light
+              Rule: A lamp gives light
 
-              @task_7
-              Scenario: a new lamp
-                Given a lamp
-                Then $result isn't lit
-        dialekt/dsl/lamps.yaml: "language: lamps"
+                @task_7
+                Scenario: a new lamp
+                  Given a lamp
+                  Then $result isn't lit
+          dialekt/dsl/lamps.yaml: "language: lamps"
         ```
-      When the change of Task 70 is put into $result:
+      When the change of Task 70 is put into $R:
         """
         |
           `dialekt/spec/lamps/lamps.feature`
@@ -61,7 +62,7 @@ Feature: tasks
           Feature: an example without marks
           ```
         """
-      Then $result.files equals:
+      Then $R.files equals:
         ```
         dialekt/spec/lamps/lamps.feature: |
           Feature: lamps
@@ -83,13 +84,20 @@ Feature: tasks
           version: v1
         dialekt/snippets/lamps/two-lamps/before.feature: |
           Feature: an example without marks
+
+        ```
+      And $result.printed equals:
+        ```
+        - dialekt/spec/lamps/lamps.feature
+        - dialekt/dsl/lamps.yaml
+        - dialekt/snippets/lamps/two-lamps/before.feature
         ```
       And $result.errors is empty
 
     @task_70
     Scenario: Text between the files
-      Given an empty repository -> $original
-      When the change of Task 70 is put into $original:
+      Given a repository -> $R
+      When the change of Task 70 is put into $R:
         """
         |
           The rooms get lamps.
@@ -100,7 +108,7 @@ Feature: tasks
           + Feature: rooms
           ```
         """
-      Then $result.files equals $original
+      Then $R isn't changed
       And $result.errors equals:
         | line | cause      |
         |------|------------|
@@ -115,17 +123,18 @@ Feature: tasks
 
     @task_70
     Scenario: A new specification, and one in another form
-      Given a repository with these files:
+      Given a repository: -> $R
         ```
-        dialekt/spec/lamps/lamps.feature: |
-          Feature: lamps
+        files:
+          dialekt/spec/lamps/lamps.feature: |
+            Feature: lamps
 
-            @task_7
-            Scenario: a new lamp
-              Given a lamp -> $A
-              Then $A isn't lit
+              @task_7
+              Scenario: a new lamp
+                Given a lamp -> $A
+                Then $A isn't lit
         ```
-      When the change of Task 70 is put into $result:
+      When the change of Task 70 is put into $R:
         """
         |
           `dialekt/spec/lamps/lamps.feature`
@@ -152,7 +161,7 @@ Feature: tasks
                 Then $result isn't lit
           ```
         """
-      Then $result.files equals:
+      Then $R.files equals:
         ```
         dialekt/spec/lamps/lamps.feature: |
           Feature: lamps
@@ -171,6 +180,7 @@ Feature: tasks
               Scenario: an empty room
                 Given a room
                 Then $result isn't lit
+
         ```
       And $result.errors is empty
 
@@ -180,16 +190,17 @@ Feature: tasks
 
     @task_70
     Scenario: Errors in several files
-      Given a repository with these files: -> $original
+      Given a repository: -> $R
         ```
-        dialekt/spec/lamps/lamps.feature: |
-          Feature: lamps
+        files:
+          dialekt/spec/lamps/lamps.feature: |
+            Feature: lamps
 
-            Scenario: a new lamp
-              Given a lamp
-              Then $result isn't lit
+              Scenario: a new lamp
+                Given a lamp
+                Then $result isn't lit
         ```
-      When the change of Task 70 is put into $original:
+      When the change of Task 70 is put into $R:
         """
         |
           `dialekt/spec/lamps/lamps.feature`
@@ -228,7 +239,7 @@ Feature: tasks
             x Scenario: a new lamp
           ```
         """
-      Then $result.files equals $original
+      Then $R isn't changed
       And $result.errors equals:
         | line | cause         |
         |------|---------------|

@@ -82,27 +82,6 @@ fn a_link_that_leads_out_of_the_repository_is_an_error() {
     assert!(!outside.join("lamps.yaml").exists());
 }
 
-#[test]
-fn a_change_with_marks_is_put_into_the_file_that_is_there() {
-    let root = repository("marks");
-    let folder = root.join("dialekt/spec/lamps");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(
-        folder.join("lamps.feature"),
-        "Feature: lamps\n\n  Scenario: a\n    Given b\n",
-    )
-    .unwrap();
-    let change =
-        "`dialekt/spec/lamps/lamps.feature`\n\n```gherkin\nFeature: lamps\n\n  + Scenario: c\n    Given d\n```\n";
-    let (code, _, err) = run(&["put", "5"], change, &root);
-    assert_eq!((code, err.as_str()), (0, ""));
-    let text = std::fs::read_to_string(folder.join("lamps.feature")).unwrap();
-    assert_eq!(
-        text,
-        "Feature: lamps\n\n  Scenario: a\n    Given b\n\n  @task_5\n  Scenario: c\n    Given d\n"
-    );
-}
-
 fn file(root: &Path, path: &str, text: &str) {
     let file = root.join(path);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();

@@ -14,7 +14,7 @@ use yaml_serde::{Mapping, Value};
 use crate::changes::changes;
 use crate::features::features;
 use crate::lamps::lamps;
-use crate::tasks::tasks;
+use crate::tasks::{Repositories, tasks};
 use crate::testbeds::{Beds, testbeds};
 
 const PAGE: &str = include_str!("../../../../dialekt/dsl/dialekt.yaml");
@@ -133,6 +133,7 @@ pub struct Desk {
     papers: Vec<Paper>,
     folders: Vec<Folder>,
     pub beds: Beds,
+    pub repositories: Repositories,
 }
 
 impl Desk {
