@@ -2,6 +2,13 @@
 
 use dialekt::change;
 
+/// The text after a change without an error. A refused change gives the original text, which could hide that it was.
+fn changed(before: &str, new: &str) -> String {
+    let (after, errors) = change(before, new);
+    assert!(errors.is_empty(), "{errors:?}");
+    after
+}
+
 #[test]
 fn a_change_that_mentions_nothing_changes_nothing() {
     let all = [
@@ -11,7 +18,7 @@ fn a_change_that_mentions_nothing_changes_nothing() {
         "Feature: a\n\tRule: b\n# c\n\n",
     ];
     for text in all {
-        assert_eq!(change(text, "Feature: a").0, text);
+        assert_eq!(changed(text, "Feature: a"), text);
     }
 }
 
@@ -23,9 +30,9 @@ fn what_is_added_and_taken_away_leaves_no_trace() {
         (format!("  Rule: b\n{scenario}"), "  Rule: b\n    x Scenario: e"),
         (format!("  + Rule: g\n{scenario}"), "  x Rule: g"),
     ] {
-        let after = change(before, &format!("Feature: a\n{new}")).0;
+        let after = changed(before, &format!("Feature: a\n{new}"));
         assert!(after.ends_with("\n\n    Scenario: e\n      Given f\n") || after.contains("\n\n  Rule: g\n"));
-        assert_eq!(change(&after, &format!("Feature: a\n{gone}")).0, before);
+        assert_eq!(changed(&after, &format!("Feature: a\n{gone}")), before);
     }
 }
 
@@ -42,7 +49,7 @@ fn another_top_goes_with_other_marks() {
     let before = "Feature: a\n  Old.\n\n  Background:\n    Given d\n\n  Scenario: b\n    Given c\n";
     let new = "~ Feature: a\n  New.\n\n  Background:\n    Given e\n\n  + Scenario: f\n    Given g";
     let after = "Feature: a\n  New.\n\n  Background:\n    Given e\n\n  Scenario: b\n    Given c\n\n  Scenario: f\n    Given g\n";
-    assert_eq!(change(before, new).0, after);
+    assert_eq!(changed(before, new), after);
 }
 
 #[test]
