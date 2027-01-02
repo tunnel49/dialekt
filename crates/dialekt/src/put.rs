@@ -229,22 +229,24 @@ fn with_marks(task: u64, block: &Block, old: &str, path: &str, at: usize) -> Res
     }
     // An error in the specification on disk has the line of that file: it stands at the path, and says which line.
     let itself = "the specification itself can't be read:";
-    change(old, &text).map_err(|errors| {
-        errors
-            .into_iter()
-            .map(|m| match m.why.strip_prefix(itself) {
-                Some(why) => Error {
-                    line: at,
-                    why: format!("{path}, line {}:{why}", m.line),
-                    ..m
-                },
-                None => Error {
-                    line: from.get(m.line.wrapping_sub(1)).copied().unwrap_or(block.fence),
-                    ..m
-                },
-            })
-            .collect::<Vec<_>>()
-    })
+    let (after, errors) = change(old, &text);
+    if errors.is_empty() {
+        return Ok(after);
+    }
+    Err(errors
+        .into_iter()
+        .map(|m| match m.why.strip_prefix(itself) {
+            Some(why) => Error {
+                line: at,
+                why: format!("{path}, line {}:{why}", m.line),
+                ..m
+            },
+            None => Error {
+                line: from.get(m.line.wrapping_sub(1)).copied().unwrap_or(block.fence),
+                ..m
+            },
+        })
+        .collect())
 }
 
 /// If the line is a heading of a scenario: its mark, if it has one.

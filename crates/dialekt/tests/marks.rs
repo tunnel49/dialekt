@@ -11,7 +11,7 @@ fn a_change_that_mentions_nothing_changes_nothing() {
         "Feature: a\n\tRule: b\n# c\n\n",
     ];
     for text in all {
-        assert_eq!(change(text, "Feature: a").unwrap(), text);
+        assert_eq!(change(text, "Feature: a").0, text);
     }
 }
 
@@ -23,15 +23,16 @@ fn what_is_added_and_taken_away_leaves_no_trace() {
         (format!("  Rule: b\n{scenario}"), "  Rule: b\n    x Scenario: e"),
         (format!("  + Rule: g\n{scenario}"), "  x Rule: g"),
     ] {
-        let after = change(before, &format!("Feature: a\n{new}")).unwrap();
+        let after = change(before, &format!("Feature: a\n{new}")).0;
         assert!(after.ends_with("\n\n    Scenario: e\n      Given f\n") || after.contains("\n\n  Rule: g\n"));
-        assert_eq!(change(&after, &format!("Feature: a\n{gone}")).unwrap(), before);
+        assert_eq!(change(&after, &format!("Feature: a\n{gone}")).0, before);
     }
 }
 
 #[test]
 fn a_specification_that_cant_be_read_is_told_as_such() {
-    let errors = change("Feature: a\n  Scenario: b\n    Givn c", "Feature: a").unwrap_err();
+    let (text, errors) = change("Feature: a\n  Scenario: b\n    Givn c", "Feature: a");
+    assert_eq!(text, "Feature: a\n  Scenario: b\n    Givn c");
     assert_eq!((errors.len(), errors[0].line), (1, 3));
     assert!(errors[0].why.starts_with("the specification itself can't be read"));
 }
@@ -41,7 +42,7 @@ fn another_top_goes_with_other_marks() {
     let before = "Feature: a\n  Old.\n\n  Background:\n    Given d\n\n  Scenario: b\n    Given c\n";
     let new = "~ Feature: a\n  New.\n\n  Background:\n    Given e\n\n  + Scenario: f\n    Given g";
     let after = "Feature: a\n  New.\n\n  Background:\n    Given e\n\n  Scenario: b\n    Given c\n\n  Scenario: f\n    Given g\n";
-    assert_eq!(change(before, new).unwrap(), after);
+    assert_eq!(change(before, new).0, after);
 }
 
 #[test]
@@ -50,7 +51,7 @@ fn some_marks_above_the_scenarios_are_refused() {
         ("x Feature: a", "can't go away"),
         ("Feature: a\n  ~ Background:\n    Given e", "with its feature"),
     ] {
-        let errors = change("Feature: a\n  Background:\n    Given d\n", new).unwrap_err();
+        let errors = change("Feature: a\n  Background:\n    Given d\n", new).1;
         assert!(errors[0].why.contains(why), "{errors:?}");
     }
 }

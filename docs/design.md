@@ -110,7 +110,7 @@ signature, and its pull request is what gets approved.
 A change is files, each with its path and a block below it. A language or a snippet stands there as a whole. A
 specification stands there with marks: `+` for what is new, `~` for what replaces something and `x` for what goes away.
 A whole file that goes away has an `x` in front of its path, and no block.
-[tasks](../dialekt/spec/tasks/tasks.feature) and [changes](../dialekt/spec/changes/changes.feature) have the rules. An
+[files](../dialekt/spec/changes/files.feature) and [changes](../dialekt/spec/changes/changes.feature) have the rules. An
 error anywhere means that nothing is written.
 
 ### What ci refuses

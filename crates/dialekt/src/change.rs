@@ -30,8 +30,16 @@ struct Group {
     scenarios: Vec<Piece>,
 }
 
-/// The specification with the change in it, or every error in the change. Nothing else in the text is touched.
-pub fn change(specification: &str, change: &str) -> Result<String, Vec<Error>> {
+/// The specification with the change in it, and every error in the change. Nothing else in the text is touched.
+/// It always gives both: the text afterwards, and the errors. With an error, the text is the original one.
+pub fn change(specification: &str, change: &str) -> (String, Vec<Error>) {
+    match apply(specification, change) {
+        Ok(text) => (text, Vec::new()),
+        Err(errors) => (specification.to_string(), errors),
+    }
+}
+
+fn apply(specification: &str, change: &str) -> Result<String, Vec<Error>> {
     let changes = groups(change, true)?;
     if changes[0].head.mark == Some('+') {
         return whole(specification, &changes).map_err(|errors| at_lines(errors, change));
