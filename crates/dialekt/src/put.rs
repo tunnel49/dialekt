@@ -11,8 +11,7 @@ struct Block {
 }
 
 /// The new text of each file by its path, in the order of the change, or all errors. A file that goes away has `None`
-/// for a text. `read` gives the text of a file as it
-/// stands, `None` if there is none, or why it can't be read.
+/// for a text. `read` gives the text of a file as it stands, `None` if there is none, or why it can't be read.
 pub fn put(
     task: u64,
     change: &str,

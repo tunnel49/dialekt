@@ -18,49 +18,6 @@ Feature: tasks
     file, such as a language, is given whole. A file that goes away SHALL be given by its path with an `x` in front, and
     no block. Any other text is an error, also a comment that GitHub doesn't show.
 
-    @task_122
-    Scenario: A specification and its language go away
-      Given a repository: -> $R
-        ```
-        files:
-          dialekt/spec/lamps/lamps.feature: |
-            Feature: lamps
-
-              Scenario: a new lamp
-                Given a lamp
-                Then $result isn't lit
-          dialekt/dsl/lamps.yaml: "language: lamps"
-          dialekt/dsl/rooms.yaml: "language: rooms"
-        ```
-      When the change of Task 70 is put into $R:
-        """
-        |
-          x `dialekt/spec/lamps/lamps.feature`
-
-          x `dialekt/dsl/lamps.yaml`
-
-          `dialekt/dsl/rooms.yaml`
-
-          ```yaml
-          language: rooms
-          version: v1
-          ```
-        """
-      Then $R.files equals:
-        ```
-        dialekt/dsl/rooms.yaml: |
-          language: rooms
-          version: v1
-
-        ```
-      And $result.printed equals:
-        ```
-        - x dialekt/spec/lamps/lamps.feature
-        - x dialekt/dsl/lamps.yaml
-        - dialekt/dsl/rooms.yaml
-        ```
-      And $result.errors is empty
-
     @task_124
     Scenario: A specification, a language and an example that belongs to a scenario
       Given a repository: -> $R
@@ -159,6 +116,49 @@ Feature: tasks
         | 1    | stray text |
         | 3    | stray text |
         | 5    | no file    |
+
+    @task_122
+    Scenario: A specification and its language go away
+      Given a repository: -> $R
+        ```
+        files:
+          dialekt/spec/lamps/lamps.feature: |
+            Feature: lamps
+
+              Scenario: a new lamp
+                Given a lamp
+                Then $result isn't lit
+          dialekt/dsl/lamps.yaml: "language: lamps"
+          dialekt/dsl/rooms.yaml: "language: rooms"
+        ```
+      When the change of Task 70 is put into $R:
+        """
+        |
+          x `dialekt/spec/lamps/lamps.feature`
+
+          x `dialekt/dsl/lamps.yaml`
+
+          `dialekt/dsl/rooms.yaml`
+
+          ```yaml
+          language: rooms
+          version: v1
+          ```
+        """
+      Then $R.files equals:
+        ```
+        dialekt/dsl/rooms.yaml: |
+          language: rooms
+          version: v1
+
+        ```
+      And $result.printed equals:
+        ```
+        - x dialekt/spec/lamps/lamps.feature
+        - x dialekt/dsl/lamps.yaml
+        - dialekt/dsl/rooms.yaml
+        ```
+      And $result.errors is empty
 
   Rule: What is new or replaced gets the Task's tag
     Every scenario that a Task brings or replaces SHALL get the tag `@task_` with the Task's number, right above its
