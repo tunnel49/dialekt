@@ -107,10 +107,10 @@ signature, and its pull request is what gets approved.
 
 ### How a change is written
 
-A change is files, each with its path and a block below it. A language or a snippet stands there as a whole. A
-specification stands there with marks: `+` for what is new, `~` for what replaces something and `x` for what goes away.
+A change is files, each with its path and a block below it. A language or a snippet stands there as a whole, and a
+file that goes away stands there with an `x` in front of its path and no block. A specification stands there with marks: `+` for what is new, `~` for what replaces something and `x` for what goes away.
 [tasks](../dialekt/spec/tasks/tasks.feature) and [changes](../dialekt/spec/changes/changes.feature) have the rules. An
-error anywhere means that nothing is written. A change can't say that a whole file goes away.
+error anywhere means that nothing is written.
 
 ### What ci refuses
 

@@ -40,11 +40,16 @@ pub fn command(args: &[String], input: &mut dyn Read, from: &Path, out: &mut dyn
         }
     };
     for (path, text) in files {
-        if let Err(e) = write(&root, &path, &text) {
+        let done = match &text {
+            Some(text) => write(&root, &path, text),
+            None => remove(&root, &path),
+        };
+        if let Err(e) = done {
             let _ = writeln!(err, "{path} can't be written: {e}");
             return 1;
         }
-        let _ = writeln!(out, "{path}");
+        let mark = if text.is_none() { "x " } else { "" };
+        let _ = writeln!(out, "{mark}{path}");
     }
     0
 }
@@ -87,4 +92,8 @@ fn write(root: &Path, path: &str, text: &str) -> Result<(), String> {
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }
     std::fs::write(file, text).map_err(|e| e.to_string())
+}
+
+fn remove(root: &Path, path: &str) -> Result<(), String> {
+    std::fs::remove_file(checked(root, path)?).map_err(|e| e.to_string())
 }
