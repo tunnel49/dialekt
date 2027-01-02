@@ -1,0 +1,18 @@
+# dialekt in tunnel49's Backstage software catalogue (tunnel49/loom#175), in Backstage's own
+# descriptor format: https://backstage.io/docs/features/software-catalog/descriptor-format
+# The labels and the tunnel49.net/ annotations are described in tunnel49/loom's catalog-info.yaml.
+#
+# One entity per file in catalog/ (kind-name.yaml), read through this Location, the same way in
+# every repo. Add an entity by adding a file there.
+#
+# It doesn't have the label tunnel49.net/unsigned-tasks: a Task here is built only with a signed approval.
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: dialekt
+  description: The entities that describe dialekt, one per file.
+  labels:
+    tunnel49.net/factory-review: allowed
+spec:
+  targets:
+    - ./catalog/*.yaml
