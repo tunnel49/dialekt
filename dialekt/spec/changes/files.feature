@@ -1,9 +1,9 @@
-Feature: tasks
+Feature: files
   Says how the command `dialekt put` takes the change of an approved Task, which is the Task's artifact `Change`, and
   writes it into a repository before the work on the Task begins.
 
   It writes everything or nothing. Each error says in which line of the change it is, and has one of the causes in
-  [changes](../changes/changes.feature), or one of these:
+  [changes](changes.feature), or one of these:
 
   - no file: a block has no path above it, the path isn't one below `dialekt/`, or the change is empty.
   - stray text: a line is neither the path of a file nor part of the block below it.

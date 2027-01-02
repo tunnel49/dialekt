@@ -9,10 +9,7 @@ pub fn changes<S>(code: Code<S>) -> Code<S> {
         .gives("no_text", |_, _| Ok(Part::Value("".into())))
         .gives("change", |_, args| {
             let [old, new] = texts(args)?;
-            let (text, errors) = match change(old, new) {
-                Ok(text) => (text, Vec::new()),
-                Err(errors) => (old.to_string(), errors),
-            };
+            let (text, errors) = change(old, new);
             let errors = errors
                 .iter()
                 .map(|m| row([("at", m.at.clone()), ("cause", m.cause.to_string())]));
