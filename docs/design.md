@@ -153,6 +153,9 @@ begin at the folder that has `dialekt/spec/`.
 [wazero](https://github.com/tetratelabs/wazero) runs the file, and is the only package that this one needs. What it
 compiles is kept in the user's cache folder, since that takes a third of a second.
 
+The test file can name areas that ordinary tests cover, and their scenarios are skipped. So a repository can move to
+dialekt one area at a time, with its tests green on the way. A name that no area has is an error.
+
 Go runs a test again only when something changed that it read in its own module. So the package refuses specifications
 and language files outside the module, unless `-count=1` turns that cache off.
 

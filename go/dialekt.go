@@ -43,11 +43,26 @@ type Functions map[string]func(args []any) (Answer, error)
 // that it was given, and a new thing is a map[string]any of its fields.
 type Answer map[string]any
 
+// Option changes what Run does.
+type Option func(*options)
+
+type options struct{ elsewhere []string }
+
+// TestedElsewhere names areas, which are folders below dialekt/spec, that have ordinary tests, such as those that are
+// still prose. Their scenarios are skipped, and every other area runs.
+func TestedElsewhere(areas ...string) Option {
+	return func(o *options) { o.elsewhere = append(o.elsewhere, areas...) }
+}
+
 // Run runs every feature below dialekt/spec in the repository, each scenario as a subtest. Its name has the tags of the
 // scenario, or "-", then its feature and its own name, so that go test's -run can pick by all of them. With -short,
 // those with the tag @slow are skipped. begin is called for each scenario, so that nothing is left from another one.
-func Run(t *testing.T, begin func() Languages) {
+func Run(t *testing.T, begin func() Languages, change ...Option) {
 	t.Helper()
+	var o options
+	for _, c := range change {
+		c(&o)
+	}
 	at, err := findLayout()
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +70,11 @@ func Run(t *testing.T, begin func() Languages) {
 	features, err := findFeatures(at.folder)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, area := range o.elsewhere {
+		if !slices.ContainsFunc(features, func(file string) bool { return areaOf(file) == area }) {
+			t.Errorf("%s has no area %s, which this test leaves to others", specifications, area)
+		}
 	}
 	m, err := start(t.Context())
 	if err != nil {
@@ -78,6 +98,9 @@ func Run(t *testing.T, begin func() Languages) {
 	}
 	for _, s := range all {
 		t.Run(s.test(), func(t *testing.T) {
+			if slices.Contains(o.elsewhere, areaOf(s.file)) {
+				t.Skip("other tests cover its area")
+			}
 			if testing.Short() && slices.Contains(s.Tags, "slow") {
 				t.Skip("it has the tag @slow")
 			}
@@ -86,6 +109,12 @@ func Run(t *testing.T, begin func() Languages) {
 			}
 		})
 	}
+}
+
+// areaOf gives the folder below dialekt/spec that a feature is in.
+func areaOf(file string) string {
+	area, _, _ := strings.Cut(strings.TrimPrefix(file, specifications+"/"), "/")
+	return area
 }
 
 // picked is what stands behind -run. A \b in front of a Task would hide where its name begins.

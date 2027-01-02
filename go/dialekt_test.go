@@ -190,6 +190,54 @@ func TestWithoutTheSlowOnes(t *testing.T) {
 	equal(t, tests(out, "PASS"), twoLines, oneLine)
 }
 
+// An area in prose, which no language fits.
+const prose = "Feature: houses\n\n  @task_7\n  Scenario: An empty house\n    Given a house nobody lives in\n    Then it is dark\n"
+
+// elsewhere says in the test file that other tests cover these areas.
+func elsewhere(t *testing.T, repo, areas string) {
+	t.Helper()
+	change(t, repo, code, "		}}\n	})", "		}}\n	}, dialekt.TestedElsewhere("+areas+"))")
+}
+
+// Scenario: An area that other tests cover
+func TestAnAreaThatOtherTestsCover(t *testing.T) {
+	t.Parallel()
+	repo := repository(t)
+	write(t, repo, "dialekt/spec/houses/houses.feature", prose)
+	elsewhere(t, repo, `"houses"`)
+	out, passed := goTest(t, repo, "-v")
+	if !passed {
+		t.Fatal(out)
+	}
+	equal(t, tests(out, "SKIP"), "task_7/houses/houses/An_empty_house")
+	equal(t, tests(out, "PASS"), emptyInput, twoLines, oneLine)
+	contains(t, out, "other tests cover its area")
+}
+
+// Scenario: An area in prose that nobody has named
+func TestAnAreaInProseThatNobodyHasNamed(t *testing.T) {
+	t.Parallel()
+	repo := repository(t)
+	write(t, repo, "dialekt/spec/houses/houses.feature", prose)
+	out, passed := goTest(t, repo, "-v")
+	if passed {
+		t.Fatal(out)
+	}
+	equal(t, tests(out, "FAIL"), "task_7/houses/houses/An_empty_house")
+}
+
+// Scenario: A name that no area has
+func TestANameThatNoAreaHas(t *testing.T) {
+	t.Parallel()
+	repo := repository(t)
+	elsewhere(t, repo, `"houses"`)
+	out, passed := goTest(t, repo)
+	if passed {
+		t.Fatal(out)
+	}
+	contains(t, out, "dialekt/spec has no area houses")
+}
+
 // Scenario: A changed specification
 func TestAChangedSpecification(t *testing.T) {
 	t.Parallel()

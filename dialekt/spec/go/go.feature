@@ -74,3 +74,27 @@ Feature: go
       Given a specification that names a language file in the git repository, but outside the Go module
       When `go test` runs
       Then the test fails, and says that `-count=1` helps
+
+  Rule: An area can be left to other tests
+    The test file can name areas that ordinary tests cover, such as those that are still prose. An area is a folder below
+    `dialekt/spec/`. The scenarios of such an area SHALL be skipped, and the scenarios of every other area run, so a new
+    area is never left out by accident. A name that no area has is an error.
+
+    @task_128
+    Scenario: An area that other tests cover
+      Given a repository with the area `tally`, in a language, and the area `houses`, in prose
+      And a test file that leaves `houses` to other tests
+      When `go test` runs
+      Then the scenarios of `tally` run, those of `houses` are skipped, and the test passes
+
+    @task_128
+    Scenario: An area in prose that nobody has named
+      Given a repository with the area `houses`, in prose, and a test file that doesn't name it
+      When `go test` runs
+      Then the scenarios of `houses` fail
+
+    @task_128
+    Scenario: A name that no area has
+      Given a test file that leaves `houses` to other tests, in a repository without that area
+      When `go test` runs
+      Then the test fails and names the area

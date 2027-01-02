@@ -145,6 +145,8 @@ func TestSpec(t *testing.T) {
 
 - `go test -run 'TestSpec/\btask_55\b'` runs the scenarios of one Task.
 - `go test -short` leaves out those with the tag `@slow`.
+- `dialekt.TestedElsewhere("billing")`, as one more argument of `dialekt.Run`, skips the area `billing`, which has ordinary
+  tests. So a repository can give its specifications a language one area at a time.
 
 `go get github.com/tunnel49/dialekt/go@latest` adds the package, and `go.mod` then names its version. Import it as
 `github.com/tunnel49/dialekt/go`; its name is `dialekt`. [Its specification](dialekt/spec/go/go.feature) says the rest,
