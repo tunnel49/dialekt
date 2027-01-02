@@ -1,0 +1,19 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: dialekt
+  title: dialekt
+  description: A language for executable specifications. The text of a specification is what runs as the test.
+  labels:
+    tunnel49.net/integrity-tier: product
+    tunnel49.net/data-class: public
+  annotations:
+    github.com/project-slug: tunnel49/dialekt
+    backstage.io/source-location: url:https://github.com/tunnel49/dialekt/tree/main/
+  links:
+    - url: https://github.com/tunnel49/dialekt/blob/main/docs/design.md
+      title: Design
+spec:
+  type: library
+  lifecycle: experimental
+  owner: group:maintainers
