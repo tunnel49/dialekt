@@ -85,7 +85,7 @@ fn the_specifications_of_this_and_the_go_package_can_be_read() {
     // No test runs them, so nobody else would tell.
     for (feature, scenarios) in [
         (include_str!("../../../dialekt/spec/embedded/embedded.feature"), 6),
-        (include_str!("../../../dialekt/spec/go/go.feature"), 10),
+        (include_str!("../../../dialekt/spec/go/go.feature"), 13),
     ] {
         let told = Dialekt::default().tell(&json!({ "scenarios": feature }));
         assert_eq!(told["scenarios"].as_array().map(Vec::len), Some(scenarios), "{told}");
