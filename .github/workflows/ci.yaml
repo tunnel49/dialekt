@@ -18,7 +18,7 @@ jobs:
       pull-requests: read # the text that names the Task
       attestations: read # the Task's signed copy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2 # the commit that is tested, and main, which is its first parent
@@ -128,7 +128,7 @@ jobs:
       queue: max
     steps:
       # All commits and tags, since they give the version. The token stays for pushing the two tags.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
