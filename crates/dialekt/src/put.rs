@@ -10,17 +10,17 @@ struct Block {
     lines: Vec<String>,
 }
 
-/// The new text of each file by its path, in the order of the change, or all errors. `read` gives the text of a file as it
-/// stands, `None` if there is none, or why it can't be read.
+/// The new text of each file by its path, in the order of the change, or all errors. A file that goes away has `None`
+/// for a text. `read` gives the text of a file as it stands, `None` if there is none, or why it can't be read.
 pub fn put(
     task: u64,
     change: &str,
     read: &dyn Fn(&str) -> Result<Option<String>, String>,
-) -> Result<Vec<(String, String)>, Vec<Error>> {
+) -> Result<Vec<(String, Option<String>)>, Vec<Error>> {
     let text = change.replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let mut errors = Vec::new();
-    let mut files: Vec<(String, String)> = Vec::new();
+    let mut files: Vec<(String, Option<String>)> = Vec::new();
     let mut paths: Vec<(String, usize)> = Vec::new();
     let mut seen = false;
     let mut i = 0;
@@ -32,6 +32,23 @@ pub fn put(
             continue;
         }
         seen = true;
+        if let Some(path) = trimmed.strip_prefix("x ").and_then(|p| path_of(p.trim_start())) {
+            if !is_below(path) {
+                let why = "the path isn't one below dialekt/";
+                fail(&mut errors, &lines, here, Cause::NoFile, why);
+            } else if paths.iter().any(|(p, _)| p == path) {
+                let why = "the change has this file already";
+                fail(&mut errors, &lines, here, Cause::TakenName, why);
+            } else {
+                paths.push((path.to_string(), here));
+                match read(path) {
+                    Err(why) => fail(&mut errors, &lines, here, Cause::NoFile, &why),
+                    Ok(None) => fail(&mut errors, &lines, here, Cause::NotThere, "there is no such file"),
+                    Ok(Some(_)) => files.push((path.to_string(), None)),
+                }
+            }
+            continue;
+        }
         let path = path_of(trimmed);
         let at = if path.is_some() {
             // Only empty lines may stand between the path and its block.
@@ -104,7 +121,7 @@ pub fn put(
                             if !text.is_empty() && !text.ends_with('\n') {
                                 text.push('\n');
                             }
-                            files.push((path.to_string(), text));
+                            files.push((path.to_string(), Some(text)));
                         }
                         Err(more) => {
                             for mut m in more {
